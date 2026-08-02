@@ -49,6 +49,17 @@ export class SessionManager extends EventTarget {
     return urls.filter(Boolean);
   }
 
+  // A single corrupted/unsupported audio file shouldn't be able to kill an
+  // entire session — log it and move on rather than letting the error
+  // propagate out of the run loop.
+  async _playSafely(segment) {
+    try {
+      await playSegment(this.player, segment);
+    } catch (err) {
+      console.warn('Anki Stream: failed to play a card, skipping.', err);
+    }
+  }
+
   // Start decompressing the next card's audio while the current one is
   // still playing/waiting, so it's usually already cached by the time we
   // get there instead of stalling mid-session.
@@ -97,14 +108,14 @@ export class SessionManager extends EventTarget {
 
       const promptAudio = await this._resolveAudio(prompt.audioFiles);
       if (this._stopRequested) break;
-      await playSegment(this.player, { text: prompt.text, audio: promptAudio, lang: prompt.lang });
+      await this._playSafely({ text: prompt.text, audio: promptAudio, lang: prompt.lang });
       if (this._stopRequested) break;
       await this._wait(this.settings.thinkingMs);
       if (this._stopRequested) break;
 
       const answerAudio = await this._resolveAudio(answer.audioFiles);
       if (this._stopRequested) break;
-      await playSegment(this.player, { text: answer.text, audio: answerAudio, lang: answer.lang });
+      await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang });
       if (this._stopRequested) break;
       await this._wait(this.settings.pauseMs);
       if (this._stopRequested) break;
