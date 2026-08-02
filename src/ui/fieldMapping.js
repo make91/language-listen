@@ -1,4 +1,5 @@
 import { escapeHtml } from './escapeHtml.js';
+import { loadFieldMapping, saveFieldMapping } from '../anki/fieldMappingStore.js';
 
 function truncateForOption(text, max = 28) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -39,7 +40,7 @@ function audioCandidates(model, frontIndex, backIndex) {
     .filter((index) => index !== -1);
 }
 
-function renderModelCard(model, modelIndex) {
+function renderModelCard(model, modelIndex, initialFront, initialBack) {
   return `
     <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 space-y-3" data-model-index="${modelIndex}">
       <div class="flex items-baseline justify-between gap-2">
@@ -51,16 +52,16 @@ function renderModelCard(model, modelIndex) {
         <div>
           <label class="block text-xs text-slate-400 mb-1">Target (front)</label>
           <select data-role="front" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model, model.guessFront)}
+            ${fieldOptions(model, initialFront)}
           </select>
-          <p data-role="front-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleFront)}</p>
+          <p data-role="front-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.fieldSamples[initialFront])}</p>
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Native (back)</label>
           <select data-role="back" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model, model.guessBack)}
+            ${fieldOptions(model, initialBack)}
           </select>
-          <p data-role="back-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleBack)}</p>
+          <p data-role="back-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.fieldSamples[initialBack])}</p>
         </div>
       </div>
 
@@ -70,7 +71,8 @@ function renderModelCard(model, modelIndex) {
 }
 
 export function renderFieldMapping(container, { inspection, onConfirm, onBack }) {
-  const { deckName, models } = inspection;
+  const { deckName, models, deckHash } = inspection;
+  const savedMappings = models.map((model) => loadFieldMapping(deckHash, model.id));
 
   container.innerHTML = `
     <div class="space-y-6">
@@ -84,7 +86,11 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
       </div>
 
       <div class="space-y-4">
-        ${models.map(renderModelCard).join('')}
+        ${models
+          .map((model, index) =>
+            renderModelCard(model, index, savedMappings[index]?.front ?? model.guessFront, savedMappings[index]?.back ?? model.guessBack)
+          )
+          .join('')}
       </div>
 
       <button data-role="continue" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 py-3 font-medium">
@@ -96,18 +102,21 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
   container.querySelector('[data-role="nav-back"]').addEventListener('click', onBack);
 
   container.querySelectorAll('[data-model-index]').forEach((el) => {
-    const model = models[Number(el.dataset.modelIndex)];
+    const modelIndex = Number(el.dataset.modelIndex);
+    const model = models[modelIndex];
+    const saved = savedMappings[modelIndex];
     const frontSelect = el.querySelector('[data-role="front"]');
     const backSelect = el.querySelector('[data-role="back"]');
     const frontPreview = el.querySelector('[data-role="front-preview"]');
     const backPreview = el.querySelector('[data-role="back-preview"]');
     const audioSection = el.querySelector('[data-role="audio-section"]');
 
-    // Once the user picks an extra audio field themselves, keep respecting
-    // it (as long as it's still a valid candidate) instead of overriding it
-    // every time front/back changes.
-    let audioTouchedByUser = false;
-    let chosenAudioIndex = null;
+    // Once the user picks an extra audio field themselves (or one was
+    // already saved from a previous visit), keep respecting it (as long as
+    // it's still a valid candidate) instead of overriding it every time
+    // front/back changes.
+    let audioTouchedByUser = Boolean(saved);
+    let chosenAudioIndex = saved?.audioOnly?.[0] ?? null;
 
     function renderAudioSection() {
       const candidates = audioCandidates(model, Number(frontSelect.value), Number(backSelect.value));
@@ -167,7 +176,9 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
       const front = Number(el.querySelector('[data-role="front"]').value);
       const back = Number(el.querySelector('[data-role="back"]').value);
       const audioValue = el.dataset.audioIndex;
-      overrides.set(model.id, { front, back, audioOnly: audioValue ? [Number(audioValue)] : [] });
+      const mapping = { front, back, audioOnly: audioValue ? [Number(audioValue)] : [] };
+      saveFieldMapping(deckHash, model.id, mapping);
+      overrides.set(model.id, mapping);
     });
     onConfirm(overrides);
   });
