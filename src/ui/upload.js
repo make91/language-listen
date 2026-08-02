@@ -25,7 +25,6 @@ export async function renderUpload(container, { onDeckInspected }) {
   let savedDecks = [];
   try {
     savedDecks = await listSavedDecks();
-    console.log(`Anki Stream: loaded ${savedDecks.length} remembered deck(s) from IndexedDB.`);
   } catch (err) {
     console.warn('Anki Stream: failed to read remembered decks from IndexedDB.', err);
   }
@@ -76,15 +75,10 @@ export async function renderUpload(container, { onDeckInspected }) {
       status.textContent = '';
       if (handle) {
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
-        console.log('Anki Stream: attempting to remember this deck…', { deckHash: inspection.deckHash, handleName: handle.name });
-        // Non-fatal if it fails — the session proceeds either way — but not
-        // every browser that supports the file picker also supports storing
-        // the handle in IndexedDB for later, so log it rather than swallow
-        // it silently; a persistently failing (or silently hanging) save is
-        // diagnosable this way.
-        saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount })
-          .then(() => console.log('Anki Stream: deck remembered successfully.'))
-          .catch((err) => console.warn('Anki Stream: could not remember this deck for next time.', err));
+        // Non-fatal if it fails — the session proceeds either way regardless.
+        saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount }).catch((err) =>
+          console.warn('Anki Stream: could not remember this deck for next time.', err)
+        );
       }
       onDeckInspected(inspection);
     } catch (err) {
