@@ -25,16 +25,6 @@ export class SessionManager extends EventTarget {
     this._stopRequested = false;
     this._prefetched = new Set();
 
-    // A second, permanently-looping silent track, independent of the main
-    // playback element. The main element goes idle while TTS is speaking
-    // (speechSynthesis isn't tied to it), and that idle window is exactly
-    // when background TTS has been observed to fail — this keeps *something*
-    // audibly active for the entire session, TTS included, not just the
-    // gaps between clips.
-    this._keepAliveAudio = new Audio();
-    this._keepAliveAudio.loop = true;
-    this._keepAliveStarted = false;
-
     setMediaSessionHandlers({
       onPlay: () => this.resume(),
       onPause: () => this.pause(),
@@ -121,29 +111,12 @@ export class SessionManager extends EventTarget {
     if (this.status === 'running') return;
     this.status = 'running';
     this._stopRequested = false;
-    this._startKeepAlive();
     this._emitProgress();
     try {
       await this._runLoop();
     } catch (err) {
       if (err?.name !== 'AbortError') throw err;
     }
-  }
-
-  // Started once per session, from the same user-gesture click that starts
-  // everything else, and left running until stop() — independent of
-  // individual-card pause/resume, since its only job is keeping the page
-  // "actively playing something" for the whole time the session is open.
-  _startKeepAlive() {
-    if (this._keepAliveStarted) return;
-    this._keepAliveStarted = true;
-    this._keepAliveAudio.src = getSilentAudioUrl(5000);
-    this._keepAliveAudio.play().catch(() => {});
-  }
-
-  _stopKeepAlive() {
-    this._keepAliveAudio.pause();
-    this._keepAliveStarted = false;
   }
 
   async _runLoop() {
@@ -205,7 +178,6 @@ export class SessionManager extends EventTarget {
     this.status = 'stopped';
     this.player.stop();
     cancelSpeech();
-    this._stopKeepAlive();
     this._emitProgress();
   }
 }
