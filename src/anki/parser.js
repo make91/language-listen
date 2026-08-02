@@ -41,6 +41,55 @@ function extractField(rawField, mediaByFilename) {
   return { text: stripHtml(withoutSound), audio };
 }
 
+// Anki note types name their fields freely, and field order varies a lot
+// between decks (a "front"/"back" position-0/1 guess is only right by luck).
+// Match well-known names first; only fall back to position 0/1 when nothing
+// recognizable is found.
+function findFieldIndex(names, matchers) {
+  for (const matcher of matchers) {
+    const index = names.findIndex(matcher);
+    if (index !== -1) return index;
+  }
+  return -1;
+}
+
+function pickFrontBackIndices(fieldNames) {
+  const names = fieldNames.map((name) => name.trim().toLowerCase());
+
+  const frontIndex = findFieldIndex(names, [
+    (n) => n === 'front',
+    (n) => n === 'sentence',
+    (n) => n === 'expression',
+    (n) => n === 'word',
+    (n) => n === 'question',
+  ]);
+
+  const backIndex = findFieldIndex(names, [
+    (n) => n === 'back',
+    (n) => /\benglish\b/.test(n),
+    (n) => n.includes('translation'),
+    (n) => n === 'meaning',
+    (n) => n === 'definition',
+    (n) => n === 'answer',
+  ]);
+
+  return {
+    front: frontIndex !== -1 ? frontIndex : 0,
+    back: backIndex !== -1 ? backIndex : 1,
+  };
+}
+
+// Some decks keep audio in its own field (e.g. "Audio") separate from the
+// sentence/front text it belongs to, instead of an inline [sound:] tag.
+function findAudioOnlyIndices(fieldNames, excludeIndices) {
+  return fieldNames.reduce((indices, name, index) => {
+    if (excludeIndices.has(index)) return indices;
+    const normalized = name.trim().toLowerCase();
+    if (normalized.includes('audio') || normalized.includes('sound')) indices.push(index);
+    return indices;
+  }, []);
+}
+
 export async function parseApkg(arrayBuffer) {
   const zip = unzipSync(new Uint8Array(arrayBuffer));
 
@@ -70,7 +119,7 @@ export async function parseApkg(arrayBuffer) {
   const db = new SQL.Database(zip[collectionKey]);
 
   let deckName = 'Imported Deck';
-  const clozeModelIds = new Set();
+  const modelsById = new Map();
 
   const colResult = db.exec('SELECT decks, models FROM col LIMIT 1');
   const colRow = colResult[0]?.values?.[0];
@@ -83,7 +132,11 @@ export async function parseApkg(arrayBuffer) {
 
     const models = JSON.parse(colRow[1]);
     for (const model of Object.values(models)) {
-      if (model.type === 1) clozeModelIds.add(String(model.id));
+      if (model.type === 1) continue; // cloze notes are out of scope for MVP
+      const fieldNames = model.flds.map((field) => field.name);
+      const { front, back } = pickFrontBackIndices(fieldNames);
+      const audioOnly = findAudioOnlyIndices(fieldNames, new Set([front, back]));
+      modelsById.set(String(model.id), { front, back, audioOnly });
     }
   }
 
@@ -92,10 +145,14 @@ export async function parseApkg(arrayBuffer) {
 
   const cards = [];
   for (const [id, mid, flds] of noteRows) {
-    if (clozeModelIds.has(String(mid))) continue;
+    const model = modelsById.get(String(mid));
+    if (!model) continue; // unknown or cloze model
     const fields = flds.split('\x1f');
-    const front = extractField(fields[0] ?? '', mediaByFilename);
-    const back = extractField(fields[1] ?? '', mediaByFilename);
+    const front = extractField(fields[model.front] ?? '', mediaByFilename);
+    const back = extractField(fields[model.back] ?? '', mediaByFilename);
+    for (const index of model.audioOnly) {
+      front.audio.push(...extractField(fields[index] ?? '', mediaByFilename).audio);
+    }
     if (!front.text && !front.audio.length && !back.text && !back.audio.length) continue;
     cards.push({ id, front: front.text, back: back.text, frontAudio: front.audio, backAudio: back.audio });
   }
