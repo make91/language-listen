@@ -1,21 +1,21 @@
-const LANGUAGES = [
-  { code: '', label: 'None / unspecified' },
-  { code: 'en-US', label: 'English (US)' },
-  { code: 'es-ES', label: 'Spanish' },
-  { code: 'fr-FR', label: 'French' },
-  { code: 'de-DE', label: 'German' },
-  { code: 'it-IT', label: 'Italian' },
-  { code: 'pt-PT', label: 'Portuguese' },
-  { code: 'ja-JP', label: 'Japanese' },
-  { code: 'ko-KR', label: 'Korean' },
-  { code: 'zh-CN', label: 'Chinese (Mandarin)' },
-  { code: 'ru-RU', label: 'Russian' },
-];
+import { getAvailableLanguages } from '../audio/voices.js';
 
-function languageOptions(selected) {
-  return LANGUAGES.map(
-    ({ code, label }) => `<option value="${code}" ${code === selected ? 'selected' : ''}>${label}</option>`
-  ).join('');
+const UNSPECIFIED = { code: '', label: 'None / unspecified' };
+
+function languageOptions(languages, selected) {
+  return [UNSPECIFIED, ...languages]
+    .map(({ code, label }) => `<option value="${code}" ${code === selected ? 'selected' : ''}>${label}</option>`)
+    .join('');
+}
+
+// Prefer an exact match for the browser's own language, else fall back to
+// any voice sharing its primary subtag (e.g. "en" out of "en-GB"), else none.
+function guessDefaultLang(languages) {
+  const browserLang = navigator.language;
+  if (languages.some((lang) => lang.code === browserLang)) return browserLang;
+  const primary = browserLang?.split('-')[0];
+  const partial = languages.find((lang) => lang.code.split('-')[0] === primary);
+  return partial?.code ?? '';
 }
 
 export function renderSettings(container, { deck, onStart, onBack }) {
@@ -64,13 +64,13 @@ export function renderSettings(container, { deck, onStart, onBack }) {
           <div>
             <label class="block text-sm text-slate-300 mb-1">Target language (TTS)</label>
             <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              ${languageOptions('')}
+              <option value="">Loading voices…</option>
             </select>
           </div>
           <div>
             <label class="block text-sm text-slate-300 mb-1">Native language (TTS)</label>
             <select data-role="native-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              ${languageOptions('en-US')}
+              <option value="">Loading voices…</option>
             </select>
           </div>
         </div>
@@ -81,6 +81,14 @@ export function renderSettings(container, { deck, onStart, onBack }) {
       </button>
     </div>
   `;
+
+  const targetLangSelect = container.querySelector('[data-role="target-lang"]');
+  const nativeLangSelect = container.querySelector('[data-role="native-lang"]');
+
+  getAvailableLanguages().then((languages) => {
+    targetLangSelect.innerHTML = languageOptions(languages, '');
+    nativeLangSelect.innerHTML = languageOptions(languages, guessDefaultLang(languages));
+  });
 
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
