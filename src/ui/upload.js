@@ -70,7 +70,13 @@ export async function renderUpload(container, { onDeckInspected }) {
       status.textContent = '';
       if (handle) {
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
-        saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount }).catch(() => {});
+        // Non-fatal if it fails — the session proceeds either way — but not
+        // every browser that supports the file picker also supports storing
+        // the handle in IndexedDB for later, so log it rather than swallow
+        // it silently; a persistently failing save is diagnosable this way.
+        saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount }).catch((err) =>
+          console.warn('Anki Stream: could not remember this deck for next time.', err)
+        );
       }
       onDeckInspected(inspection);
     } catch (err) {
