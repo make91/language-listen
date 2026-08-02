@@ -42,36 +42,38 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   let highlightedIndex = session.currentCardIndex;
 
   container.innerHTML = `
-    <div class="space-y-4 pb-28">
-      <div class="flex items-center justify-between gap-3">
-        <p data-role="header" class="text-sm text-slate-400">Browsing · card ${highlightedIndex + 1} / ${total}</p>
-        <button data-role="back-to-card" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">
-          Back to card
-        </button>
+    <div class="pb-28">
+      <div data-role="sticky-top" class="sticky top-0 z-10 -mx-4 px-4 pt-1 pb-3 space-y-3 bg-slate-950 border-b border-slate-800">
+        <div class="flex items-center justify-between gap-3">
+          <p data-role="header" class="text-sm text-slate-400">Browsing · card ${highlightedIndex + 1} / ${total}</p>
+          <button data-role="back-to-card" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">
+            Back to card
+          </button>
+        </div>
+
+        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div data-role="progress-bar" class="h-full bg-emerald-500" style="width:${total ? ((highlightedIndex + 1) / total) * 100 : 0}%"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            data-role="jump-input"
+            type="number"
+            min="1"
+            max="${total}"
+            placeholder="Jump to card number (1-${total})"
+            class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"
+          />
+          <button data-role="jump-go" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 text-sm font-medium">Go</button>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs rounded-full border px-3 py-1.5 cursor-pointer ${hideUpcoming ? 'border-emerald-600 text-emerald-400' : 'border-slate-700 text-slate-400'}">
+          <input data-role="hide-toggle" type="checkbox" class="hidden" ${hideUpcoming ? 'checked' : ''} />
+          Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}
+        </label>
       </div>
 
-      <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-        <div data-role="progress-bar" class="h-full bg-emerald-500" style="width:${total ? ((highlightedIndex + 1) / total) * 100 : 0}%"></div>
-      </div>
-
-      <div class="flex gap-2">
-        <input
-          data-role="jump-input"
-          type="number"
-          min="1"
-          max="${total}"
-          placeholder="Jump to card number (1-${total})"
-          class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"
-        />
-        <button data-role="jump-go" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 text-sm font-medium">Go</button>
-      </div>
-
-      <label class="inline-flex items-center gap-2 text-xs rounded-full border px-3 py-1.5 cursor-pointer ${hideUpcoming ? 'border-emerald-600 text-emerald-400' : 'border-slate-700 text-slate-400'}">
-        <input data-role="hide-toggle" type="checkbox" class="hidden" ${hideUpcoming ? 'checked' : ''} />
-        Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}
-      </label>
-
-      <div data-role="list" class="space-y-2">
+      <div data-role="list" class="space-y-2 pt-4">
         ${session.cards.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('')}
       </div>
     </div>
@@ -92,7 +94,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   const header = container.querySelector('[data-role="header"]');
   const progressBar = container.querySelector('[data-role="progress-bar"]');
   const jumpInput = container.querySelector('[data-role="jump-input"]');
-  const hideToggleLabel = jumpInput.closest('.space-y-4').querySelector('label');
+  const hideToggleLabel = container.querySelector('[data-role="sticky-top"] label');
   const hideToggleInput = container.querySelector('[data-role="hide-toggle"]');
   const miniText = container.querySelector('[data-role="mini-text"]');
   const miniSub = container.querySelector('[data-role="mini-sub"]');
