@@ -179,11 +179,13 @@ export async function inspectApkg(arrayBuffer) {
     .filter((model) => notesByModel.has(model.id))
     .map((model) => {
       const sampleFields = notesByModel.get(model.id)[0].fields;
+      const fieldSamples = model.fieldNames.map((_, index) => previewText(sampleFields[index] ?? ''));
       return {
         ...model,
         noteCount: notesByModel.get(model.id).length,
-        sampleFront: previewText(sampleFields[model.guessFront] ?? ''),
-        sampleBack: previewText(sampleFields[model.guessBack] ?? ''),
+        fieldSamples,
+        sampleFront: fieldSamples[model.guessFront] ?? '',
+        sampleBack: fieldSamples[model.guessBack] ?? '',
       };
     });
 

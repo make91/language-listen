@@ -1,8 +1,16 @@
 import { escapeHtml } from './escapeHtml.js';
 
-function fieldOptions(fieldNames, selectedIndex) {
+function truncateForOption(text, max = 28) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function fieldOptions(fieldNames, fieldSamples, selectedIndex) {
   return fieldNames
-    .map((name, index) => `<option value="${index}" ${index === selectedIndex ? 'selected' : ''}>${escapeHtml(name)}</option>`)
+    .map((name, index) => {
+      const sample = fieldSamples[index];
+      const label = sample ? `${name} — "${truncateForOption(sample)}"` : name;
+      return `<option value="${index}" ${index === selectedIndex ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+    })
     .join('');
 }
 
@@ -22,16 +30,16 @@ function renderModelCard(model, modelIndex) {
         <div>
           <label class="block text-xs text-slate-400 mb-1">Target (front)</label>
           <select data-role="front" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model.fieldNames, model.guessFront)}
+            ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessFront)}
           </select>
-          <p class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleFront)}</p>
+          <p data-role="front-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleFront)}</p>
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Native (back)</label>
           <select data-role="back" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model.fieldNames, model.guessBack)}
+            ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessBack)}
           </select>
-          <p class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleBack)}</p>
+          <p data-role="back-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleBack)}</p>
         </div>
       </div>
 
@@ -39,7 +47,7 @@ function renderModelCard(model, modelIndex) {
         <label class="block text-xs text-slate-400 mb-1">Extra audio field (optional)</label>
         <select data-role="audio" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
           <option value="">None (use inline [sound:] tags only)</option>
-          ${fieldOptions(model.fieldNames, model.guessAudioOnly[0] ?? -1)}
+          ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessAudioOnly[0] ?? -1)}
         </select>
       </div>
     </div>
@@ -51,7 +59,7 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
 
   container.innerHTML = `
     <div class="space-y-6">
-      <button data-role="back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
+      <button data-role="nav-back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
       <div>
         <h2 class="text-xl font-semibold truncate">${escapeHtml(deckName)}</h2>
         <p class="text-sm text-slate-400">
@@ -70,7 +78,22 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
     </div>
   `;
 
-  container.querySelector('[data-role="back"]').addEventListener('click', onBack);
+  container.querySelector('[data-role="nav-back"]').addEventListener('click', onBack);
+
+  container.querySelectorAll('[data-model-index]').forEach((el) => {
+    const model = models[Number(el.dataset.modelIndex)];
+    const frontSelect = el.querySelector('[data-role="front"]');
+    const backSelect = el.querySelector('[data-role="back"]');
+    const frontPreview = el.querySelector('[data-role="front-preview"]');
+    const backPreview = el.querySelector('[data-role="back-preview"]');
+
+    frontSelect.addEventListener('change', () => {
+      frontPreview.innerHTML = previewOrEmpty(model.fieldSamples[Number(frontSelect.value)]);
+    });
+    backSelect.addEventListener('change', () => {
+      backPreview.innerHTML = previewOrEmpty(model.fieldSamples[Number(backSelect.value)]);
+    });
+  });
 
   container.querySelector('[data-role="continue"]').addEventListener('click', () => {
     const overrides = new Map();
