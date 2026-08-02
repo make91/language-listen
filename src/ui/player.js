@@ -1,4 +1,6 @@
-export function renderPlayer(container, { session, onExit }) {
+import { renderBrowse } from './browse.js';
+
+function renderMainView(container, { session, onExit, onBrowse }) {
   container.innerHTML = `
     <div class="space-y-6">
       <div>
@@ -22,6 +24,10 @@ export function renderPlayer(container, { session, onExit }) {
           Stop
         </button>
       </div>
+
+      <button data-role="browse" class="w-full rounded-lg border border-dashed border-slate-700 py-3 text-sm text-slate-400 hover:border-slate-500 hover:text-slate-300">
+        Browse all cards · jump to any point
+      </button>
     </div>
   `;
 
@@ -32,6 +38,7 @@ export function renderPlayer(container, { session, onExit }) {
   const answerTextEl = container.querySelector('[data-role="answer-text"]');
   const pauseResumeBtn = container.querySelector('[data-role="pause-resume"]');
   const stopBtn = container.querySelector('[data-role="stop"]');
+  const browseBtn = container.querySelector('[data-role="browse"]');
 
   function render({ index, total, status, card, phase, promptText, answerText }) {
     const shown = total ? Math.min(index + 1, total) : 0;
@@ -50,7 +57,10 @@ export function renderPlayer(container, { session, onExit }) {
     stopBtn.classList.toggle('opacity-50', isDone);
   }
 
-  session.addEventListener('progress', (event) => render(event.detail));
+  function onProgress(event) {
+    render(event.detail);
+  }
+  session.addEventListener('progress', onProgress);
 
   pauseResumeBtn.addEventListener('click', () => {
     if (session.status === 'paused') session.resume();
@@ -62,5 +72,25 @@ export function renderPlayer(container, { session, onExit }) {
     onExit();
   });
 
+  browseBtn.addEventListener('click', onBrowse);
+
   render(session.currentProgress());
+
+  return () => session.removeEventListener('progress', onProgress);
+}
+
+export function renderPlayer(container, { session, onExit }) {
+  let teardown = () => {};
+
+  function showMain() {
+    teardown();
+    teardown = renderMainView(container, { session, onExit, onBrowse: showBrowse });
+  }
+
+  function showBrowse() {
+    teardown();
+    teardown = renderBrowse(container, { session, onBack: showMain, onExit });
+  }
+
+  showMain();
 }

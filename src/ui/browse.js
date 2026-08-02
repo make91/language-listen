@@ -1,0 +1,202 @@
+import { escapeHtml } from './escapeHtml.js';
+import { loadPreferences, savePreferences } from './preferences.js';
+
+function truncate(text, max = 90) {
+  return text && text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function actionMarkup(isCurrent) {
+  return isCurrent
+    ? '<span data-role="badge" class="shrink-0 text-xs rounded-full bg-emerald-600/20 text-emerald-400 px-3 py-1">Playing</span>'
+    : '<button data-role="start-here" class="shrink-0 text-xs rounded-full border border-slate-700 px-3 py-1 hover:border-slate-500">Start here</button>';
+}
+
+function renderRow(session, card, index, currentIndex, hideUpcoming) {
+  const { promptText, answerText } = session.textForCard(card);
+  const isCurrent = index === currentIndex;
+  const blurBack = hideUpcoming && index > currentIndex;
+
+  return `
+    <div
+      data-row-index="${index}"
+      class="rounded-lg border px-4 py-3 flex items-center justify-between gap-3 ${isCurrent ? 'border-emerald-500 bg-slate-800' : 'border-slate-800 bg-slate-900'}"
+    >
+      <div class="flex gap-3 flex-1 min-w-0">
+        <span class="text-xs text-slate-500 w-10 shrink-0 pt-0.5">${index + 1}</span>
+        <div class="min-w-0">
+          <p class="truncate ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(truncate(promptText) || '(no text)')}</p>
+          <p data-role="back-text" class="text-sm text-slate-400 truncate ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(truncate(answerText))}</p>
+        </div>
+      </div>
+      <div data-role="action">${actionMarkup(isCurrent)}</div>
+    </div>
+  `;
+}
+
+export function renderBrowse(container, { session, onBack, onExit }) {
+  const prefs = loadPreferences();
+  let hideUpcoming = prefs.hideUpcomingTranslations ?? true;
+  const total = session.cards.length;
+  const { index: initialIndex, status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer } =
+    session.currentProgress();
+  let highlightedIndex = session.currentCardIndex;
+
+  container.innerHTML = `
+    <div class="space-y-4 pb-28">
+      <div class="flex items-center justify-between gap-3">
+        <p data-role="header" class="text-sm text-slate-400">Browsing · card ${highlightedIndex + 1} / ${total}</p>
+        <button data-role="back-to-card" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">
+          Back to card
+        </button>
+      </div>
+
+      <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+        <div data-role="progress-bar" class="h-full bg-emerald-500" style="width:${total ? ((highlightedIndex + 1) / total) * 100 : 0}%"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <input
+          data-role="jump-input"
+          type="number"
+          min="1"
+          max="${total}"
+          placeholder="Jump to card number (1-${total})"
+          class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"
+        />
+        <button data-role="jump-go" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 text-sm font-medium">Go</button>
+      </div>
+
+      <label class="inline-flex items-center gap-2 text-xs rounded-full border px-3 py-1.5 cursor-pointer ${hideUpcoming ? 'border-emerald-600 text-emerald-400' : 'border-slate-700 text-slate-400'}">
+        <input data-role="hide-toggle" type="checkbox" class="hidden" ${hideUpcoming ? 'checked' : ''} />
+        Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}
+      </label>
+
+      <div data-role="list" class="space-y-2">
+        ${session.cards.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('')}
+      </div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur px-4 py-3">
+      <div class="mx-auto max-w-lg flex items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <p data-role="mini-text" class="truncate text-sm font-medium"></p>
+          <p data-role="mini-sub" class="truncate text-xs text-slate-500"></p>
+        </div>
+        <button data-role="mini-pause" class="shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-2 text-sm font-medium">Pause</button>
+        <button data-role="mini-stop" class="shrink-0 rounded-lg bg-red-700 hover:bg-red-600 px-3 py-2 text-sm font-medium">Stop</button>
+      </div>
+    </div>
+  `;
+
+  const list = container.querySelector('[data-role="list"]');
+  const header = container.querySelector('[data-role="header"]');
+  const progressBar = container.querySelector('[data-role="progress-bar"]');
+  const jumpInput = container.querySelector('[data-role="jump-input"]');
+  const hideToggleLabel = jumpInput.closest('.space-y-4').querySelector('label');
+  const hideToggleInput = container.querySelector('[data-role="hide-toggle"]');
+  const miniText = container.querySelector('[data-role="mini-text"]');
+  const miniSub = container.querySelector('[data-role="mini-sub"]');
+  const miniPause = container.querySelector('[data-role="mini-pause"]');
+  const miniStop = container.querySelector('[data-role="mini-stop"]');
+
+  function renderMiniPlayer({ status, phase, promptText, answerText }) {
+    miniText.textContent = promptText || answerText || '(no text)';
+    miniSub.textContent = phase === 'answer' ? answerText : status;
+    miniPause.textContent = status === 'paused' ? 'Resume' : 'Pause';
+  }
+  renderMiniPlayer({ status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer });
+
+  function scrollToCurrentRow() {
+    container.querySelector(`[data-row-index="${highlightedIndex}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  scrollToCurrentRow();
+
+  container.querySelector('[data-role="back-to-card"]').addEventListener('click', onBack);
+
+  function jumpTo(cardIndex) {
+    if (Number.isNaN(cardIndex) || cardIndex < 0 || cardIndex >= total) return;
+    session.jumpToCard(cardIndex);
+    onBack();
+  }
+
+  container.querySelector('[data-role="jump-go"]').addEventListener('click', () => {
+    jumpTo(Number(jumpInput.value) - 1);
+  });
+  jumpInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') jumpTo(Number(jumpInput.value) - 1);
+  });
+
+  list.addEventListener('click', (event) => {
+    const startHereBtn = event.target.closest('[data-role="start-here"]');
+    if (!startHereBtn) return;
+    const row = startHereBtn.closest('[data-row-index]');
+    jumpTo(Number(row.dataset.rowIndex));
+  });
+
+  hideToggleInput.addEventListener('change', () => {
+    hideUpcoming = hideToggleInput.checked;
+    savePreferences({ hideUpcomingTranslations: hideUpcoming });
+    hideToggleLabel.textContent = '';
+    hideToggleLabel.classList.toggle('border-emerald-600', hideUpcoming);
+    hideToggleLabel.classList.toggle('text-emerald-400', hideUpcoming);
+    hideToggleLabel.classList.toggle('border-slate-700', !hideUpcoming);
+    hideToggleLabel.classList.toggle('text-slate-400', !hideUpcoming);
+    hideToggleLabel.append(hideToggleInput, document.createTextNode(`Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}`));
+    list.innerHTML = session.cards.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('');
+  });
+
+  miniPause.addEventListener('click', () => {
+    if (session.status === 'paused') session.resume();
+    else session.pause();
+  });
+  miniStop.addEventListener('click', () => {
+    session.stop();
+    onExit();
+  });
+
+  function onProgress(event) {
+    const { status, phase, card, promptText, answerText } = event.detail;
+    renderMiniPlayer({ status, phase, promptText, answerText });
+
+    const isDone = status === 'finished' || status === 'stopped';
+    miniPause.disabled = isDone;
+    miniPause.classList.toggle('opacity-50', isDone);
+    miniStop.disabled = isDone;
+    miniStop.classList.toggle('opacity-50', isDone);
+
+    const newCardIndex = session.currentCardIndex;
+    if (newCardIndex === highlightedIndex || !card) return;
+
+    const oldRow = container.querySelector(`[data-row-index="${highlightedIndex}"]`);
+    if (oldRow) {
+      oldRow.classList.remove('border-emerald-500', 'bg-slate-800');
+      oldRow.classList.add('border-slate-800', 'bg-slate-900');
+      oldRow.querySelector('p.font-semibold')?.classList.remove('font-semibold');
+      const action = oldRow.querySelector('[data-role="action"]');
+      if (action) action.innerHTML = actionMarkup(false);
+    }
+
+    highlightedIndex = newCardIndex;
+    const newRow = container.querySelector(`[data-row-index="${highlightedIndex}"]`);
+    if (newRow) {
+      newRow.classList.add('border-emerald-500', 'bg-slate-800');
+      newRow.classList.remove('border-slate-800', 'bg-slate-900');
+      newRow.querySelector('p')?.classList.add('font-semibold');
+      newRow.querySelector('[data-role="back-text"]')?.classList.remove('blur-sm', 'select-none');
+      const action = newRow.querySelector('[data-role="action"]');
+      if (action) action.innerHTML = actionMarkup(true);
+    }
+
+    header.textContent = `Browsing · card ${highlightedIndex + 1} / ${total}`;
+    progressBar.style.width = `${total ? ((highlightedIndex + 1) / total) * 100 : 0}%`;
+    scrollToCurrentRow();
+  }
+
+  session.addEventListener('progress', onProgress);
+
+  // The caller must invoke this before re-rendering something else into
+  // `container` — otherwise this listener keeps firing against DOM nodes
+  // that no longer exist, and re-entering Browse later would stack another
+  // one on top of it.
+  return () => session.removeEventListener('progress', onProgress);
+}

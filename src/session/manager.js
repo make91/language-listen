@@ -19,13 +19,21 @@ export class SessionManager extends EventTarget {
     this.media = media;
     this.deckHash = deckHash;
     this.player = new AudioPlayer();
+    this.cards = cards; // original per-deck order, independent of the (possibly shuffled/repeated) queue
     this.queue = this._buildQueue(cards);
     this.index = this._resolveStartIndex();
     this.status = 'idle'; // idle | running | paused | stopped | finished
     this._activeDelay = null;
     this._stopRequested = false;
+    this._pendingJumpIndex = null;
     this._prefetched = new Set();
     this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
+  }
+
+  // The card currently showing/playing, as an index into `cards` rather than
+  // the repeated `queue` — what a "Browse" UI cares about.
+  get currentCardIndex() {
+    return Math.floor(this.index / this.settings.repetitions);
   }
 
   // Resume position is only meaningful for Sequential order (Random reshuffles
@@ -53,6 +61,13 @@ export class SessionManager extends EventTarget {
     const front = { text: card.front, audioFiles: card.frontAudio, lang: this.settings.targetLang };
     const back = { text: card.back, audioFiles: card.backAudio, lang: this.settings.nativeLang };
     return targetFirst ? { prompt: front, answer: back } : { prompt: back, answer: front };
+  }
+
+  // For UI that needs to show a card's text without playing it (e.g. the
+  // Browse list) — respects the same Direction setting as actual playback.
+  textForCard(card) {
+    const { prompt, answer } = this._sides(card);
+    return { promptText: prompt.text, answerText: answer.text };
   }
 
   // Deck audio is decompressed on demand (see anki/parser.js's media
@@ -133,19 +148,19 @@ export class SessionManager extends EventTarget {
       this._prefetchNext();
 
       const promptAudio = await this._resolveAudio(prompt.audioFiles);
-      if (this._stopRequested) break;
+      if (this._shouldRestartIteration()) continue;
       await this._playSafely({ text: prompt.text, audio: promptAudio, lang: prompt.lang });
-      if (this._stopRequested) break;
-      await this._wait(this.settings.thinkingMs);
-      if (this._stopRequested) break;
+      if (this._shouldRestartIteration()) continue;
+      await this._waitSafely(this.settings.thinkingMs);
+      if (this._shouldRestartIteration()) continue;
 
       this._emitProgress('answer');
       const answerAudio = await this._resolveAudio(answer.audioFiles);
-      if (this._stopRequested) break;
+      if (this._shouldRestartIteration()) continue;
       await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang });
-      if (this._stopRequested) break;
-      await this._wait(this.settings.pauseMs);
-      if (this._stopRequested) break;
+      if (this._shouldRestartIteration()) continue;
+      await this._waitSafely(this.settings.pauseMs);
+      if (this._shouldRestartIteration()) continue;
 
       this.index += 1;
       this._saveProgress();
@@ -155,9 +170,42 @@ export class SessionManager extends EventTarget {
     this._emitProgress();
   }
 
+  // Jump straight to a specific card (0-based, into `cards` — not the
+  // repeated `queue`) without ending the session. Interrupts whatever's
+  // currently playing/waiting; the run loop picks up the new position at
+  // its next checkpoint (see _shouldRestartIteration).
+  jumpToCard(cardIndex) {
+    const queueIndex = cardIndex * this.settings.repetitions;
+    if (queueIndex < 0 || queueIndex >= this.queue.length) return;
+    this._pendingJumpIndex = queueIndex;
+    this.player.stop();
+    cancelSpeech();
+    this._activeDelay?.cancel();
+    // The run loop's own await settles regardless of pause state (all three
+    // interrupts above reject unconditionally), so it'll immediately start
+    // playing the new card — reflect that in status rather than leaving it
+    // stuck on "paused" while audio is actually playing again.
+    if (this.status === 'paused') this.status = 'running';
+  }
+
+  // Checked after every await in the run loop: true means "abandon the rest
+  // of this card's steps and go back to the top of the while loop" — for a
+  // stop, that loop-top check ends things; for a jump, this.index has
+  // already been updated so the loop simply continues from the new spot.
+  _shouldRestartIteration() {
+    if (this._stopRequested) return true;
+    if (this._pendingJumpIndex !== null) {
+      this.index = this._pendingJumpIndex;
+      this._pendingJumpIndex = null;
+      this._saveProgress();
+      return true;
+    }
+    return false;
+  }
+
   _saveProgress() {
     if (this.settings.order !== 'sequential' || !this.deckHash) return;
-    saveResumeCardIndex(this.deckHash, Math.floor(this.index / this.settings.repetitions));
+    saveResumeCardIndex(this.deckHash, this.currentCardIndex);
   }
 
   _wait(ms) {
@@ -167,6 +215,18 @@ export class SessionManager extends EventTarget {
     return pausable.promise.finally(() => {
       this._activeDelay = null;
     });
+  }
+
+  // stop()/jumpToCard() cancel an in-flight wait by rejecting it; the
+  // rejection itself doesn't need to propagate anywhere — the checkpoint
+  // right after this call (_shouldRestartIteration) is what actually decides
+  // what happens next.
+  async _waitSafely(ms) {
+    try {
+      await this._wait(ms);
+    } catch {
+      // interrupted — handled by the caller's _shouldRestartIteration() check
+    }
   }
 
   pause() {
