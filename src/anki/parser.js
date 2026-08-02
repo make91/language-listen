@@ -1,10 +1,11 @@
 import { unzipSync } from 'fflate';
 import initSqlJs from 'sql.js';
+import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 
 let sqlJsPromise;
 function loadSqlJs() {
   if (!sqlJsPromise) {
-    sqlJsPromise = initSqlJs({ locateFile: (file) => `/${file}` });
+    sqlJsPromise = initSqlJs({ locateFile: () => sqlWasmUrl });
   }
   return sqlJsPromise;
 }
