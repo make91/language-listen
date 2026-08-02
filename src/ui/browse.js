@@ -1,10 +1,6 @@
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 
-function truncate(text, max = 90) {
-  return text && text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
 function actionMarkup(isCurrent) {
   return isCurrent
     ? '<span data-role="badge" class="shrink-0 text-xs rounded-full bg-emerald-600/20 text-emerald-400 px-3 py-1">Playing</span>'
@@ -19,16 +15,16 @@ function renderRow(session, card, index, currentIndex, hideUpcoming) {
   return `
     <div
       data-row-index="${index}"
-      class="rounded-lg border px-4 py-3 flex items-center justify-between gap-3 ${isCurrent ? 'border-emerald-500 bg-slate-800' : 'border-slate-800 bg-slate-900'}"
+      class="rounded-lg border px-4 py-3 flex items-start justify-between gap-3 ${isCurrent ? 'border-emerald-500 bg-slate-800' : 'border-slate-800 bg-slate-900'}"
     >
       <div class="flex gap-3 flex-1 min-w-0">
         <span class="text-xs text-slate-500 w-10 shrink-0 pt-0.5">${index + 1}</span>
         <div class="min-w-0">
-          <p class="truncate ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(truncate(promptText) || '(no text)')}</p>
-          <p data-role="back-text" class="text-sm text-slate-400 truncate ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(truncate(answerText))}</p>
+          <p class="break-words ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(promptText) || '(no text)'}</p>
+          <p data-role="back-text" class="text-sm text-slate-400 break-words ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(answerText)}</p>
         </div>
       </div>
-      <div data-role="action">${actionMarkup(isCurrent)}</div>
+      <div data-role="action" class="pt-0.5">${actionMarkup(isCurrent)}</div>
     </div>
   `;
 }
