@@ -57,7 +57,7 @@ function renderMainView(container, { session, onExit, onBrowse }) {
     pauseResumeBtn.textContent = status === 'paused' ? 'Resume' : 'Pause';
     pauseResumeBtn.disabled = isDone;
     pauseResumeBtn.classList.toggle('opacity-50', isDone);
-    const isLastCard = session.currentCardIndex >= session.cards.length - 1;
+    const isLastCard = session.currentCardIndex >= session.queue.length - 1;
     nextBtn.disabled = isDone || isLastCard;
     nextBtn.classList.toggle('opacity-50', isDone || isLastCard);
     stopBtn.disabled = isDone;

@@ -32,7 +32,7 @@ function renderRow(session, card, index, currentIndex, hideUpcoming) {
 export function renderBrowse(container, { session, onBack, onExit }) {
   const prefs = loadPreferences();
   let hideUpcoming = prefs.hideUpcomingTranslations ?? true;
-  const total = session.cards.length;
+  const total = session.queue.length;
   const { index: initialIndex, status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer } =
     session.currentProgress();
   let highlightedIndex = session.currentCardIndex;
@@ -70,7 +70,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
       </div>
 
       <div data-role="list" class="space-y-2 pt-4">
-        ${session.cards.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('')}
+        ${session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('')}
       </div>
     </div>
 
@@ -177,7 +177,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
     hideToggleLabel.classList.toggle('border-slate-700', !hideUpcoming);
     hideToggleLabel.classList.toggle('text-slate-400', !hideUpcoming);
     hideToggleLabel.append(hideToggleInput, document.createTextNode(`Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}`));
-    list.innerHTML = session.cards.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('');
+    list.innerHTML = session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('');
   });
 
   miniPause.addEventListener('click', () => {

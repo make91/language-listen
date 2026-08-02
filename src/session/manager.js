@@ -19,15 +19,12 @@ export class SessionManager extends EventTarget {
     this.media = media;
     this.deckHash = deckHash;
     this.player = new AudioPlayer();
-    this.cards = cards; // original per-deck order, independent of the (possibly shuffled) queue
+    // The queue *is* the order everything shows/plays in — for Random order
+    // it's shuffled once here, at session start, and both the main view and
+    // Browse then share that same fixed order for the rest of the session
+    // (rather than Browse showing the deck's original order while playback
+    // jumps around it unpredictably).
     this.queue = this._buildQueue(cards);
-    // Card <-> queue-position lookups (O(1)) — needed because Random order
-    // means the queue's order differs from `cards`' own order, so "position
-    // in the deck" (what Browse/resume care about) and "position in the
-    // queue" (what actually plays next) can't share a plain index without
-    // going out of sync as soon as the deck is shuffled.
-    this._originalIndexByCard = new Map(cards.map((card, i) => [card, i]));
-    this._queueIndexByCard = new Map(this.queue.map((card, i) => [card, i]));
     this.index = this._resolveStartIndex();
     this.status = 'idle'; // idle | running | paused | stopped | finished
     this._activeDelay = null;
@@ -37,23 +34,21 @@ export class SessionManager extends EventTarget {
     this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
   }
 
-  // The card currently showing/playing, as an index into `cards` (the
-  // deck's own order) rather than `queue` (playback order).
+  // Position within `queue` — the single shared order both the main view
+  // and Browse display.
   get currentCardIndex() {
-    const card = this.queue[this.index];
-    return card ? this._originalIndexByCard.get(card) : -1;
+    return this.index;
   }
 
-  // Resume position is only meaningful for Sequential order (Random reshuffles
-  // every session) and is stored as a card index into `cards`, so it stays
-  // meaningful across sessions regardless of shuffle.
+  // Resume position is only meaningful for Sequential order (Random
+  // reshuffles fresh every session, so a saved position wouldn't line up
+  // with the new shuffle) and is stored as a plain queue index, which for
+  // Sequential order is the same thing as a position in the deck itself.
   _resolveStartIndex() {
     if (this.settings.order !== 'sequential' || !this.deckHash) return 0;
-    const savedCardIndex = loadResumeCardIndex(this.deckHash);
-    if (savedCardIndex === null) return 0;
-    const card = this.cards[savedCardIndex];
-    const startIndex = card ? this._queueIndexByCard.get(card) : undefined;
-    return startIndex ?? 0;
+    const saved = loadResumeCardIndex(this.deckHash);
+    if (saved === null) return 0;
+    return saved >= 0 && saved < this.queue.length ? saved : 0;
   }
 
   _buildQueue(cards) {
@@ -191,15 +186,13 @@ export class SessionManager extends EventTarget {
     this._emitProgress();
   }
 
-  // Jump straight to a specific card (0-based, into `cards` — not the
-  // queue) without ending the session. Interrupts whatever's currently
-  // playing/waiting; the run loop picks up the new position at its next
-  // checkpoint (see _shouldRestartIteration).
-  jumpToCard(cardIndex) {
-    const card = this.cards[cardIndex];
-    const queueIndex = card ? this._queueIndexByCard.get(card) : undefined;
-    if (queueIndex === undefined) return;
-    this._pendingJumpIndex = queueIndex;
+  // Jump straight to a specific position in `queue` without ending the
+  // session. Interrupts whatever's currently playing/waiting; the run loop
+  // picks up the new position at its next checkpoint (see
+  // _shouldRestartIteration).
+  jumpToCard(index) {
+    if (index < 0 || index >= this.queue.length) return;
+    this._pendingJumpIndex = index;
     this.player.stop();
     cancelSpeech();
     this._activeDelay?.cancel();
