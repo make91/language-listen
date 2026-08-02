@@ -32,7 +32,7 @@ function showSettings(deck, inspection) {
 }
 
 function showPlayer(deck, settings, inspection) {
-  const session = new SessionManager(deck.cards, settings, deck.media);
+  const session = new SessionManager(deck.cards, settings, deck.media, deck.name);
   renderPlayer(app, {
     session,
     onExit: () => showSettings(deck, inspection),

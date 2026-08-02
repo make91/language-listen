@@ -1,6 +1,7 @@
 import { AudioPlayer, playSegment } from '../audio/player.js';
 import { pauseSpeech, resumeSpeech, cancelSpeech } from '../audio/tts.js';
 import { createPausableDelay } from './scheduler.js';
+import { setMediaSessionHandlers, updateMediaSessionMetadata, setMediaSessionPlaybackState } from '../audio/mediaSession.js';
 
 function shuffle(array) {
   const result = [...array];
@@ -12,10 +13,11 @@ function shuffle(array) {
 }
 
 export class SessionManager extends EventTarget {
-  constructor(cards, settings, media) {
+  constructor(cards, settings, media, deckName) {
     super();
     this.settings = settings;
     this.media = media;
+    this.deckName = deckName;
     this.player = new AudioPlayer();
     this.queue = this._buildQueue(cards);
     this.index = 0;
@@ -23,6 +25,12 @@ export class SessionManager extends EventTarget {
     this._activeDelay = null;
     this._stopRequested = false;
     this._prefetched = new Set();
+
+    setMediaSessionHandlers({
+      onPlay: () => this.resume(),
+      onPause: () => this.pause(),
+      onStop: () => this.stop(),
+    });
   }
 
   _buildQueue(cards) {
@@ -74,16 +82,30 @@ export class SessionManager extends EventTarget {
   }
 
   _emitProgress() {
+    const index = Math.min(this.index, this.queue.length);
+    const card = this.queue[this.index] ?? null;
+
+    this._updateMediaSession(index, card);
+
     this.dispatchEvent(
       new CustomEvent('progress', {
-        detail: {
-          index: Math.min(this.index, this.queue.length),
-          total: this.queue.length,
-          status: this.status,
-          card: this.queue[this.index] ?? null,
-        },
+        detail: { index, total: this.queue.length, status: this.status, card },
       })
     );
+  }
+
+  // Keeps the OS-level "now playing" info (lock screen, headset controls)
+  // in sync — see audio/mediaSession.js for why this matters on mobile.
+  _updateMediaSession(index, card) {
+    if (card) {
+      updateMediaSessionMetadata({
+        title: card.front || card.back || 'Anki Stream',
+        artist: `Card ${index + 1} of ${this.queue.length}`,
+        album: this.deckName || 'Anki Stream',
+      });
+    }
+    const playbackState = { running: 'playing', paused: 'paused' }[this.status] ?? 'none';
+    setMediaSessionPlaybackState(playbackState);
   }
 
   async start() {
