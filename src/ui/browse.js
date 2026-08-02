@@ -78,6 +78,13 @@ export function renderBrowse(container, { session, onBack, onExit }) {
       </div>
     </div>
 
+    <button
+      data-role="jump-to-current"
+      class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 rounded-full bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-medium shadow-lg"
+    >
+      ↓ Jump to current card
+    </button>
+
     <div class="fixed bottom-0 left-0 right-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur px-4 py-3">
       <div class="mx-auto max-w-lg flex items-center gap-3">
         <div class="min-w-0 flex-1">
@@ -100,6 +107,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   const miniSub = container.querySelector('[data-role="mini-sub"]');
   const miniPause = container.querySelector('[data-role="mini-pause"]');
   const miniStop = container.querySelector('[data-role="mini-stop"]');
+  const jumpToCurrentBtn = container.querySelector('[data-role="jump-to-current"]');
 
   function renderMiniPlayer({ status, phase, promptText, answerText }) {
     miniText.textContent = promptText || answerText || '(no text)';
@@ -108,10 +116,36 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   }
   renderMiniPlayer({ status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer });
 
+  // Only auto-scroll to the current card while the user hasn't manually
+  // scrolled elsewhere — otherwise every natural card advance would yank
+  // their view back, making it impossible to freely browse while playback
+  // keeps going. ignoreNextScroll distinguishes our own scrollIntoView calls
+  // from the user's own scrolling (both fire a 'scroll' event).
+  let autoFollow = true;
+  let ignoreNextScroll = false;
+
   function scrollToCurrentRow() {
+    ignoreNextScroll = true;
     container.querySelector(`[data-row-index="${highlightedIndex}"]`)?.scrollIntoView({ block: 'center' });
   }
   scrollToCurrentRow();
+
+  function handleUserScroll() {
+    if (ignoreNextScroll) {
+      ignoreNextScroll = false;
+      return;
+    }
+    if (!autoFollow) return;
+    autoFollow = false;
+    jumpToCurrentBtn.classList.remove('hidden');
+  }
+  window.addEventListener('scroll', handleUserScroll);
+
+  jumpToCurrentBtn.addEventListener('click', () => {
+    autoFollow = true;
+    jumpToCurrentBtn.classList.add('hidden');
+    scrollToCurrentRow();
+  });
 
   container.querySelector('[data-role="back-to-card"]').addEventListener('click', onBack);
 
@@ -191,14 +225,17 @@ export function renderBrowse(container, { session, onBack, onExit }) {
 
     header.textContent = `Browsing · card ${highlightedIndex + 1} / ${total}`;
     progressBar.style.width = `${total ? ((highlightedIndex + 1) / total) * 100 : 0}%`;
-    scrollToCurrentRow();
+    if (autoFollow) scrollToCurrentRow();
   }
 
   session.addEventListener('progress', onProgress);
 
   // The caller must invoke this before re-rendering something else into
-  // `container` — otherwise this listener keeps firing against DOM nodes
-  // that no longer exist, and re-entering Browse later would stack another
-  // one on top of it.
-  return () => session.removeEventListener('progress', onProgress);
+  // `container` — otherwise these listeners keep firing against DOM nodes
+  // that no longer exist, and re-entering Browse later would stack more of
+  // them on top.
+  return () => {
+    session.removeEventListener('progress', onProgress);
+    window.removeEventListener('scroll', handleUserScroll);
+  };
 }
