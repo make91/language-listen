@@ -208,7 +208,9 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
       for (const index of mapping.audioOnly) {
         front.audioFiles.push(...extractField(note.fields[index] ?? '', filenameToIndex).audioFiles);
       }
-      if (!front.text && !front.audioFiles.length && !back.text && !back.audioFiles.length) continue;
+      const frontEmpty = !front.text && !front.audioFiles.length;
+      const backEmpty = !back.text && !back.audioFiles.length;
+      if (frontEmpty || backEmpty) continue; // a side with nothing to show/play/read isn't a usable card
       cards.push({
         id: note.id,
         front: front.text,
