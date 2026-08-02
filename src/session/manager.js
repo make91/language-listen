@@ -1,6 +1,7 @@
 import { AudioPlayer, playSegment } from '../audio/player.js';
 import { pauseSpeech, resumeSpeech, cancelSpeech } from '../audio/tts.js';
 import { createPausableDelay } from './scheduler.js';
+import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from './progress.js';
 
 function shuffle(array) {
   const result = [...array];
@@ -12,18 +13,30 @@ function shuffle(array) {
 }
 
 export class SessionManager extends EventTarget {
-  constructor(cards, settings, media) {
+  constructor(cards, settings, media, deckHash) {
     super();
     this.settings = settings;
     this.media = media;
+    this.deckHash = deckHash;
     this.player = new AudioPlayer();
     this.queue = this._buildQueue(cards);
-    this.index = 0;
+    this.index = this._resolveStartIndex();
     this.status = 'idle'; // idle | running | paused | stopped | finished
     this._activeDelay = null;
     this._stopRequested = false;
     this._prefetched = new Set();
     this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
+  }
+
+  // Resume position is only meaningful for Sequential order (Random reshuffles
+  // every session) and is stored as a card index, not a raw queue index, so
+  // it stays correct even if Repetitions changes between sessions.
+  _resolveStartIndex() {
+    if (this.settings.order !== 'sequential' || !this.deckHash) return 0;
+    const savedCardIndex = loadResumeCardIndex(this.deckHash);
+    if (savedCardIndex === null) return 0;
+    const startIndex = savedCardIndex * this.settings.repetitions;
+    return startIndex >= 0 && startIndex < this.queue.length ? startIndex : 0;
   }
 
   _buildQueue(cards) {
@@ -135,9 +148,16 @@ export class SessionManager extends EventTarget {
       if (this._stopRequested) break;
 
       this.index += 1;
+      this._saveProgress();
     }
     this.status = this._stopRequested ? 'stopped' : 'finished';
+    if (this.status === 'finished') clearResumeCardIndex(this.deckHash);
     this._emitProgress();
+  }
+
+  _saveProgress() {
+    if (this.settings.order !== 'sequential' || !this.deckHash) return;
+    saveResumeCardIndex(this.deckHash, Math.floor(this.index / this.settings.repetitions));
   }
 
   _wait(ms) {

@@ -1,6 +1,7 @@
 import { getAvailableLanguages } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
+import { loadResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
 
 const UNSPECIFIED = { code: '', label: 'None / unspecified' };
 
@@ -67,7 +68,7 @@ function inferTargetLangCode(languages, hints) {
   return null;
 }
 
-export function renderSettings(container, { deck, languageHint, onStart, onBack }) {
+export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack }) {
   const prefs = loadPreferences();
   const defaults = {
     direction: prefs.direction ?? 'target-to-native',
@@ -79,6 +80,9 @@ export function renderSettings(container, { deck, languageHint, onStart, onBack 
   };
   const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
 
+  const resumeCardIndex = loadResumeCardIndex(deckHash);
+  const hasResumePoint = typeof resumeCardIndex === 'number' && resumeCardIndex > 0;
+
   container.innerHTML = `
     <div class="space-y-6">
       <button data-role="back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
@@ -86,6 +90,20 @@ export function renderSettings(container, { deck, languageHint, onStart, onBack 
         <h2 class="text-xl font-semibold">${escapeHtml(deck.name)}</h2>
         <p class="text-sm text-slate-400">${deck.cards.length} card${deck.cards.length === 1 ? '' : 's'}</p>
       </div>
+
+      ${
+        hasResumePoint
+          ? `
+        <div class="rounded-lg bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-300">
+          <p>You have saved progress at card ${resumeCardIndex + 1} of ${deck.cards.length}. Resuming there (Sequential order only).</p>
+          <label class="mt-2 flex items-center gap-2 text-slate-400">
+            <input data-role="start-over" type="checkbox" class="rounded border-slate-700 bg-slate-900" />
+            Start from card 1 instead
+          </label>
+        </div>
+      `
+          : ''
+      }
 
       <div class="space-y-4">
         <div>
@@ -184,6 +202,10 @@ export function renderSettings(container, { deck, languageHint, onStart, onBack 
       nativeLang: nativeLang ?? '',
       targetLang: targetLang ?? '',
     });
+
+    if (hasResumePoint && container.querySelector('[data-role="start-over"]')?.checked) {
+      clearResumeCardIndex(deckHash);
+    }
 
     onStart({
       direction,

@@ -26,13 +26,14 @@ function showSettings(deck, inspection) {
   renderSettings(app, {
     deck,
     languageHint: inspection.languageHint,
+    deckHash: inspection.deckHash,
     onBack: () => showFieldMapping(inspection),
     onStart: (settings) => showPlayer(deck, settings, inspection),
   });
 }
 
 function showPlayer(deck, settings, inspection) {
-  const session = new SessionManager(deck.cards, settings, deck.media);
+  const session = new SessionManager(deck.cards, settings, deck.media, inspection.deckHash);
   renderPlayer(app, {
     session,
     onExit: () => showSettings(deck, inspection),

@@ -121,10 +121,21 @@ function hasNewerFormatOnly(zipBytes) {
   return !!probe['collection.anki21b'];
 }
 
+// Content fingerprint used to recognize "the same deck" across separate
+// upload sessions (for resume position — see session/progress.js). Requires
+// a secure context (HTTPS/localhost); resume is simply unavailable without
+// one rather than a hard failure.
+async function hashArrayBuffer(arrayBuffer) {
+  if (!globalThis.crypto?.subtle) return null;
+  const digest = await crypto.subtle.digest('SHA-256', arrayBuffer);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 // Reads the deck's structure (models, fields, note text) without touching
 // any media payload — decks can be hundreds of MB of audio, and none of
 // that needs to be decompressed until a specific clip is about to play.
 export async function inspectApkg(arrayBuffer) {
+  const deckHash = await hashArrayBuffer(arrayBuffer);
   const zipBytes = new Uint8Array(arrayBuffer);
   const essentials = unzipSync(zipBytes, {
     filter: (file) => COLLECTION_KEYS.includes(file.name) || file.name === 'media',
@@ -216,7 +227,7 @@ export async function inspectApkg(arrayBuffer) {
   // First explicit language hint found across this deck's note types, if any.
   const languageHint = models.map((model) => model.languageHint).find(Boolean) ?? null;
 
-  return { deckName, models, notesByModel, zipBytes, filenameToIndex, languageHint };
+  return { deckName, models, notesByModel, zipBytes, filenameToIndex, languageHint, deckHash };
 }
 
 // Builds the final flat card list using the user-confirmed (or guessed)
