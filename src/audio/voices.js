@@ -1,29 +1,51 @@
-function uniqueLangs(voices) {
-  const seen = new Set();
-  for (const voice of voices) {
-    if (voice.lang) seen.add(voice.lang);
-  }
-  return [...seen];
+// Some engines (seen on Android system TTS) report voice.lang with an
+// underscore ("en_GB") instead of the hyphenated BCP-47 form ("en-GB").
+// Intl.DisplayNames and our own code-matching logic both require the
+// hyphenated form, so normalize before using a lang code for anything
+// beyond passing it straight to the TTS engine itself.
+export function normalizeLangCode(lang) {
+  return lang.replace(/_/g, '-');
 }
 
-function labelForLang(lang) {
+function groupVoicesByLang(voices) {
+  const groups = new Map();
+  for (const voice of voices) {
+    if (!voice.lang) continue;
+    const code = normalizeLangCode(voice.lang);
+    if (!groups.has(code)) groups.set(code, []);
+    groups.get(code).push(voice);
+  }
+  return groups;
+}
+
+function labelForLang(code) {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(lang);
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code);
   } catch {
-    return lang;
+    return code;
   }
 }
 
 // speechSynthesis.getVoices() is often empty until the browser fires
 // voiceschanged (notably Chrome, on first load), so wait for it once
 // with a timeout fallback in case a browser never fires the event.
+//
+// Returns one entry per distinct language, each carrying its own voices —
+// most languages will only have one (nothing more to pick), but some
+// (seen on desktop with multiple Google TTS voices installed) have several,
+// which the settings UI offers as a "Voice" choice only when there's an
+// actual choice to make.
 export function getAvailableLanguages() {
   if (!('speechSynthesis' in window)) return Promise.resolve([]);
 
   const synth = window.speechSynthesis;
   const build = () =>
-    uniqueLangs(synth.getVoices())
-      .map((code) => ({ code, label: labelForLang(code) }))
+    [...groupVoicesByLang(synth.getVoices())]
+      .map(([code, voices]) => ({
+        code,
+        label: labelForLang(code),
+        voices: voices.map((voice) => ({ voiceURI: voice.voiceURI, name: voice.name })),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label));
 
   const existing = build();

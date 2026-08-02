@@ -6,12 +6,18 @@
 // can't get an entire session stuck on one card.
 const SPEECH_TIMEOUT_MS = 10_000;
 
-export function speak(text, lang) {
+export function speak(text, lang, voiceURI) {
   if (!text || !('speechSynthesis' in window)) return Promise.resolve();
 
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
     if (lang) utterance.lang = lang;
+    // Resolved by voiceURI at speak-time (not stored ahead of time) so a
+    // voice that's disappeared since the user picked it (e.g. a voice pack
+    // update) just falls back to the browser's default for `lang` instead
+    // of erroring.
+    const voice = voiceURI && window.speechSynthesis.getVoices().find((v) => v.voiceURI === voiceURI);
+    if (voice) utterance.voice = voice;
 
     let settled = false;
     const finish = () => {

@@ -57,8 +57,18 @@ export class SessionManager extends EventTarget {
 
   _sides(card) {
     const targetFirst = this.settings.direction === 'target-to-native';
-    const front = { text: card.front, audioFiles: card.frontAudio, lang: this.settings.targetLang };
-    const back = { text: card.back, audioFiles: card.backAudio, lang: this.settings.nativeLang };
+    const front = {
+      text: card.front,
+      audioFiles: card.frontAudio,
+      lang: this.settings.targetLang,
+      voiceURI: this.settings.targetVoiceURI,
+    };
+    const back = {
+      text: card.back,
+      audioFiles: card.backAudio,
+      lang: this.settings.nativeLang,
+      voiceURI: this.settings.nativeVoiceURI,
+    };
     return targetFirst ? { prompt: front, answer: back } : { prompt: back, answer: front };
   }
 
@@ -148,7 +158,7 @@ export class SessionManager extends EventTarget {
 
       const promptAudio = await this._resolveAudio(prompt.audioFiles);
       if (this._shouldRestartIteration()) continue;
-      await this._playSafely({ text: prompt.text, audio: promptAudio, lang: prompt.lang });
+      await this._playSafely({ text: prompt.text, audio: promptAudio, lang: prompt.lang, voiceURI: prompt.voiceURI });
       if (this._shouldRestartIteration()) continue;
       await this._waitSafely(this.settings.thinkingMs);
       if (this._shouldRestartIteration()) continue;
@@ -156,7 +166,7 @@ export class SessionManager extends EventTarget {
       this._emitProgress('answer');
       const answerAudio = await this._resolveAudio(answer.audioFiles);
       if (this._shouldRestartIteration()) continue;
-      await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang });
+      await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang, voiceURI: answer.voiceURI });
       if (this._shouldRestartIteration()) continue;
 
       // Reinforcement repeat: hear the target sentence once more after
@@ -171,7 +181,12 @@ export class SessionManager extends EventTarget {
         if (this._shouldRestartIteration()) continue;
         const targetAudio = await this._resolveAudio(card.frontAudio);
         if (this._shouldRestartIteration()) continue;
-        await this._playSafely({ text: card.front, audio: targetAudio, lang: this.settings.targetLang });
+        await this._playSafely({
+          text: card.front,
+          audio: targetAudio,
+          lang: this.settings.targetLang,
+          voiceURI: this.settings.targetVoiceURI,
+        });
         if (this._shouldRestartIteration()) continue;
       }
 

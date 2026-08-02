@@ -11,6 +11,21 @@ function languageOptions(languages, selected) {
     .join('');
 }
 
+function voiceOptions(voices, selectedURI) {
+  return voices
+    .map(({ voiceURI, name }) => `<option value="${voiceURI}" ${voiceURI === selectedURI ? 'selected' : ''}>${escapeHtml(name)}</option>`)
+    .join('');
+}
+
+// Only worth showing a "Voice" picker when a language actually has more
+// than one voice to choose from — most languages have exactly one, and
+// forcing a choice there would just be clutter.
+function syncVoicePicker({ langSelect, voiceWrap, voiceSelect, languages, preferredURI }) {
+  const voices = languages.find((lang) => lang.code === langSelect.value)?.voices ?? [];
+  voiceWrap.classList.toggle('hidden', voices.length <= 1);
+  voiceSelect.innerHTML = voiceOptions(voices, preferredURI);
+}
+
 // Prefer an exact match for the browser's own language, else fall back to
 // any voice sharing its primary subtag (e.g. "en" out of "en-GB"), else none.
 function guessDefaultLang(languages) {
@@ -78,6 +93,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     repeatTarget: prefs.repeatTarget ?? false,
     repeatDelaySeconds: prefs.repeatDelaySeconds ?? 2,
     forceTts: prefs.forceTts ?? false,
+    targetVoiceURI: prefs.targetVoiceURI ?? '',
+    nativeVoiceURI: prefs.nativeVoiceURI ?? '',
   };
   const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
 
@@ -156,12 +173,20 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
               <option value="">Loading voices…</option>
             </select>
+            <div data-role="target-voice-wrap" class="mt-2 hidden">
+              <label class="block text-xs text-slate-400 mb-1">Voice</label>
+              <select data-role="target-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
+            </div>
           </div>
           <div>
             <label class="block text-sm text-slate-300 mb-1">Native language (TTS)</label>
             <select data-role="native-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
               <option value="">Loading voices…</option>
             </select>
+            <div data-role="native-voice-wrap" class="mt-2 hidden">
+              <label class="block text-xs text-slate-400 mb-1">Voice</label>
+              <select data-role="native-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
+            </div>
           </div>
         </div>
       </div>
@@ -174,6 +199,10 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
 
   const targetLangSelect = container.querySelector('[data-role="target-lang"]');
   const nativeLangSelect = container.querySelector('[data-role="native-lang"]');
+  const targetVoiceWrap = container.querySelector('[data-role="target-voice-wrap"]');
+  const nativeVoiceWrap = container.querySelector('[data-role="native-voice-wrap"]');
+  const targetVoiceSelect = container.querySelector('[data-role="target-voice"]');
+  const nativeVoiceSelect = container.querySelector('[data-role="native-voice"]');
 
   getAvailableLanguages().then((languages) => {
     // Prefer inferring the target language from this specific deck (an
@@ -184,6 +213,31 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const defaultNativeLang = 'nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages);
     targetLangSelect.innerHTML = languageOptions(languages, defaultTargetLang);
     nativeLangSelect.innerHTML = languageOptions(languages, defaultNativeLang);
+
+    syncVoicePicker({
+      langSelect: targetLangSelect,
+      voiceWrap: targetVoiceWrap,
+      voiceSelect: targetVoiceSelect,
+      languages,
+      preferredURI: defaults.targetVoiceURI,
+    });
+    syncVoicePicker({
+      langSelect: nativeLangSelect,
+      voiceWrap: nativeVoiceWrap,
+      voiceSelect: nativeVoiceSelect,
+      languages,
+      preferredURI: defaults.nativeVoiceURI,
+    });
+
+    // Changing the language picks a fresh default voice (whichever comes
+    // first) rather than trying to carry over a voice choice made for a
+    // different language.
+    targetLangSelect.addEventListener('change', () =>
+      syncVoicePicker({ langSelect: targetLangSelect, voiceWrap: targetVoiceWrap, voiceSelect: targetVoiceSelect, languages })
+    );
+    nativeLangSelect.addEventListener('change', () =>
+      syncVoicePicker({ langSelect: nativeLangSelect, voiceWrap: nativeVoiceWrap, voiceSelect: nativeVoiceSelect, languages })
+    );
   });
 
   if (hasResumePoint) {
@@ -213,6 +267,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const forceTts = container.querySelector('[data-role="force-tts"]').checked;
     const nativeLang = value('native-lang') || undefined;
     const targetLang = value('target-lang') || undefined;
+    const targetVoiceURI = value('target-voice') || undefined;
+    const nativeVoiceURI = value('native-voice') || undefined;
 
     savePreferences({
       direction,
@@ -224,6 +280,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       forceTts,
       nativeLang: nativeLang ?? '',
       targetLang: targetLang ?? '',
+      targetVoiceURI: targetVoiceURI ?? '',
+      nativeVoiceURI: nativeVoiceURI ?? '',
     });
 
     if (hasResumePoint && order === 'sequential' && container.querySelector('[data-role="start-over"]')?.checked) {
@@ -239,6 +297,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       repeatDelayMs: repeatDelaySeconds * 1000,
       targetLang,
       nativeLang,
+      targetVoiceURI,
+      nativeVoiceURI,
       forceTts,
     });
   });
