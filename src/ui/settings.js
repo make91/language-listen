@@ -167,17 +167,17 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           </div>
         </div>
 
-        <div>
+        <label class="flex items-center gap-2 text-sm text-slate-300">
+          <input data-role="force-tts" type="checkbox" ${defaults.forceTts ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
+          Always use text-to-speech (ignore this deck's recorded audio)
+        </label>
+
+        <div data-role="deck-rate-wrap" class="${defaults.forceTts ? 'hidden' : ''}">
           <label class="block text-sm text-slate-300 mb-1">
             Deck audio speed: <span data-role="deck-rate-label">${defaults.deckAudioRate.toFixed(2)}x</span>
           </label>
           <input data-role="deck-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.deckAudioRate}" class="w-full" />
         </div>
-
-        <label class="flex items-center gap-2 text-sm text-slate-300">
-          <input data-role="force-tts" type="checkbox" ${defaults.forceTts ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
-          Always use text-to-speech (ignore this deck's recorded audio)
-        </label>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -290,6 +290,13 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     repeatDelayWrap.classList.toggle('hidden', !repeatTargetCheckbox.checked);
   });
 
+  // Deck audio speed is meaningless once TTS is forced for everything.
+  const forceTtsCheckbox = container.querySelector('[data-role="force-tts"]');
+  const deckRateWrap = container.querySelector('[data-role="deck-rate-wrap"]');
+  forceTtsCheckbox.addEventListener('change', () => {
+    deckRateWrap.classList.toggle('hidden', forceTtsCheckbox.checked);
+  });
+
   // Each of these sliders shows a live "1.25x" (or, for pitch, plain "1.25")
   // label while dragging — wired the same way regardless of which one it is.
   function wireLiveSlider(role, suffix = '') {
@@ -317,7 +324,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const pauseSeconds = Math.max(0, Number(value('pause')) || 0);
     const repeatTarget = repeatTargetCheckbox.checked;
     const repeatDelaySeconds = Math.max(0, Number(value('repeat-delay')) || 0);
-    const forceTts = container.querySelector('[data-role="force-tts"]').checked;
+    const forceTts = forceTtsCheckbox.checked;
     const nativeLang = value('native-lang') || undefined;
     const targetLang = value('target-lang') || undefined;
     const targetVoiceURI = value('target-voice') || undefined;
