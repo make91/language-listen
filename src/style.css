@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+/* Prevent mobile browsers' pull-to-refresh from firing when a user scrolls
+   near the top of a screen — since this is a client-only SPA, that gesture
+   reloads the page and silently discards all in-memory session state. */
+html,
+body {
+  overscroll-behavior: none;
+}
