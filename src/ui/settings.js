@@ -1,11 +1,11 @@
-import { LANGUAGES } from '../audio/languages.js';
+import { getAvailableLanguages } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
 
 const UNSPECIFIED = { code: '', label: 'None / unspecified' };
 
 function languageOptions(languages, selected) {
   return [UNSPECIFIED, ...languages]
-    .map(({ code, label }) => `<option value="${code}" ${code === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`)
+    .map(({ code, label }) => `<option value="${code}" ${code === selected ? 'selected' : ''}>${label}</option>`)
     .join('');
 }
 
@@ -20,8 +20,6 @@ function guessDefaultLang(languages) {
 }
 
 export function renderSettings(container, { deck, onStart, onBack }) {
-  const defaultNativeLang = guessDefaultLang(LANGUAGES);
-
   container.innerHTML = `
     <div class="space-y-6">
       <button data-role="back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
@@ -72,13 +70,13 @@ export function renderSettings(container, { deck, onStart, onBack }) {
           <div>
             <label class="block text-sm text-slate-300 mb-1">Target language (TTS)</label>
             <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              ${languageOptions(LANGUAGES, '')}
+              <option value="">Loading voices…</option>
             </select>
           </div>
           <div>
             <label class="block text-sm text-slate-300 mb-1">Native language (TTS)</label>
             <select data-role="native-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              ${languageOptions(LANGUAGES, defaultNativeLang)}
+              <option value="">Loading voices…</option>
             </select>
           </div>
         </div>
@@ -89,6 +87,14 @@ export function renderSettings(container, { deck, onStart, onBack }) {
       </button>
     </div>
   `;
+
+  const targetLangSelect = container.querySelector('[data-role="target-lang"]');
+  const nativeLangSelect = container.querySelector('[data-role="native-lang"]');
+
+  getAvailableLanguages().then((languages) => {
+    targetLangSelect.innerHTML = languageOptions(languages, '');
+    nativeLangSelect.innerHTML = languageOptions(languages, guessDefaultLang(languages));
+  });
 
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
