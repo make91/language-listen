@@ -20,6 +20,9 @@ function renderMainView(container, { session, onExit, onBrowse }) {
         <button data-role="pause-resume" class="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-3 font-medium">
           Pause
         </button>
+        <button data-role="next" class="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-3 font-medium">
+          Next
+        </button>
         <button data-role="stop" class="flex-1 rounded-lg bg-red-700 hover:bg-red-600 py-3 font-medium">
           Stop
         </button>
@@ -37,6 +40,7 @@ function renderMainView(container, { session, onExit, onBrowse }) {
   const cardText = container.querySelector('[data-role="card-text"]');
   const answerTextEl = container.querySelector('[data-role="answer-text"]');
   const pauseResumeBtn = container.querySelector('[data-role="pause-resume"]');
+  const nextBtn = container.querySelector('[data-role="next"]');
   const stopBtn = container.querySelector('[data-role="stop"]');
   const browseBtn = container.querySelector('[data-role="browse"]');
 
@@ -53,6 +57,9 @@ function renderMainView(container, { session, onExit, onBrowse }) {
     pauseResumeBtn.textContent = status === 'paused' ? 'Resume' : 'Pause';
     pauseResumeBtn.disabled = isDone;
     pauseResumeBtn.classList.toggle('opacity-50', isDone);
+    const isLastCard = session.currentCardIndex >= session.cards.length - 1;
+    nextBtn.disabled = isDone || isLastCard;
+    nextBtn.classList.toggle('opacity-50', isDone || isLastCard);
     stopBtn.disabled = isDone;
     stopBtn.classList.toggle('opacity-50', isDone);
   }
@@ -65,6 +72,13 @@ function renderMainView(container, { session, onExit, onBrowse }) {
   pauseResumeBtn.addEventListener('click', () => {
     if (session.status === 'paused') session.resume();
     else session.pause();
+  });
+
+  // Skips the rest of the current card (including any remaining
+  // repetitions of it) and moves straight to the next one — e.g. for a
+  // sentence that's too easy or a repeat you don't need right now.
+  nextBtn.addEventListener('click', () => {
+    session.jumpToCard(session.currentCardIndex + 1);
   });
 
   stopBtn.addEventListener('click', () => {
