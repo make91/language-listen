@@ -4,11 +4,12 @@ function truncateForOption(text, max = 28) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function fieldOptions(fieldNames, fieldSamples, selectedIndex) {
-  return fieldNames
+function fieldOptions(model, selectedIndex) {
+  return model.fieldNames
     .map((name, index) => {
-      const sample = fieldSamples[index];
-      const label = sample ? `${name} — "${truncateForOption(sample)}"` : name;
+      const sample = model.fieldSamples[index];
+      const audioTag = model.fieldHasAudio[index] ? '🔊 ' : '';
+      const label = sample ? `${audioTag}${name} — "${truncateForOption(sample)}"` : `${audioTag}${name}`;
       return `<option value="${index}" ${index === selectedIndex ? 'selected' : ''}>${escapeHtml(label)}</option>`;
     })
     .join('');
@@ -16,6 +17,14 @@ function fieldOptions(fieldNames, fieldSamples, selectedIndex) {
 
 function previewOrEmpty(text) {
   return text ? escapeHtml(text) : '<span class="italic text-slate-600">empty</span>';
+}
+
+// The best extra-audio suggestion given the *current* front/back choice:
+// whichever audio-bearing field isn't already one of those two (their own
+// inline [sound:] tags get picked up automatically either way).
+function suggestAudioField(model, frontIndex, backIndex) {
+  const index = model.fieldHasAudio.findIndex((has, i) => has && i !== frontIndex && i !== backIndex);
+  return index;
 }
 
 function renderModelCard(model, modelIndex) {
@@ -30,14 +39,14 @@ function renderModelCard(model, modelIndex) {
         <div>
           <label class="block text-xs text-slate-400 mb-1">Target (front)</label>
           <select data-role="front" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessFront)}
+            ${fieldOptions(model, model.guessFront)}
           </select>
           <p data-role="front-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleFront)}</p>
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Native (back)</label>
           <select data-role="back" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-            ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessBack)}
+            ${fieldOptions(model, model.guessBack)}
           </select>
           <p data-role="back-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.sampleBack)}</p>
         </div>
@@ -47,8 +56,9 @@ function renderModelCard(model, modelIndex) {
         <label class="block text-xs text-slate-400 mb-1">Extra audio field (optional)</label>
         <select data-role="audio" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
           <option value="">None (use inline [sound:] tags only)</option>
-          ${fieldOptions(model.fieldNames, model.fieldSamples, model.guessAudioOnly[0] ?? -1)}
+          ${fieldOptions(model, model.guessAudioOnly[0] ?? -1)}
         </select>
+        <p class="mt-1 text-xs text-slate-500">🔊 marks fields that contain recorded audio.</p>
       </div>
     </div>
   `;
@@ -84,14 +94,33 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
     const model = models[Number(el.dataset.modelIndex)];
     const frontSelect = el.querySelector('[data-role="front"]');
     const backSelect = el.querySelector('[data-role="back"]');
+    const audioSelect = el.querySelector('[data-role="audio"]');
     const frontPreview = el.querySelector('[data-role="front-preview"]');
     const backPreview = el.querySelector('[data-role="back-preview"]');
 
+    // Once the user picks an audio field themselves, stop overriding it —
+    // only auto-follow front/back changes while it's still on our own guess.
+    let audioTouchedByUser = false;
+    audioSelect.addEventListener('change', () => {
+      audioTouchedByUser = true;
+    });
+
+    function resyncAudioSuggestion() {
+      if (audioTouchedByUser) return;
+      const suggested = suggestAudioField(model, Number(frontSelect.value), Number(backSelect.value));
+      audioSelect.innerHTML = `
+        <option value="">None (use inline [sound:] tags only)</option>
+        ${fieldOptions(model, suggested)}
+      `;
+    }
+
     frontSelect.addEventListener('change', () => {
       frontPreview.innerHTML = previewOrEmpty(model.fieldSamples[Number(frontSelect.value)]);
+      resyncAudioSuggestion();
     });
     backSelect.addEventListener('change', () => {
       backPreview.innerHTML = previewOrEmpty(model.fieldSamples[Number(backSelect.value)]);
+      resyncAudioSuggestion();
     });
   });
 

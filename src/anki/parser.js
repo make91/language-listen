@@ -88,15 +88,18 @@ function pickFrontBackIndices(fieldNames) {
   };
 }
 
-// Some decks keep audio in its own field (e.g. "Audio") separate from the
-// sentence/front text it belongs to, instead of an inline [sound:] tag.
-function findAudioOnlyIndices(fieldNames, excludeIndices) {
-  return fieldNames.reduce((indices, name, index) => {
-    if (excludeIndices.has(index)) return indices;
-    const normalized = name.trim().toLowerCase();
-    if (normalized.includes('audio') || normalized.includes('sound')) indices.push(index);
-    return indices;
-  }, []);
+// Whether a field actually carries [sound:] references is directly
+// checkable from note content, and far more reliable than guessing from the
+// field's name — the same field name ("sentence", "translation", ...) has
+// meant different things in different decks, but audio content doesn't lie.
+// Checked across every note in the model, since one sample note isn't
+// guaranteed to have audio in every field that normally carries it.
+function detectFieldsWithAudio(fieldCount, notes) {
+  const hasAudio = new Array(fieldCount).fill(false);
+  for (let index = 0; index < fieldCount; index++) {
+    hasAudio[index] = notes.some((note) => /\[sound:/.test(note.fields[index] ?? ''));
+  }
+  return hasAudio;
 }
 
 const COLLECTION_KEYS = ['collection.anki21', 'collection.anki2'];
@@ -151,14 +154,12 @@ export async function inspectApkg(arrayBuffer) {
       if (model.type === 1) continue; // cloze notes are out of scope for MVP
       const fieldNames = model.flds.map((field) => field.name);
       const { front, back } = pickFrontBackIndices(fieldNames);
-      const audioOnly = findAudioOnlyIndices(fieldNames, new Set([front, back]));
       modelsById.set(String(model.id), {
         id: String(model.id),
         name: model.name,
         fieldNames,
         guessFront: front,
         guessBack: back,
-        guessAudioOnly: audioOnly,
       });
     }
   }
@@ -178,12 +179,22 @@ export async function inspectApkg(arrayBuffer) {
   const models = [...modelsById.values()]
     .filter((model) => notesByModel.has(model.id))
     .map((model) => {
-      const sampleFields = notesByModel.get(model.id)[0].fields;
+      const notes = notesByModel.get(model.id);
+      const sampleFields = notes[0].fields;
       const fieldSamples = model.fieldNames.map((_, index) => previewText(sampleFields[index] ?? ''));
+      const fieldHasAudio = detectFieldsWithAudio(model.fieldNames.length, notes);
+      // Suggest whichever audio-bearing fields aren't already covered by the
+      // guessed front/back text fields (those pick up their own inline
+      // [sound:] tags automatically — see extractField).
+      const guessAudioOnly = fieldHasAudio
+        .map((has, index) => (has && index !== model.guessFront && index !== model.guessBack ? index : -1))
+        .filter((index) => index !== -1);
       return {
         ...model,
-        noteCount: notesByModel.get(model.id).length,
+        noteCount: notes.length,
         fieldSamples,
+        fieldHasAudio,
+        guessAudioOnly,
         sampleFront: fieldSamples[model.guessFront] ?? '',
         sampleBack: fieldSamples[model.guessBack] ?? '',
       };
