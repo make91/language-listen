@@ -107,7 +107,10 @@ export function renderBrowse(container, { session, onBack, onExit }) {
 
   function renderMiniPlayer({ status, phase, promptText, answerText }) {
     miniText.textContent = promptText || answerText || '(no text)';
-    miniSub.textContent = phase === 'answer' ? answerText : status;
+    // Before the answer phase, there's nothing meaningful to show here yet —
+    // not the session status, which is just noise (the Pause/Resume button
+    // already reflects that).
+    miniSub.textContent = phase === 'answer' ? answerText : '';
     miniPause.textContent = status === 'paused' ? 'Resume' : 'Pause';
   }
   renderMiniPlayer({ status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer });
