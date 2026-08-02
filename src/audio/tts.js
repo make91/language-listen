@@ -30,6 +30,10 @@ export function speak(text, lang) {
     };
 
     const timeoutId = setTimeout(finish, SPEECH_TIMEOUT_MS);
+    // A defensive cancel() right before speaking: Chromium on Android has
+    // been reported to leave the speech queue in a stuck state after a
+    // background interval, and clearing it first avoids inheriting that.
+    window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   });
 }
