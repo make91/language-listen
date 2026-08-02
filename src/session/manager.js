@@ -23,6 +23,7 @@ export class SessionManager extends EventTarget {
     this._activeDelay = null;
     this._stopRequested = false;
     this._prefetched = new Set();
+    this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
   }
 
   _buildQueue(cards) {
@@ -73,17 +74,29 @@ export class SessionManager extends EventTarget {
     }
   }
 
-  _emitProgress() {
-    this.dispatchEvent(
-      new CustomEvent('progress', {
-        detail: {
-          index: Math.min(this.index, this.queue.length),
-          total: this.queue.length,
-          status: this.status,
-          card: this.queue[this.index] ?? null,
-        },
-      })
-    );
+  // Builds the same detail shape used for both the 'progress' event and the
+  // initial render the UI does before any event has fired.
+  currentProgress() {
+    const index = Math.min(this.index, this.queue.length);
+    const card = this.queue[this.index] ?? null;
+    const sides = card ? this._sides(card) : null;
+    return {
+      index,
+      total: this.queue.length,
+      status: this.status,
+      card,
+      phase: this._phase,
+      promptText: sides?.prompt.text ?? '',
+      answerText: sides?.answer.text ?? '',
+    };
+  }
+
+  // phase, when given, marks a transition (e.g. prompt -> answer becoming
+  // visible after the thinking pause); omitted for status-only updates
+  // (pause/resume/stop), which should keep whichever phase was already showing.
+  _emitProgress(phase) {
+    if (phase) this._phase = phase;
+    this.dispatchEvent(new CustomEvent('progress', { detail: this.currentProgress() }));
   }
 
   async start() {
@@ -103,7 +116,7 @@ export class SessionManager extends EventTarget {
       if (this._stopRequested) break;
       const card = this.queue[this.index];
       const { prompt, answer } = this._sides(card);
-      this._emitProgress();
+      this._emitProgress('prompt');
       this._prefetchNext();
 
       const promptAudio = await this._resolveAudio(prompt.audioFiles);
@@ -113,6 +126,7 @@ export class SessionManager extends EventTarget {
       await this._wait(this.settings.thinkingMs);
       if (this._stopRequested) break;
 
+      this._emitProgress('answer');
       const answerAudio = await this._resolveAudio(answer.audioFiles);
       if (this._stopRequested) break;
       await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang });
