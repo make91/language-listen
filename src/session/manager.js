@@ -1,6 +1,6 @@
 import { AudioPlayer, playSegment } from '../audio/player.js';
 import { pauseSpeech, resumeSpeech, cancelSpeech } from '../audio/tts.js';
-import { getSilentAudioUrl } from '../audio/silence.js';
+import { createPausableDelay } from './scheduler.js';
 import { setMediaSessionHandlers, updateMediaSessionMetadata, setMediaSessionPlaybackState } from '../audio/mediaSession.js';
 
 function shuffle(array) {
@@ -22,6 +22,7 @@ export class SessionManager extends EventTarget {
     this.queue = this._buildQueue(cards);
     this.index = 0;
     this.status = 'idle'; // idle | running | paused | stopped | finished
+    this._activeDelay = null;
     this._stopRequested = false;
     this._prefetched = new Set();
 
@@ -147,14 +148,13 @@ export class SessionManager extends EventTarget {
     this._emitProgress();
   }
 
-  // "Waiting" is real (silent) audio played through the same persistent
-  // element as everything else — not a setTimeout — so the browser sees
-  // continuous playback for the whole session, not just the parts with
-  // actual recorded/spoken audio, and pause/resume/stop all reuse the exact
-  // same audio-element logic already in place for real clips.
-  async _wait(ms) {
-    if (!ms || ms <= 0) return;
-    await this._playSafely({ text: '', audio: [getSilentAudioUrl(ms)] });
+  _wait(ms) {
+    if (!ms || ms <= 0) return Promise.resolve();
+    const pausable = createPausableDelay(ms);
+    this._activeDelay = pausable;
+    return pausable.promise.finally(() => {
+      this._activeDelay = null;
+    });
   }
 
   pause() {
@@ -162,6 +162,7 @@ export class SessionManager extends EventTarget {
     this.status = 'paused';
     this.player.pause();
     pauseSpeech();
+    this._activeDelay?.pause();
     this._emitProgress();
   }
 
@@ -170,6 +171,7 @@ export class SessionManager extends EventTarget {
     this.status = 'running';
     this.player.resume().catch(() => {});
     resumeSpeech();
+    this._activeDelay?.resume();
     this._emitProgress();
   }
 
@@ -178,6 +180,7 @@ export class SessionManager extends EventTarget {
     this.status = 'stopped';
     this.player.stop();
     cancelSpeech();
+    this._activeDelay?.cancel();
     this._emitProgress();
   }
 }
