@@ -1,8 +1,9 @@
 import { speak } from './tts.js';
 
 export class AudioPlayer {
-  constructor() {
+  constructor(rate = 1) {
     this.audioEl = new Audio();
+    this.rate = rate;
     this._resolve = null;
     this._reject = null;
     this.audioEl.addEventListener('ended', () => this._settle('resolve'));
@@ -21,6 +22,7 @@ export class AudioPlayer {
       this._resolve = resolve;
       this._reject = reject;
       this.audioEl.src = url;
+      this.audioEl.playbackRate = this.rate;
       this.audioEl.play().catch(reject);
     });
   }
@@ -46,10 +48,10 @@ export class AudioPlayer {
   }
 }
 
-export async function playSegment(player, { text, audio, lang, voiceURI }) {
+export async function playSegment(player, { text, audio, lang, voiceURI, ttsRate }) {
   if (audio && audio.length) {
     await player.playSequence(audio);
   } else if (text) {
-    await speak(text, lang, voiceURI);
+    await speak(text, lang, voiceURI, ttsRate);
   }
 }

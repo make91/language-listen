@@ -18,7 +18,7 @@ export class SessionManager extends EventTarget {
     this.settings = settings;
     this.media = media;
     this.deckHash = deckHash;
-    this.player = new AudioPlayer();
+    this.player = new AudioPlayer(settings.deckAudioRate ?? 1);
     // The queue *is* the order everything shows/plays in — for Random order
     // it's shuffled once here, at session start, and both the main view and
     // Browse then share that same fixed order for the rest of the session
@@ -158,7 +158,13 @@ export class SessionManager extends EventTarget {
 
       const promptAudio = await this._resolveAudio(prompt.audioFiles);
       if (this._shouldRestartIteration()) continue;
-      await this._playSafely({ text: prompt.text, audio: promptAudio, lang: prompt.lang, voiceURI: prompt.voiceURI });
+      await this._playSafely({
+        text: prompt.text,
+        audio: promptAudio,
+        lang: prompt.lang,
+        voiceURI: prompt.voiceURI,
+        ttsRate: this.settings.ttsRate,
+      });
       if (this._shouldRestartIteration()) continue;
       await this._waitSafely(this.settings.thinkingMs);
       if (this._shouldRestartIteration()) continue;
@@ -166,7 +172,13 @@ export class SessionManager extends EventTarget {
       this._emitProgress('answer');
       const answerAudio = await this._resolveAudio(answer.audioFiles);
       if (this._shouldRestartIteration()) continue;
-      await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang, voiceURI: answer.voiceURI });
+      await this._playSafely({
+        text: answer.text,
+        audio: answerAudio,
+        lang: answer.lang,
+        voiceURI: answer.voiceURI,
+        ttsRate: this.settings.ttsRate,
+      });
       if (this._shouldRestartIteration()) continue;
 
       // Reinforcement repeat: hear the target sentence once more after
@@ -186,6 +198,7 @@ export class SessionManager extends EventTarget {
           audio: targetAudio,
           lang: this.settings.targetLang,
           voiceURI: this.settings.targetVoiceURI,
+          ttsRate: this.settings.ttsRate,
         });
         if (this._shouldRestartIteration()) continue;
       }

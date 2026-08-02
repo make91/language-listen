@@ -95,6 +95,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     forceTts: prefs.forceTts ?? false,
     targetVoiceURI: prefs.targetVoiceURI ?? '',
     nativeVoiceURI: prefs.nativeVoiceURI ?? '',
+    deckAudioRate: prefs.deckAudioRate ?? 1,
+    ttsRate: prefs.ttsRate ?? 1,
   };
   const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
 
@@ -159,6 +161,21 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           <div data-role="repeat-delay-wrap" class="mt-2 ${defaults.repeatTarget ? '' : 'hidden'}">
             <label class="block text-sm text-slate-300 mb-1">Repeat delay (s)</label>
             <input data-role="repeat-delay" type="number" min="0" step="1" value="${defaults.repeatDelaySeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-slate-300 mb-1">
+              Deck audio speed: <span data-role="deck-rate-label">${defaults.deckAudioRate.toFixed(2)}x</span>
+            </label>
+            <input data-role="deck-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.deckAudioRate}" class="w-full" />
+          </div>
+          <div>
+            <label class="block text-sm text-slate-300 mb-1">
+              TTS speed: <span data-role="tts-rate-label">${defaults.ttsRate.toFixed(2)}x</span>
+            </label>
+            <input data-role="tts-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.ttsRate}" class="w-full" />
           </div>
         </div>
 
@@ -254,6 +271,18 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     repeatDelayWrap.classList.toggle('hidden', !repeatTargetCheckbox.checked);
   });
 
+  const deckRateInput = container.querySelector('[data-role="deck-rate"]');
+  const deckRateLabel = container.querySelector('[data-role="deck-rate-label"]');
+  deckRateInput.addEventListener('input', () => {
+    deckRateLabel.textContent = `${Number(deckRateInput.value).toFixed(2)}x`;
+  });
+
+  const ttsRateInput = container.querySelector('[data-role="tts-rate"]');
+  const ttsRateLabel = container.querySelector('[data-role="tts-rate-label"]');
+  ttsRateInput.addEventListener('input', () => {
+    ttsRateLabel.textContent = `${Number(ttsRateInput.value).toFixed(2)}x`;
+  });
+
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
   container.querySelector('[data-role="start"]').addEventListener('click', () => {
@@ -269,6 +298,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const targetLang = value('target-lang') || undefined;
     const targetVoiceURI = value('target-voice') || undefined;
     const nativeVoiceURI = value('native-voice') || undefined;
+    const deckAudioRate = Number(deckRateInput.value) || 1;
+    const ttsRate = Number(ttsRateInput.value) || 1;
 
     savePreferences({
       direction,
@@ -282,6 +313,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       targetLang: targetLang ?? '',
       targetVoiceURI: targetVoiceURI ?? '',
       nativeVoiceURI: nativeVoiceURI ?? '',
+      deckAudioRate,
+      ttsRate,
     });
 
     if (hasResumePoint && order === 'sequential' && container.querySelector('[data-role="start-over"]')?.checked) {
@@ -299,6 +332,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       nativeLang,
       targetVoiceURI,
       nativeVoiceURI,
+      deckAudioRate,
+      ttsRate,
       forceTts,
     });
   });
