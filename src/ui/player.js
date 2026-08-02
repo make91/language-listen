@@ -74,9 +74,9 @@ function renderMainView(container, { session, onExit, onBrowse }) {
     else session.pause();
   });
 
-  // Skips the rest of the current card (including any remaining
-  // repetitions of it) and moves straight to the next one — e.g. for a
-  // sentence that's too easy or a repeat you don't need right now.
+  // Skips the rest of the current card (including its target-sentence
+  // repeat, if enabled) and moves straight to the next one — e.g. for a
+  // sentence that's too easy or one you don't need right now.
   nextBtn.addEventListener('click', () => {
     session.jumpToCard(session.currentCardIndex + 1);
   });

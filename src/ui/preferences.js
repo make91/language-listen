@@ -1,4 +1,4 @@
-// Session settings (timers, direction, order, repetitions, TTS toggle,
+// Session settings (timers, direction, order, target-repeat, TTS toggle,
 // target/native language) are remembered across visits so the user doesn't
 // have to re-enter them every time. Target language is still deck-specific
 // in principle, but most people study one language across many decks, so a

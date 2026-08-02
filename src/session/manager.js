@@ -19,8 +19,15 @@ export class SessionManager extends EventTarget {
     this.media = media;
     this.deckHash = deckHash;
     this.player = new AudioPlayer();
-    this.cards = cards; // original per-deck order, independent of the (possibly shuffled/repeated) queue
+    this.cards = cards; // original per-deck order, independent of the (possibly shuffled) queue
     this.queue = this._buildQueue(cards);
+    // Card <-> queue-position lookups (O(1)) — needed because Random order
+    // means the queue's order differs from `cards`' own order, so "position
+    // in the deck" (what Browse/resume care about) and "position in the
+    // queue" (what actually plays next) can't share a plain index without
+    // going out of sync as soon as the deck is shuffled.
+    this._originalIndexByCard = new Map(cards.map((card, i) => [card, i]));
+    this._queueIndexByCard = new Map(this.queue.map((card, i) => [card, i]));
     this.index = this._resolveStartIndex();
     this.status = 'idle'; // idle | running | paused | stopped | finished
     this._activeDelay = null;
@@ -30,30 +37,27 @@ export class SessionManager extends EventTarget {
     this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
   }
 
-  // The card currently showing/playing, as an index into `cards` rather than
-  // the repeated `queue` — what a "Browse" UI cares about.
+  // The card currently showing/playing, as an index into `cards` (the
+  // deck's own order) rather than `queue` (playback order).
   get currentCardIndex() {
-    return Math.floor(this.index / this.settings.repetitions);
+    const card = this.queue[this.index];
+    return card ? this._originalIndexByCard.get(card) : -1;
   }
 
   // Resume position is only meaningful for Sequential order (Random reshuffles
-  // every session) and is stored as a card index, not a raw queue index, so
-  // it stays correct even if Repetitions changes between sessions.
+  // every session) and is stored as a card index into `cards`, so it stays
+  // meaningful across sessions regardless of shuffle.
   _resolveStartIndex() {
     if (this.settings.order !== 'sequential' || !this.deckHash) return 0;
     const savedCardIndex = loadResumeCardIndex(this.deckHash);
     if (savedCardIndex === null) return 0;
-    const startIndex = savedCardIndex * this.settings.repetitions;
-    return startIndex >= 0 && startIndex < this.queue.length ? startIndex : 0;
+    const card = this.cards[savedCardIndex];
+    const startIndex = card ? this._queueIndexByCard.get(card) : undefined;
+    return startIndex ?? 0;
   }
 
   _buildQueue(cards) {
-    const ordered = this.settings.order === 'random' ? shuffle(cards) : cards;
-    const queue = [];
-    for (const card of ordered) {
-      for (let i = 0; i < this.settings.repetitions; i++) queue.push(card);
-    }
-    return queue;
+    return this.settings.order === 'random' ? shuffle(cards) : cards;
   }
 
   _sides(card) {
@@ -159,6 +163,23 @@ export class SessionManager extends EventTarget {
       if (this._shouldRestartIteration()) continue;
       await this._playSafely({ text: answer.text, audio: answerAudio, lang: answer.lang });
       if (this._shouldRestartIteration()) continue;
+
+      // Reinforcement repeat: hear the target sentence once more after
+      // learning what it means. Always the actual target field (card.front),
+      // regardless of which side played first per Direction — the point is
+      // drilling the language being learned, not just "whatever was second".
+      // Phase intentionally stays 'answer' here (not re-emitted as 'prompt'),
+      // so the already-revealed translation doesn't disappear from the UI
+      // while this replays.
+      if (this.settings.repeatTarget) {
+        await this._waitSafely(this.settings.repeatDelayMs);
+        if (this._shouldRestartIteration()) continue;
+        const targetAudio = await this._resolveAudio(card.frontAudio);
+        if (this._shouldRestartIteration()) continue;
+        await this._playSafely({ text: card.front, audio: targetAudio, lang: this.settings.targetLang });
+        if (this._shouldRestartIteration()) continue;
+      }
+
       await this._waitSafely(this.settings.pauseMs);
       if (this._shouldRestartIteration()) continue;
 
@@ -171,12 +192,13 @@ export class SessionManager extends EventTarget {
   }
 
   // Jump straight to a specific card (0-based, into `cards` — not the
-  // repeated `queue`) without ending the session. Interrupts whatever's
-  // currently playing/waiting; the run loop picks up the new position at
-  // its next checkpoint (see _shouldRestartIteration).
+  // queue) without ending the session. Interrupts whatever's currently
+  // playing/waiting; the run loop picks up the new position at its next
+  // checkpoint (see _shouldRestartIteration).
   jumpToCard(cardIndex) {
-    const queueIndex = cardIndex * this.settings.repetitions;
-    if (queueIndex < 0 || queueIndex >= this.queue.length) return;
+    const card = this.cards[cardIndex];
+    const queueIndex = card ? this._queueIndexByCard.get(card) : undefined;
+    if (queueIndex === undefined) return;
     this._pendingJumpIndex = queueIndex;
     this.player.stop();
     cancelSpeech();

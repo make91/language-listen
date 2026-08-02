@@ -75,7 +75,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     order: prefs.order ?? 'sequential',
     thinkingSeconds: prefs.thinkingSeconds ?? 5,
     pauseSeconds: prefs.pauseSeconds ?? 10,
-    repetitions: prefs.repetitions ?? 1,
+    repeatTarget: prefs.repeatTarget ?? false,
+    repeatDelaySeconds: prefs.repeatDelaySeconds ?? 2,
     forceTts: prefs.forceTts ?? false,
   };
   const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
@@ -134,8 +135,14 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         </div>
 
         <div>
-          <label class="block text-sm text-slate-300 mb-1">Repetitions per card</label>
-          <input data-role="repetitions" type="number" min="1" step="1" value="${defaults.repetitions}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
+          <label class="flex items-center gap-2 text-sm text-slate-300">
+            <input data-role="repeat-target" type="checkbox" ${defaults.repeatTarget ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
+            Repeat the target sentence once, after the answer
+          </label>
+          <div data-role="repeat-delay-wrap" class="mt-2 ${defaults.repeatTarget ? '' : 'hidden'}">
+            <label class="block text-sm text-slate-300 mb-1">Repeat delay (s)</label>
+            <input data-role="repeat-delay" type="number" min="0" step="1" value="${defaults.repeatDelaySeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
+          </div>
         </div>
 
         <label class="flex items-center gap-2 text-sm text-slate-300">
@@ -187,6 +194,12 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     });
   }
 
+  const repeatTargetCheckbox = container.querySelector('[data-role="repeat-target"]');
+  const repeatDelayWrap = container.querySelector('[data-role="repeat-delay-wrap"]');
+  repeatTargetCheckbox.addEventListener('change', () => {
+    repeatDelayWrap.classList.toggle('hidden', !repeatTargetCheckbox.checked);
+  });
+
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
   container.querySelector('[data-role="start"]').addEventListener('click', () => {
@@ -195,7 +208,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const order = value('order');
     const thinkingSeconds = Math.max(0, Number(value('thinking')) || 0);
     const pauseSeconds = Math.max(0, Number(value('pause')) || 0);
-    const repetitions = Math.max(1, Number(value('repetitions')) || 1);
+    const repeatTarget = repeatTargetCheckbox.checked;
+    const repeatDelaySeconds = Math.max(0, Number(value('repeat-delay')) || 0);
     const forceTts = container.querySelector('[data-role="force-tts"]').checked;
     const nativeLang = value('native-lang') || undefined;
     const targetLang = value('target-lang') || undefined;
@@ -205,7 +219,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       order,
       thinkingSeconds,
       pauseSeconds,
-      repetitions,
+      repeatTarget,
+      repeatDelaySeconds,
       forceTts,
       nativeLang: nativeLang ?? '',
       targetLang: targetLang ?? '',
@@ -220,7 +235,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       order,
       thinkingMs: thinkingSeconds * 1000,
       pauseMs: pauseSeconds * 1000,
-      repetitions,
+      repeatTarget,
+      repeatDelayMs: repeatDelaySeconds * 1000,
       targetLang,
       nativeLang,
       forceTts,
