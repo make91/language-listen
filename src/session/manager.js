@@ -63,6 +63,7 @@ export class SessionManager extends EventTarget {
       lang: this.settings.targetLang,
       voiceURI: this.settings.targetVoiceURI,
       ttsRate: this.settings.targetTtsRate,
+      ttsPitch: this.settings.targetPitch,
     };
     const back = {
       text: card.back,
@@ -70,6 +71,7 @@ export class SessionManager extends EventTarget {
       lang: this.settings.nativeLang,
       voiceURI: this.settings.nativeVoiceURI,
       ttsRate: this.settings.nativeTtsRate,
+      ttsPitch: this.settings.nativePitch,
     };
     return targetFirst ? { prompt: front, answer: back } : { prompt: back, answer: front };
   }
@@ -166,6 +168,7 @@ export class SessionManager extends EventTarget {
         lang: prompt.lang,
         voiceURI: prompt.voiceURI,
         ttsRate: prompt.ttsRate,
+        ttsPitch: prompt.ttsPitch,
       });
       if (this._shouldRestartIteration()) continue;
       await this._waitSafely(this.settings.thinkingMs);
@@ -180,6 +183,7 @@ export class SessionManager extends EventTarget {
         lang: answer.lang,
         voiceURI: answer.voiceURI,
         ttsRate: answer.ttsRate,
+        ttsPitch: answer.ttsPitch,
       });
       if (this._shouldRestartIteration()) continue;
 
@@ -201,6 +205,7 @@ export class SessionManager extends EventTarget {
           lang: this.settings.targetLang,
           voiceURI: this.settings.targetVoiceURI,
           ttsRate: this.settings.targetTtsRate,
+          ttsPitch: this.settings.targetPitch,
         });
         if (this._shouldRestartIteration()) continue;
       }

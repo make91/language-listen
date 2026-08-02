@@ -98,6 +98,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     deckAudioRate: prefs.deckAudioRate ?? 1,
     targetTtsRate: prefs.targetTtsRate ?? 1,
     nativeTtsRate: prefs.nativeTtsRate ?? 1,
+    targetPitch: prefs.targetPitch ?? 1,
+    nativePitch: prefs.nativePitch ?? 1,
   };
   const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
 
@@ -193,6 +195,12 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
               </label>
               <input data-role="target-tts-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.targetTtsRate}" class="w-full" />
             </div>
+            <div class="mt-2">
+              <label class="block text-xs text-slate-400 mb-1">
+                Pitch: <span data-role="target-pitch-label">${defaults.targetPitch.toFixed(2)}</span>
+              </label>
+              <input data-role="target-pitch" type="range" min="0" max="2" step="0.05" value="${defaults.targetPitch}" class="w-full" />
+            </div>
           </div>
           <div>
             <label class="block text-sm text-slate-300 mb-1">Native language (TTS)</label>
@@ -208,6 +216,12 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
                 Speed: <span data-role="native-tts-rate-label">${defaults.nativeTtsRate.toFixed(2)}x</span>
               </label>
               <input data-role="native-tts-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.nativeTtsRate}" class="w-full" />
+            </div>
+            <div class="mt-2">
+              <label class="block text-xs text-slate-400 mb-1">
+                Pitch: <span data-role="native-pitch-label">${defaults.nativePitch.toFixed(2)}</span>
+              </label>
+              <input data-role="native-pitch" type="range" min="0" max="2" step="0.05" value="${defaults.nativePitch}" class="w-full" />
             </div>
           </div>
         </div>
@@ -276,23 +290,22 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     repeatDelayWrap.classList.toggle('hidden', !repeatTargetCheckbox.checked);
   });
 
-  const deckRateInput = container.querySelector('[data-role="deck-rate"]');
-  const deckRateLabel = container.querySelector('[data-role="deck-rate-label"]');
-  deckRateInput.addEventListener('input', () => {
-    deckRateLabel.textContent = `${Number(deckRateInput.value).toFixed(2)}x`;
-  });
+  // Each of these sliders shows a live "1.25x" (or, for pitch, plain "1.25")
+  // label while dragging — wired the same way regardless of which one it is.
+  function wireLiveSlider(role, suffix = '') {
+    const input = container.querySelector(`[data-role="${role}"]`);
+    const label = container.querySelector(`[data-role="${role}-label"]`);
+    input.addEventListener('input', () => {
+      label.textContent = `${Number(input.value).toFixed(2)}${suffix}`;
+    });
+    return input;
+  }
 
-  const targetTtsRateInput = container.querySelector('[data-role="target-tts-rate"]');
-  const targetTtsRateLabel = container.querySelector('[data-role="target-tts-rate-label"]');
-  targetTtsRateInput.addEventListener('input', () => {
-    targetTtsRateLabel.textContent = `${Number(targetTtsRateInput.value).toFixed(2)}x`;
-  });
-
-  const nativeTtsRateInput = container.querySelector('[data-role="native-tts-rate"]');
-  const nativeTtsRateLabel = container.querySelector('[data-role="native-tts-rate-label"]');
-  nativeTtsRateInput.addEventListener('input', () => {
-    nativeTtsRateLabel.textContent = `${Number(nativeTtsRateInput.value).toFixed(2)}x`;
-  });
+  const deckRateInput = wireLiveSlider('deck-rate', 'x');
+  const targetTtsRateInput = wireLiveSlider('target-tts-rate', 'x');
+  const nativeTtsRateInput = wireLiveSlider('native-tts-rate', 'x');
+  const targetPitchInput = wireLiveSlider('target-pitch');
+  const nativePitchInput = wireLiveSlider('native-pitch');
 
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
@@ -312,6 +325,10 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const deckAudioRate = Number(deckRateInput.value) || 1;
     const targetTtsRate = Number(targetTtsRateInput.value) || 1;
     const nativeTtsRate = Number(nativeTtsRateInput.value) || 1;
+    // 0 is a valid pitch, so no "|| 1" fallback here (range inputs always
+    // carry a valid numeric value anyway).
+    const targetPitch = Number(targetPitchInput.value);
+    const nativePitch = Number(nativePitchInput.value);
 
     savePreferences({
       direction,
@@ -328,6 +345,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       deckAudioRate,
       targetTtsRate,
       nativeTtsRate,
+      targetPitch,
+      nativePitch,
     });
 
     if (hasResumePoint && order === 'sequential' && container.querySelector('[data-role="start-over"]')?.checked) {
@@ -348,6 +367,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       deckAudioRate,
       targetTtsRate,
       nativeTtsRate,
+      targetPitch,
+      nativePitch,
       forceTts,
     });
   });
