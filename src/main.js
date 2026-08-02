@@ -1,30 +1,40 @@
 import './style.css';
 import { renderUpload } from './ui/upload.js';
+import { renderFieldMapping } from './ui/fieldMapping.js';
 import { renderSettings } from './ui/settings.js';
 import { renderPlayer } from './ui/player.js';
+import { buildDeck } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
 
 const app = document.getElementById('app');
 
 function showUpload() {
   renderUpload(app, {
-    onDeckLoaded: (deck) => showSettings(deck),
+    onDeckInspected: (inspection) => showFieldMapping(inspection),
   });
 }
 
-function showSettings(deck) {
+function showFieldMapping(inspection) {
+  renderFieldMapping(app, {
+    inspection,
+    onBack: showUpload,
+    onConfirm: (overrides) => showSettings(buildDeck(inspection, overrides), inspection),
+  });
+}
+
+function showSettings(deck, inspection) {
   renderSettings(app, {
     deck,
-    onBack: showUpload,
-    onStart: (settings) => showPlayer(deck, settings),
+    onBack: () => showFieldMapping(inspection),
+    onStart: (settings) => showPlayer(deck, settings, inspection),
   });
 }
 
-function showPlayer(deck, settings) {
-  const session = new SessionManager(deck.cards, settings);
+function showPlayer(deck, settings, inspection) {
+  const session = new SessionManager(deck.cards, settings, deck.media);
   renderPlayer(app, {
     session,
-    onExit: () => showSettings(deck),
+    onExit: () => showSettings(deck, inspection),
   });
   session.start();
 }

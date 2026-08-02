@@ -1,4 +1,5 @@
 import { getAvailableLanguages } from '../audio/voices.js';
+import { escapeHtml } from './escapeHtml.js';
 
 const UNSPECIFIED = { code: '', label: 'None / unspecified' };
 
@@ -23,7 +24,7 @@ export function renderSettings(container, { deck, onStart, onBack }) {
     <div class="space-y-6">
       <button data-role="back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
       <div>
-        <h2 class="text-xl font-semibold">${deck.name}</h2>
+        <h2 class="text-xl font-semibold">${escapeHtml(deck.name)}</h2>
         <p class="text-sm text-slate-400">${deck.cards.length} card${deck.cards.length === 1 ? '' : 's'}</p>
       </div>
 
@@ -59,6 +60,11 @@ export function renderSettings(container, { deck, onStart, onBack }) {
           <label class="block text-sm text-slate-300 mb-1">Repetitions per card</label>
           <input data-role="repetitions" type="number" min="1" step="1" value="1" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
         </div>
+
+        <label class="flex items-center gap-2 text-sm text-slate-300">
+          <input data-role="force-tts" type="checkbox" class="rounded border-slate-700 bg-slate-900" />
+          Always use text-to-speech (ignore this deck's recorded audio)
+        </label>
 
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -102,6 +108,7 @@ export function renderSettings(container, { deck, onStart, onBack }) {
       repetitions: Math.max(1, Number(value('repetitions')) || 1),
       targetLang: value('target-lang') || undefined,
       nativeLang: value('native-lang') || undefined,
+      forceTts: container.querySelector('[data-role="force-tts"]').checked,
     });
   });
 }

@@ -1,6 +1,6 @@
-import { parseApkg } from '../anki/parser.js';
+import { inspectApkg } from '../anki/parser.js';
 
-export function renderUpload(container, { onDeckLoaded }) {
+export function renderUpload(container, { onDeckInspected }) {
   container.innerHTML = `
     <div class="space-y-6">
       <div>
@@ -21,16 +21,16 @@ export function renderUpload(container, { onDeckLoaded }) {
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
     if (!file) return;
-    status.textContent = 'Parsing deck…';
+    status.textContent = 'Reading deck…';
     try {
       const buffer = await file.arrayBuffer();
-      const deck = await parseApkg(buffer);
-      if (!deck.cards.length) {
+      const inspection = await inspectApkg(buffer);
+      if (!inspection.models.length) {
         status.textContent = 'No simple front/back cards were found in this deck.';
         return;
       }
       status.textContent = '';
-      onDeckLoaded(deck);
+      onDeckInspected(inspection);
     } catch (err) {
       status.textContent = err instanceof Error ? err.message : 'Failed to parse this deck.';
     }

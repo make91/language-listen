@@ -32,19 +32,28 @@ function stripHtml(html) {
   return (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-function extractField(rawField, mediaByFilename) {
+function truncate(text, max = 80) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function previewText(rawField) {
+  return truncate(stripHtml(rawField.replace(/\[sound:[^\]]+\]/g, '')));
+}
+
+// Returns the field's text plus any referenced media filenames (not yet
+// resolved to playable URLs — see createMediaResolver for why that's lazy).
+function extractField(rawField, knownFilenames) {
   const soundMatches = [...rawField.matchAll(/\[sound:([^\]]+)\]/g)];
-  const audio = soundMatches
-    .map(([, filename]) => mediaByFilename.get(filename))
-    .filter(Boolean);
+  const audioFiles = soundMatches.map(([, filename]) => filename).filter((filename) => knownFilenames.has(filename));
   const withoutSound = rawField.replace(/\[sound:[^\]]+\]/g, '');
-  return { text: stripHtml(withoutSound), audio };
+  return { text: stripHtml(withoutSound), audioFiles };
 }
 
 // Anki note types name their fields freely, and field order varies a lot
 // between decks (a "front"/"back" position-0/1 guess is only right by luck).
 // Match well-known names first; only fall back to position 0/1 when nothing
-// recognizable is found.
+// recognizable is found. Even this is just a best-effort guess — the UI lets
+// the user confirm or override it per model before cards are built.
 function findFieldIndex(names, matchers) {
   for (const matcher of matchers) {
     const index = names.findIndex(matcher);
@@ -90,12 +99,25 @@ function findAudioOnlyIndices(fieldNames, excludeIndices) {
   }, []);
 }
 
-export async function parseApkg(arrayBuffer) {
-  const zip = unzipSync(new Uint8Array(arrayBuffer));
+const COLLECTION_KEYS = ['collection.anki21', 'collection.anki2'];
 
-  const collectionKey = ['collection.anki21', 'collection.anki2'].find((key) => zip[key]);
+function hasNewerFormatOnly(zipBytes) {
+  const probe = unzipSync(zipBytes, { filter: (file) => file.name === 'collection.anki21b' });
+  return !!probe['collection.anki21b'];
+}
+
+// Reads the deck's structure (models, fields, note text) without touching
+// any media payload — decks can be hundreds of MB of audio, and none of
+// that needs to be decompressed until a specific clip is about to play.
+export async function inspectApkg(arrayBuffer) {
+  const zipBytes = new Uint8Array(arrayBuffer);
+  const essentials = unzipSync(zipBytes, {
+    filter: (file) => COLLECTION_KEYS.includes(file.name) || file.name === 'media',
+  });
+
+  const collectionKey = COLLECTION_KEYS.find((key) => essentials[key]);
   if (!collectionKey) {
-    if (zip['collection.anki21b']) {
+    if (hasNewerFormatOnly(zipBytes)) {
       throw new Error(
         'This deck was exported with a newer Anki format that Anki Stream cannot read yet. ' +
           'Re-export from Anki with "Support older Anki versions" enabled.'
@@ -104,25 +126,19 @@ export async function parseApkg(arrayBuffer) {
     throw new Error('Could not find an Anki collection database inside this .apkg file.');
   }
 
-  const mediaByFilename = new Map();
-  if (zip['media']) {
-    const manifest = JSON.parse(new TextDecoder().decode(zip['media']));
-    for (const [index, filename] of Object.entries(manifest)) {
-      const bytes = zip[index];
-      if (!bytes) continue;
-      const blob = new Blob([bytes], { type: guessAudioMime(filename) });
-      mediaByFilename.set(filename, URL.createObjectURL(blob));
-    }
+  const filenameToIndex = new Map();
+  if (essentials['media']) {
+    const manifest = JSON.parse(new TextDecoder().decode(essentials['media']));
+    for (const [index, filename] of Object.entries(manifest)) filenameToIndex.set(filename, index);
   }
 
   const SQL = await loadSqlJs();
-  const db = new SQL.Database(zip[collectionKey]);
+  const db = new SQL.Database(essentials[collectionKey]);
 
   let deckName = 'Imported Deck';
   const modelsById = new Map();
 
-  const colResult = db.exec('SELECT decks, models FROM col LIMIT 1');
-  const colRow = colResult[0]?.values?.[0];
+  const colRow = db.exec('SELECT decks, models FROM col LIMIT 1')[0]?.values?.[0];
   if (colRow) {
     const decks = JSON.parse(colRow[0]);
     const names = Object.values(decks)
@@ -136,28 +152,89 @@ export async function parseApkg(arrayBuffer) {
       const fieldNames = model.flds.map((field) => field.name);
       const { front, back } = pickFrontBackIndices(fieldNames);
       const audioOnly = findAudioOnlyIndices(fieldNames, new Set([front, back]));
-      modelsById.set(String(model.id), { front, back, audioOnly });
+      modelsById.set(String(model.id), {
+        id: String(model.id),
+        name: model.name,
+        fieldNames,
+        guessFront: front,
+        guessBack: back,
+        guessAudioOnly: audioOnly,
+      });
     }
   }
 
   const notesResult = db.exec('SELECT id, mid, flds FROM notes');
   const noteRows = notesResult[0]?.values ?? [];
-
-  const cards = [];
-  for (const [id, mid, flds] of noteRows) {
-    const model = modelsById.get(String(mid));
-    if (!model) continue; // unknown or cloze model
-    const fields = flds.split('\x1f');
-    const front = extractField(fields[model.front] ?? '', mediaByFilename);
-    const back = extractField(fields[model.back] ?? '', mediaByFilename);
-    for (const index of model.audioOnly) {
-      front.audio.push(...extractField(fields[index] ?? '', mediaByFilename).audio);
-    }
-    if (!front.text && !front.audio.length && !back.text && !back.audio.length) continue;
-    cards.push({ id, front: front.text, back: back.text, frontAudio: front.audio, backAudio: back.audio });
-  }
-
   db.close();
 
-  return { name: deckName, cards };
+  const notesByModel = new Map();
+  for (const [id, mid, flds] of noteRows) {
+    const modelId = String(mid);
+    if (!modelsById.has(modelId)) continue;
+    if (!notesByModel.has(modelId)) notesByModel.set(modelId, []);
+    notesByModel.get(modelId).push({ id, fields: flds.split('\x1f') });
+  }
+
+  const models = [...modelsById.values()]
+    .filter((model) => notesByModel.has(model.id))
+    .map((model) => {
+      const sampleFields = notesByModel.get(model.id)[0].fields;
+      return {
+        ...model,
+        noteCount: notesByModel.get(model.id).length,
+        sampleFront: previewText(sampleFields[model.guessFront] ?? ''),
+        sampleBack: previewText(sampleFields[model.guessBack] ?? ''),
+      };
+    });
+
+  return { deckName, models, notesByModel, zipBytes, filenameToIndex };
+}
+
+// Builds the final flat card list using the user-confirmed (or guessed)
+// front/back/audio field mapping per note model.
+export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameToIndex }, overrides = new Map()) {
+  const cards = [];
+  for (const model of models) {
+    const mapping = overrides.get(model.id) ?? {
+      front: model.guessFront,
+      back: model.guessBack,
+      audioOnly: model.guessAudioOnly,
+    };
+    for (const note of notesByModel.get(model.id) ?? []) {
+      const front = extractField(note.fields[mapping.front] ?? '', filenameToIndex);
+      const back = extractField(note.fields[mapping.back] ?? '', filenameToIndex);
+      for (const index of mapping.audioOnly) {
+        front.audioFiles.push(...extractField(note.fields[index] ?? '', filenameToIndex).audioFiles);
+      }
+      if (!front.text && !front.audioFiles.length && !back.text && !back.audioFiles.length) continue;
+      cards.push({
+        id: note.id,
+        front: front.text,
+        back: back.text,
+        frontAudio: front.audioFiles,
+        backAudio: back.audioFiles,
+      });
+    }
+  }
+
+  return { name: deckName, cards, media: createMediaResolver(zipBytes, filenameToIndex) };
+}
+
+// Decompresses one media file the first time it's actually needed for
+// playback, then caches the resulting blob URL for the rest of the session.
+function createMediaResolver(zipBytes, filenameToIndex) {
+  const cache = new Map();
+  return {
+    async resolve(filename) {
+      if (cache.has(filename)) return cache.get(filename);
+      const index = filenameToIndex.get(filename);
+      if (index === undefined) return null;
+      const extracted = unzipSync(zipBytes, { filter: (file) => file.name === index });
+      const bytes = extracted[index];
+      if (!bytes) return null;
+      const url = URL.createObjectURL(new Blob([bytes], { type: guessAudioMime(filename) }));
+      cache.set(filename, url);
+      return url;
+    },
+  };
 }

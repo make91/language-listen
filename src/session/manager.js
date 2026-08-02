@@ -12,15 +12,17 @@ function shuffle(array) {
 }
 
 export class SessionManager extends EventTarget {
-  constructor(cards, settings) {
+  constructor(cards, settings, media) {
     super();
     this.settings = settings;
+    this.media = media;
     this.player = new AudioPlayer();
     this.queue = this._buildQueue(cards);
     this.index = 0;
     this.status = 'idle'; // idle | running | paused | stopped | finished
     this._activeDelay = null;
     this._stopRequested = false;
+    this._prefetched = new Set();
   }
 
   _buildQueue(cards) {
@@ -34,9 +36,30 @@ export class SessionManager extends EventTarget {
 
   _sides(card) {
     const targetFirst = this.settings.direction === 'target-to-native';
-    const front = { text: card.front, audio: card.frontAudio, lang: this.settings.targetLang };
-    const back = { text: card.back, audio: card.backAudio, lang: this.settings.nativeLang };
+    const front = { text: card.front, audioFiles: card.frontAudio, lang: this.settings.targetLang };
+    const back = { text: card.back, audioFiles: card.backAudio, lang: this.settings.nativeLang };
     return targetFirst ? { prompt: front, answer: back } : { prompt: back, answer: front };
+  }
+
+  // Deck audio is decompressed on demand (see anki/parser.js's media
+  // resolver), not all upfront, so large decks don't stall on import.
+  async _resolveAudio(audioFiles) {
+    if (this.settings.forceTts || !this.media || !audioFiles?.length) return [];
+    const urls = await Promise.all(audioFiles.map((file) => this.media.resolve(file)));
+    return urls.filter(Boolean);
+  }
+
+  // Start decompressing the next card's audio while the current one is
+  // still playing/waiting, so it's usually already cached by the time we
+  // get there instead of stalling mid-session.
+  _prefetchNext() {
+    if (this.settings.forceTts || !this.media) return;
+    const next = this.queue[this.index + 1];
+    if (!next || this._prefetched.has(next)) return;
+    this._prefetched.add(next);
+    for (const file of [...next.frontAudio, ...next.backAudio]) {
+      this.media.resolve(file).catch(() => {});
+    }
   }
 
   _emitProgress() {
@@ -70,13 +93,18 @@ export class SessionManager extends EventTarget {
       const card = this.queue[this.index];
       const { prompt, answer } = this._sides(card);
       this._emitProgress();
+      this._prefetchNext();
 
-      await playSegment(this.player, prompt);
+      const promptAudio = await this._resolveAudio(prompt.audioFiles);
+      if (this._stopRequested) break;
+      await playSegment(this.player, { text: prompt.text, audio: promptAudio, lang: prompt.lang });
       if (this._stopRequested) break;
       await this._wait(this.settings.thinkingMs);
       if (this._stopRequested) break;
 
-      await playSegment(this.player, answer);
+      const answerAudio = await this._resolveAudio(answer.audioFiles);
+      if (this._stopRequested) break;
+      await playSegment(this.player, { text: answer.text, audio: answerAudio, lang: answer.lang });
       if (this._stopRequested) break;
       await this._wait(this.settings.pauseMs);
       if (this._stopRequested) break;
