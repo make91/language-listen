@@ -91,20 +91,6 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         <p class="text-sm text-slate-400">${deck.cards.length} card${deck.cards.length === 1 ? '' : 's'}</p>
       </div>
 
-      ${
-        hasResumePoint
-          ? `
-        <div class="rounded-lg bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-300">
-          <p>You have saved progress at card ${resumeCardIndex + 1} of ${deck.cards.length}. Resuming there (Sequential order only).</p>
-          <label class="mt-2 flex items-center gap-2 text-slate-400">
-            <input data-role="start-over" type="checkbox" class="rounded border-slate-700 bg-slate-900" />
-            Start from card 1 instead
-          </label>
-        </div>
-      `
-          : ''
-      }
-
       <div class="space-y-4">
         <div>
           <label class="block text-sm text-slate-300 mb-1">Direction</label>
@@ -120,6 +106,20 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <option value="sequential" ${selectedAttr(defaults.order, 'sequential')}>Sequential</option>
             <option value="random" ${selectedAttr(defaults.order, 'random')}>Random</option>
           </select>
+
+          ${
+            hasResumePoint
+              ? `
+            <div data-role="resume-note" class="mt-2 rounded-lg bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-300 ${defaults.order === 'sequential' ? '' : 'hidden'}">
+              <p>You have saved progress at card ${resumeCardIndex + 1} of ${deck.cards.length}. Resuming there.</p>
+              <label class="mt-2 flex items-center gap-2 text-slate-400">
+                <input data-role="start-over" type="checkbox" class="rounded border-slate-700 bg-slate-900" />
+                Start from card 1 instead
+              </label>
+            </div>
+          `
+              : ''
+          }
         </div>
 
         <div class="grid grid-cols-2 gap-4">
@@ -179,6 +179,14 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     nativeLangSelect.innerHTML = languageOptions(languages, defaultNativeLang);
   });
 
+  if (hasResumePoint) {
+    const orderSelect = container.querySelector('[data-role="order"]');
+    const resumeNote = container.querySelector('[data-role="resume-note"]');
+    orderSelect.addEventListener('change', () => {
+      resumeNote.classList.toggle('hidden', orderSelect.value !== 'sequential');
+    });
+  }
+
   container.querySelector('[data-role="back"]').addEventListener('click', onBack);
 
   container.querySelector('[data-role="start"]').addEventListener('click', () => {
@@ -203,7 +211,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       targetLang: targetLang ?? '',
     });
 
-    if (hasResumePoint && container.querySelector('[data-role="start-over"]')?.checked) {
+    if (hasResumePoint && order === 'sequential' && container.querySelector('[data-role="start-over"]')?.checked) {
       clearResumeCardIndex(deckHash);
     }
 
