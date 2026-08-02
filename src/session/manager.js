@@ -62,12 +62,14 @@ export class SessionManager extends EventTarget {
       audioFiles: card.frontAudio,
       lang: this.settings.targetLang,
       voiceURI: this.settings.targetVoiceURI,
+      ttsRate: this.settings.targetTtsRate,
     };
     const back = {
       text: card.back,
       audioFiles: card.backAudio,
       lang: this.settings.nativeLang,
       voiceURI: this.settings.nativeVoiceURI,
+      ttsRate: this.settings.nativeTtsRate,
     };
     return targetFirst ? { prompt: front, answer: back } : { prompt: back, answer: front };
   }
@@ -163,7 +165,7 @@ export class SessionManager extends EventTarget {
         audio: promptAudio,
         lang: prompt.lang,
         voiceURI: prompt.voiceURI,
-        ttsRate: this.settings.ttsRate,
+        ttsRate: prompt.ttsRate,
       });
       if (this._shouldRestartIteration()) continue;
       await this._waitSafely(this.settings.thinkingMs);
@@ -177,7 +179,7 @@ export class SessionManager extends EventTarget {
         audio: answerAudio,
         lang: answer.lang,
         voiceURI: answer.voiceURI,
-        ttsRate: this.settings.ttsRate,
+        ttsRate: answer.ttsRate,
       });
       if (this._shouldRestartIteration()) continue;
 
@@ -198,7 +200,7 @@ export class SessionManager extends EventTarget {
           audio: targetAudio,
           lang: this.settings.targetLang,
           voiceURI: this.settings.targetVoiceURI,
-          ttsRate: this.settings.ttsRate,
+          ttsRate: this.settings.targetTtsRate,
         });
         if (this._shouldRestartIteration()) continue;
       }
