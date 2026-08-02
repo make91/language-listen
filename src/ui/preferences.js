@@ -1,8 +1,9 @@
-// Session settings that aren't tied to a specific deck's content (timers,
-// direction, order, repetitions, native language, TTS toggle) are remembered
-// across visits so the user doesn't have to re-enter them every time.
-// Target language is deliberately excluded — it depends on whatever deck was
-// just loaded, not a personal preference.
+// Session settings (timers, direction, order, repetitions, TTS toggle,
+// target/native language) are remembered across visits so the user doesn't
+// have to re-enter them every time. Target language is still deck-specific
+// in principle, but most people study one language across many decks, so a
+// remembered value is used whenever a given deck doesn't let us infer its
+// language directly (see settings.js's inferTargetLangCode).
 const STORAGE_KEY = 'anki-stream:preferences';
 
 export function loadPreferences() {

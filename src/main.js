@@ -25,6 +25,7 @@ function showFieldMapping(inspection) {
 function showSettings(deck, inspection) {
   renderSettings(app, {
     deck,
+    languageHint: inspection.languageHint,
     onBack: () => showFieldMapping(inspection),
     onStart: (settings) => showPlayer(deck, settings, inspection),
   });

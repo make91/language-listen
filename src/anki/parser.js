@@ -102,6 +102,18 @@ function detectFieldsWithAudio(fieldCount, notes) {
   return hasAudio;
 }
 
+// Some decks (e.g. language-learning templates) include an explicit field
+// naming the target language, either as a code ("sv") or a full name
+// ("Swedish") — a much stronger signal than guessing from the deck's title.
+function findLanguageHint(fieldNames, fieldSamples) {
+  const names = fieldNames.map((name) => name.trim().toLowerCase());
+  const codeIndex = names.findIndex((n) => n === 'language code' || n === 'lang code');
+  if (codeIndex !== -1 && fieldSamples[codeIndex]) return fieldSamples[codeIndex];
+  const nameIndex = names.findIndex((n) => n === 'language');
+  if (nameIndex !== -1 && fieldSamples[nameIndex]) return fieldSamples[nameIndex];
+  return null;
+}
+
 const COLLECTION_KEYS = ['collection.anki21', 'collection.anki2'];
 
 function hasNewerFormatOnly(zipBytes) {
@@ -197,10 +209,14 @@ export async function inspectApkg(arrayBuffer) {
         guessAudioOnly,
         sampleFront: fieldSamples[model.guessFront] ?? '',
         sampleBack: fieldSamples[model.guessBack] ?? '',
+        languageHint: findLanguageHint(model.fieldNames, fieldSamples),
       };
     });
 
-  return { deckName, models, notesByModel, zipBytes, filenameToIndex };
+  // First explicit language hint found across this deck's note types, if any.
+  const languageHint = models.map((model) => model.languageHint).find(Boolean) ?? null;
+
+  return { deckName, models, notesByModel, zipBytes, filenameToIndex, languageHint };
 }
 
 // Builds the final flat card list using the user-confirmed (or guessed)

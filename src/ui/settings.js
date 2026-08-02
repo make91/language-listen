@@ -20,7 +20,54 @@ function guessDefaultLang(languages) {
   return partial?.code ?? '';
 }
 
-export function renderSettings(container, { deck, onStart, onBack }) {
+// A voice's label includes its region ("Swedish (Sweden)"), which never
+// matches a plain deck name like "Swedish 10000 sentences". Deriving the
+// name from just the primary subtag ("sv") gives the bare language name
+// ("Swedish") that people actually write in deck titles/metadata.
+const bareLanguageNameCache = new Map();
+function bareLanguageName(code) {
+  const primary = code.split('-')[0];
+  if (!bareLanguageNameCache.has(primary)) {
+    let name;
+    try {
+      name = new Intl.DisplayNames(['en'], { type: 'language' }).of(primary);
+    } catch {
+      name = primary;
+    }
+    bareLanguageNameCache.set(primary, name);
+  }
+  return bareLanguageNameCache.get(primary);
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Try each hint (an explicit deck language field first, then the deck name
+// as a looser fallback) against the available voices — first as a language
+// code ("sv" matching "sv-SE"), then as a display name ("Swedish"), matched
+// as a whole word so it also works inside a longer hint like a deck title.
+function inferTargetLangCode(languages, hints) {
+  for (const hint of hints) {
+    if (!hint) continue;
+    const normalized = hint.trim().toLowerCase();
+    if (!normalized) continue;
+
+    const codeMatch = languages.find(
+      (lang) => lang.code.toLowerCase() === normalized || lang.code.toLowerCase().startsWith(`${normalized}-`)
+    );
+    if (codeMatch) return codeMatch.code;
+
+    const nameMatch = languages.find((lang) => {
+      const name = bareLanguageName(lang.code).toLowerCase();
+      return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i').test(normalized);
+    });
+    if (nameMatch) return nameMatch.code;
+  }
+  return null;
+}
+
+export function renderSettings(container, { deck, languageHint, onStart, onBack }) {
   const prefs = loadPreferences();
   const defaults = {
     direction: prefs.direction ?? 'target-to-native',
@@ -104,10 +151,13 @@ export function renderSettings(container, { deck, onStart, onBack }) {
   const nativeLangSelect = container.querySelector('[data-role="native-lang"]');
 
   getAvailableLanguages().then((languages) => {
-    // Target language is deck-specific and never persisted; native language
-    // is a personal preference, so honor a stored choice before guessing.
+    // Prefer inferring the target language from this specific deck (an
+    // explicit language field, or a match in the deck's own name) over a
+    // remembered choice from a previous, possibly different-language deck.
+    const inferredTarget = inferTargetLangCode(languages, [languageHint, deck.name]);
+    const defaultTargetLang = inferredTarget ?? ('targetLang' in prefs ? prefs.targetLang : '');
     const defaultNativeLang = 'nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages);
-    targetLangSelect.innerHTML = languageOptions(languages, '');
+    targetLangSelect.innerHTML = languageOptions(languages, defaultTargetLang);
     nativeLangSelect.innerHTML = languageOptions(languages, defaultNativeLang);
   });
 
@@ -122,8 +172,18 @@ export function renderSettings(container, { deck, onStart, onBack }) {
     const repetitions = Math.max(1, Number(value('repetitions')) || 1);
     const forceTts = container.querySelector('[data-role="force-tts"]').checked;
     const nativeLang = value('native-lang') || undefined;
+    const targetLang = value('target-lang') || undefined;
 
-    savePreferences({ direction, order, thinkingSeconds, pauseSeconds, repetitions, forceTts, nativeLang: nativeLang ?? '' });
+    savePreferences({
+      direction,
+      order,
+      thinkingSeconds,
+      pauseSeconds,
+      repetitions,
+      forceTts,
+      nativeLang: nativeLang ?? '',
+      targetLang: targetLang ?? '',
+    });
 
     onStart({
       direction,
@@ -131,7 +191,7 @@ export function renderSettings(container, { deck, onStart, onBack }) {
       thinkingMs: thinkingSeconds * 1000,
       pauseMs: pauseSeconds * 1000,
       repetitions,
-      targetLang: value('target-lang') || undefined,
+      targetLang,
       nativeLang,
       forceTts,
     });
