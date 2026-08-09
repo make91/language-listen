@@ -7,10 +7,13 @@ function actionMarkup(isCurrent) {
     : '<button data-role="start-here" class="shrink-0 text-xs rounded-full border border-slate-700 px-3 py-1 hover:border-slate-500">Start here</button>';
 }
 
-function renderRow(session, card, index, currentIndex, hideUpcoming) {
+function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   const { promptText, answerText } = session.textForCard(card);
   const isCurrent = index === currentIndex;
-  const blurBack = hideUpcoming && index > currentIndex;
+  // The current row's answer isn't revealed until playback actually reaches
+  // the answer phase — matching the main player view, where the native text
+  // only appears once its audio starts (see player.js's phase === 'answer' check).
+  const blurBack = hideUpcoming && (index > currentIndex || (isCurrent && phase !== 'answer'));
 
   return `
     <div
@@ -36,6 +39,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   const { index: initialIndex, status: initialStatus, phase: initialPhase, promptText: initialPrompt, answerText: initialAnswer } =
     session.currentProgress();
   let highlightedIndex = session.currentCardIndex;
+  let currentPhase = initialPhase;
 
   container.innerHTML = `
     <div class="pb-28">
@@ -70,7 +74,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
       </div>
 
       <div data-role="list" class="space-y-2 pt-4">
-        ${session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('')}
+        ${session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming, currentPhase)).join('')}
       </div>
     </div>
 
@@ -177,7 +181,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
     hideToggleLabel.classList.toggle('border-slate-700', !hideUpcoming);
     hideToggleLabel.classList.toggle('text-slate-400', !hideUpcoming);
     hideToggleLabel.append(hideToggleInput, document.createTextNode(`Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}`));
-    list.innerHTML = session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming)).join('');
+    list.innerHTML = session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming, currentPhase)).join('');
   });
 
   miniPause.addEventListener('click', () => {
@@ -188,6 +192,17 @@ export function renderBrowse(container, { session, onBack, onExit }) {
     session.stop();
     onExit();
   });
+
+  // Reveal (or re-hide) a row's native-language text to match the given
+  // phase — only ever called for the currently-highlighted row, since past
+  // rows are always shown and upcoming ones are always hidden regardless
+  // of phase.
+  function updateCurrentRowBlur(rowIndex, phase) {
+    if (!hideUpcoming) return;
+    const backText = container.querySelector(`[data-row-index="${rowIndex}"] [data-role="back-text"]`);
+    backText?.classList.toggle('blur-sm', phase !== 'answer');
+    backText?.classList.toggle('select-none', phase !== 'answer');
+  }
 
   function onProgress(event) {
     const { status, phase, card, promptText, answerText } = event.detail;
@@ -200,6 +215,12 @@ export function renderBrowse(container, { session, onBack, onExit }) {
     miniStop.classList.toggle('opacity-50', isDone);
 
     const newCardIndex = session.currentCardIndex;
+    currentPhase = phase;
+    // Runs even when the card index hasn't changed — the prompt -> answer
+    // transition within the same card is exactly when the native text
+    // should be revealed.
+    if (card) updateCurrentRowBlur(newCardIndex, phase);
+
     if (newCardIndex === highlightedIndex || !card) return;
 
     const oldRow = container.querySelector(`[data-row-index="${highlightedIndex}"]`);
@@ -217,7 +238,6 @@ export function renderBrowse(container, { session, onBack, onExit }) {
       newRow.classList.add('border-emerald-500', 'bg-slate-800');
       newRow.classList.remove('border-slate-800', 'bg-slate-900');
       newRow.querySelector('p')?.classList.add('font-semibold');
-      newRow.querySelector('[data-role="back-text"]')?.classList.remove('blur-sm', 'select-none');
       const action = newRow.querySelector('[data-role="action"]');
       if (action) action.innerHTML = actionMarkup(true);
     }
