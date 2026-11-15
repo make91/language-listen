@@ -18,6 +18,15 @@ const MAX_WAIT_MS = 5000;
 // Nothing is blocked while we wait, and the subscriber drops it on teardown.
 const WATCH_MS = 60000;
 
+// Both are overridable so tests can exercise the waiting without sitting
+// through it; nothing in the app passes them.
+let maxWaitMs = MAX_WAIT_MS;
+let watchMs = WATCH_MS;
+export function setVoiceTimeouts({ maxWait = MAX_WAIT_MS, watch = WATCH_MS } = {}) {
+  maxWaitMs = maxWait;
+  watchMs = watch;
+}
+
 function groupVoicesByLang(voices) {
   const groups = new Map();
   for (const voice of voices) {
@@ -96,7 +105,7 @@ export function getAvailableLanguages() {
       if (synth.getVoices().length) finish();
     };
     synth.addEventListener('voiceschanged', onChanged);
-    const deadline = setTimeout(finish, MAX_WAIT_MS);
+    const deadline = setTimeout(finish, maxWaitMs);
   });
 }
 
@@ -124,7 +133,7 @@ export function onLanguagesChanged(callback) {
   };
 
   synth.addEventListener('voiceschanged', onChanged);
-  const stop = setTimeout(() => synth.removeEventListener('voiceschanged', onChanged), WATCH_MS);
+  const stop = setTimeout(() => synth.removeEventListener('voiceschanged', onChanged), watchMs);
   return () => {
     clearTimeout(stop);
     synth.removeEventListener('voiceschanged', onChanged);
