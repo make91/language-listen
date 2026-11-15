@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Builds a Swedish sentence deck ordered so that each sentence brings in about one new word.
+"""Builds a sentence deck ordered so that each sentence brings in about one new word.
 
-Reads sentence pairs from the given .apkg files, deduplicates them, and orders them greedily:
+Reads sentence pairs (target language + English) from .apkg files or a Tatoeba export, deduplicates them, and
+orders them greedily:
 
 - A word is "known" once a chosen sentence has contained it. The next sentence is the one with the fewest
-  unknown words (ideally exactly one), and among those, the one whose new word is most common in subtitles
-  (OpenSubtitles frequency list, FrequencyWords project), then the shorter one.
+  unknown words (ideally exactly one), and among those, the one whose new word is most common, then the shorter
+  one. "Common" comes from --freq (Swedish: the OpenSubtitles list from the FrequencyWords project) or, without
+  it, from how often the word occurs in the sentence pool itself.
 - After each new word, up to --reinforce sentences of only known words follow, chosen to give the most recently
   introduced words more hearings.
 - Trimming: each word needs --exposures hearings. A sentence of only known words that would not bring any word
@@ -14,14 +16,22 @@ Reads sentence pairs from the given .apkg files, deduplicates them, and orders t
 - --min-words-from DECK:N drops that deck's sentences shorter than N words: Swedish_Sentences.apkg is a pattern drill
   whose two-word entries are mostly fragments ("Du med.", "Min fru."), while the other decks' short sentences are
   real ("Skjut inte!", "Hej då.").
-- Names (words that appear capitalised mid-sentence and never in lower case) and numbers never count as unknown.
+- Names and numbers never count as unknown.
+
+Languages (--lang):
+- sv: words split on letters; names are words capitalised mid-sentence and never seen in lower case;
+  abbreviations written out (see ABBREVIATIONS_SV).
+- ja: no spaces, so words come from the fugashi morphological analyzer with the UniDic dictionary, one word per
+  base form (住んで and 住む are the same word); names (固有名詞) and numbers (数詞) by part of speech.
 
 The output is text only (Sentence, English): the app reads it with text-to-speech.
 
 Usage: build_deck.py --freq data/sv_50k.txt --out build/smart-swedish.apkg data/*.apkg
+       build_deck.py --lang ja --tatoeba data/tatoeba --limit 10000 --out build/smart-japanese.apkg
 """
 import argparse
 import collections
+import hashlib
 import heapq
 import html
 import json
@@ -119,6 +129,39 @@ def read_pairs(path):
             yield sv, en
 
 
+# Tatoeba's per-language exports (downloads.tatoeba.org/exports/per_language/<code>/): <code>_sentences.tsv,
+# <code>-eng_links.tsv, and eng/eng_sentences.tsv, all bunzipped into one folder.
+TATOEBA_CODES = {"ja": "jpn", "sv": "swe"}
+
+
+def read_tatoeba(folder, lang):
+    """Yields (target, english) for each target-language sentence with an English translation, in Tatoeba id
+    order. A sentence with several translations gets its first link's."""
+    code = TATOEBA_CODES[lang]
+    english_for = {}
+    with open(os.path.join(folder, f"{code}-eng_links.tsv"), encoding="utf-8") as f:
+        for line in f:
+            target_id, eng_id = line.rstrip("\n").split("\t")[:2]
+            english_for.setdefault(target_id, eng_id)
+    wanted = set(english_for.values())
+    english = {}
+    with open(os.path.join(folder, "eng_sentences.tsv"), encoding="utf-8") as f:
+        for line in f:
+            sid, _, text = line.rstrip("\n").split("\t", 2)
+            if sid in wanted:
+                english[sid] = text
+    with open(os.path.join(folder, f"{code}_sentences.tsv"), encoding="utf-8") as f:
+        rows = [line.rstrip("\n").split("\t", 2) for line in f]
+    rows.sort(key=lambda r: int(r[0]))
+    for sid, _, text in rows:
+        en = english.get(english_for.get(sid, ""))
+        target = re.sub(r"\s+", " ", text).strip()
+        if lang == "sv":
+            target = expand_abbreviations(target)
+        if target and en:
+            yield target, expand_abbreviations(re.sub(r"\s+", " ", en).strip(), "en")
+
+
 def expand_abbreviations(text, lang="sv"):
     table, pattern = (ABBREVIATIONS_EN, ABBREVIATION_EN) if lang == "en" else (ABBREVIATIONS_SV, ABBREVIATION_SV)
 
@@ -149,6 +192,65 @@ def tokens(text):
     return out
 
 
+def analyse_swedish(pairs):
+    """Per pair: {words, content, key}; plus each word's display form and the names found."""
+    cap_mid, lower = collections.Counter(), collections.Counter()
+    tokenised = []
+    for sv, _ in pairs:
+        toks = tokens(sv)
+        tokenised.append(toks)
+        for word, cap in toks:
+            if cap:
+                cap_mid[word] += 1
+        for m in WORD.finditer(sv):
+            if m.group(0).islower():
+                lower[m.group(0).lower()] += 1
+    # Names: capitalised mid-sentence somewhere, and never seen in lower case.
+    names = {w for w in cap_mid if lower[w] == 0} | TITLE_WORDS
+    out = []
+    for (sv, _), toks in zip(pairs, tokenised):
+        words = [w for w, _ in toks]
+        key = " ".join(words) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
+        out.append({"words": words, "content": {w for w in words if w not in names}, "key": key})
+    return out, {}, names
+
+
+JA_SKIP = {"補助記号", "空白", "記号"}  # punctuation, spaces, symbols: not words
+
+
+def analyse_japanese(pairs):
+    """Per pair: {words, content, key}; plus each word's display form and the names found. A word is its UniDic
+    lemma (one per base form, so 住んで and 住む match), shown as its written base form (住む, する)."""
+    import fugashi  # only the Japanese build needs it
+
+    tagger = fugashi.Tagger()
+    display, names, out = {}, set(), []
+    for ja, _ in pairs:
+        words, content, surfaces = [], set(), []
+        for t in tagger(ja):
+            f = t.feature
+            if f.pos1 in JA_SKIP:
+                continue
+            surfaces.append(t.surface)
+            # Lemmas carry a disambiguator after a hyphen ("私-代名詞", "トム-Thom").
+            lemma = (f.lemma or t.surface).split("-", 1)[0] or t.surface
+            words.append(lemma)
+            display.setdefault(lemma, f.orthBase or t.surface)
+            if f.pos2 in ("固有名詞", "数詞"):
+                names.add(lemma)
+            else:
+                content.add(lemma)
+        end = ja.rstrip()[-1:]
+        out.append({"words": words, "content": content, "key": " ".join(surfaces) + (end if end in "?？!！" else "")})
+    return out, display, names
+
+
+def pool_ranks(analysed):
+    """Ranks by how often each word occurs in the sentence pool: for a language without an outside list."""
+    counts = collections.Counter(w for a in analysed for w in a["content"])
+    return {w: i for i, (w, _) in enumerate(counts.most_common())}
+
+
 def load_ranks(path):
     ranks = {}
     with open(path, encoding="utf-8") as f:
@@ -160,7 +262,8 @@ def load_ranks(path):
 
 
 def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20):
-    """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set) and 'length'."""
+    """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set), 'length' and
+    'names' (how many of its words are names or numbers)."""
     n = len(sentences)
     by_word = collections.defaultdict(list)
     for i, s in enumerate(sentences):
@@ -175,7 +278,8 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
 
     def new_key(i):
         u = unknown[i]
-        return (len(u), max(ranks.get(w, UNRANKED) for w in u), sentences[i]["length"], i)
+        # Names break ties before length: otherwise swapping one city for another makes endless "new" sentences.
+        return (len(u), max(ranks.get(w, UNRANKED) for w in u), sentences[i]["names"], sentences[i]["length"], i)
 
     heap = [new_key(i) for i in range(n) if unknown[i]]
     heapq.heapify(heap)
@@ -205,7 +309,7 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
             for i in by_word[w]:
                 if chosen[i] or unknown[i]:
                     continue
-                key = (deficit(i), -sentences[i]["length"])
+                key = (deficit(i), -sentences[i]["names"], -sentences[i]["length"])
                 if best is None or key > best[0]:
                     best = (key, i)
             if best:
@@ -227,7 +331,7 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
                 if pick is None:
                     break
         chosen[pick] = True
-        new_words = sorted(unknown[pick], key=lambda w: ranks.get(w, UNRANKED))
+        new_words = sorted(unknown[pick], key=lambda w: (ranks.get(w, UNRANKED), w))
         order.append((pick, new_words))
         for w in sentences[pick]["words"]:
             heard[w] += 1
@@ -243,72 +347,82 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
     return order
 
 
+LANGUAGES = {
+    "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
+    "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese"},
+}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("decks", nargs="+", help="source .apkg files")
-    ap.add_argument("--freq", required=True, help="frequency list, one 'word count' per line, most common first")
+    ap.add_argument("decks", nargs="*", help="source .apkg files (Swedish sentence decks)")
+    ap.add_argument("--lang", choices=sorted(LANGUAGES), default="sv", help="the target language (default sv)")
+    ap.add_argument("--tatoeba", metavar="DIR", help="also read pairs from a Tatoeba export in DIR")
+    ap.add_argument("--freq", help="frequency list, one 'word count' per line, most common first; "
+                                   "without it, words are ranked by how often they occur in the pool")
     ap.add_argument("--out", required=True, help="output .apkg")
     ap.add_argument("--report", help="also write the order as TSV here")
+    ap.add_argument("--limit", type=int, help="stop after this many sentences")
     ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
     ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
     ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
-    ap.add_argument("--max-words", type=int, default=14, help="drop sentences longer than this (default 14)")
+    ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv, 20 ja)")
     ap.add_argument("--min-words-from", action="append", default=[], metavar="DECK:N",
                     help="drop sentences shorter than N words from the .apkg named DECK (repeatable)")
-    ap.add_argument("--name", default="Swedish sentences: one new word at a time")
+    ap.add_argument("--name", help="deck name (default: '<Language> sentences: one new word at a time')")
     args = ap.parse_args()
-
-    ranks = load_ranks(args.freq)
+    language = LANGUAGES[args.lang]
+    max_words = args.max_words or language["max_words"]
+    name = args.name or f"{language['label']} sentences: one new word at a time"
+    if not args.decks and not args.tatoeba:
+        ap.error("give .apkg files, --tatoeba DIR, or both")
 
     min_words = {}
     for item in args.min_words_from:
         deck_name, _, n = item.rpartition(":")
         min_words[deck_name] = int(n)
 
-    pairs, per_deck, fragments = [], {}, 0
+    pairs, per_source, fragments = [], {}, 0
     for path in args.decks:
         got = list(read_pairs(path))
         floor = min_words.get(os.path.basename(path), 0)
         if floor:
-            kept = [(sv, en) for sv, en in got if len(WORD.findall(sv)) >= floor]
+            kept = [(t, en) for t, en in got if len(WORD.findall(t)) >= floor]
             fragments += len(got) - len(kept)
             got = kept
-        per_deck[os.path.basename(path)] = len(got)
+        per_source[os.path.basename(path)] = len(got)
+        pairs.extend(got)
+    if args.tatoeba:
+        got = list(read_tatoeba(args.tatoeba, args.lang))
+        per_source["Tatoeba"] = len(got)
         pairs.extend(got)
 
-    # Names: capitalised mid-sentence somewhere, and never seen in lower case.
-    cap_mid, lower = collections.Counter(), collections.Counter()
-    tokenised = []
-    for sv, en in pairs:
-        toks = tokens(sv)
-        tokenised.append(toks)
-        for word, cap in toks:
-            if cap:
-                cap_mid[word] += 1
-        for m in WORD.finditer(sv):
-            if m.group(0).islower():
-                lower[m.group(0).lower()] += 1
-    names = {w for w in cap_mid if lower[w] == 0} | TITLE_WORDS
+    analysed, display, names = language["analyse"](pairs)
+    ranks = load_ranks(args.freq) if args.freq else pool_ranks(analysed)
 
     seen, sentences = set(), []
     duplicates = too_long = no_words = 0
-    for (sv, en), toks in zip(pairs, tokenised):
-        words = [w for w, _ in toks]
-        key = " ".join(words) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
-        if key in seen:
+    for (target, en), a in zip(pairs, analysed):
+        if a["key"] in seen:
             duplicates += 1
             continue
-        seen.add(key)
-        if len(words) > args.max_words:
+        seen.add(a["key"])
+        if len(a["words"]) > max_words:
             too_long += 1
             continue
-        content = {w for w in words if w not in names}
-        if not content:
+        if not a["content"]:
             no_words += 1
             continue
-        sentences.append({"sv": sv, "en": en, "words": content, "length": len(words)})
+        names_in = sum(1 for w in a["words"] if w not in a["content"])
+        sentences.append({"text": target, "en": en, "words": a["content"], "length": len(a["words"]), "names": names_in})
 
     order = build_order(sentences, ranks, args.exposures, args.reinforce, args.max_new)
+    trimmed = len(sentences) - len(order)
+    if args.limit:
+        order = order[: args.limit]
+
+    def shown(words):
+        return ", ".join(display.get(w, w) for w in words)
 
     model = genanki.Model(
         1_731_492_001,
@@ -320,29 +434,32 @@ def main():
             "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
         }],
     )
-    deck = genanki.Deck(1_731_492_002, args.name)
+    # The Swedish deck keeps the id it was first published with; others get one from their name.
+    deck_id = 1_731_492_002 if args.lang == "sv" else int(hashlib.sha1(name.encode()).hexdigest()[:8], 16)
+    deck = genanki.Deck(deck_id, name)
     for i, new_words in order:
         s = sentences[i]
         deck.add_note(genanki.Note(
             model=model,
-            fields=[html.escape(s["sv"]), html.escape(s["en"]), html.escape(", ".join(new_words)), "sv"],
-            guid=genanki.guid_for(s["sv"]),
+            fields=[html.escape(s["text"]), html.escape(s["en"]), html.escape(shown(new_words)), args.lang],
+            guid=genanki.guid_for(s["text"]),
         ))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     genanki.Package(deck).write_to_file(args.out)
 
     if args.report:
         with open(args.report, "w", encoding="utf-8") as f:
-            f.write("#\tnew words\tSwedish\tEnglish\n")
+            f.write(f"#\tnew words\t{language['label']}\tEnglish\n")
             for n, (i, new_words) in enumerate(order, 1):
-                f.write(f"{n}\t{', '.join(new_words)}\t{sentences[i]['sv']}\t{sentences[i]['en']}\n")
+                f.write(f"{n}\t{shown(new_words)}\t{sentences[i]['text']}\t{sentences[i]['en']}\n")
 
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
-    print(f"read: {sum(per_deck.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_deck.items()))
-    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates, {too_long} longer than {args.max_words} words, {no_words} only names/numbers")
+    print(f"read: {sum(per_source.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_source.items()))
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates, {too_long} longer than {max_words} words, {no_words} only names/numbers")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
-    print(f"kept {len(order)} of {len(sentences)} sentences; {len(sentences) - len(order)} trimmed (repetition, or over {args.max_new} new words)")
+    print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
+          + (f"; cut at --limit {args.limit}" if args.limit else ""))
     print(f"words taught: {vocab}")
     print("new words per sentence: " + ", ".join(f"{'4+' if k == 4 else k}: {per_sentence[k]}" for k in sorted(per_sentence)))
     print(f"wrote {args.out}")
