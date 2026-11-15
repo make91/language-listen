@@ -43,7 +43,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
 
   container.innerHTML = `
     <div class="pb-28">
-      <div data-role="sticky-top" class="sticky top-0 z-10 -mx-4 px-4 pt-1 pb-3 space-y-3 bg-slate-950 border-b border-slate-800">
+      <div data-role="sticky-top" class="sticky top-[var(--safe-top)] z-10 -mx-4 px-4 pt-1 pb-3 space-y-3 bg-slate-950 border-b border-slate-800">
         <div class="flex items-center justify-between gap-3">
           <p data-role="header" class="text-sm text-slate-400">Browsing · card ${highlightedIndex + 1} / ${total}</p>
           <button data-role="back-to-card" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">
@@ -80,12 +80,12 @@ export function renderBrowse(container, { session, onBack, onExit }) {
 
     <button
       data-role="jump-to-current"
-      class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 rounded-full bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-medium shadow-lg"
+      class="hidden fixed bottom-[calc(6rem+var(--safe-bottom))] left-1/2 -translate-x-1/2 z-20 rounded-full bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-medium shadow-lg"
     >
       ↓ Jump to current card
     </button>
 
-    <div class="fixed bottom-0 left-0 right-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur px-4 py-3">
+    <div class="fixed bottom-0 left-0 right-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">
       <div class="mx-auto max-w-lg flex items-center gap-3">
         <div class="min-w-0 flex-1">
           <p data-role="mini-text" class="truncate text-sm font-medium"></p>

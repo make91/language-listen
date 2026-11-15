@@ -4,5 +4,10 @@
   "webDir": "dist",
   "android": {
     "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
   }
 }

@@ -7,3 +7,30 @@ html,
 body {
   overscroll-behavior: none;
 }
+
+/* The Android app draws edge to edge, under the status and navigation bars.
+   Older Android WebViews report env(safe-area-inset-*) as 0, so Capacitor's
+   SystemBars also injects --safe-area-inset-*: read both. In a desktop
+   browser all of these are 0 and nothing moves. */
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+}
+body {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+/* A strip behind the status bar in the page colour, so scrolled content
+   doesn't run under the clock and battery. Above Browse's sticky header (z-10)
+   and its floating button (z-20). */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: var(--color-slate-950);
+  z-index: 30;
+}
