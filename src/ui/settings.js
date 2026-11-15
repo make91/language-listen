@@ -60,6 +60,19 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// Same language, ignoring region: "sv" and "sv-SE" are the same language in
+// two spellings, which matters when one of them is what the user picked.
+function sameLanguage(a, b) {
+  if (!a || !b) return false;
+  return a.split('-')[0].toLowerCase() === b.split('-')[0].toLowerCase();
+}
+
+// Of several entries for one language, the one with the most voices — a bare
+// "sv" usually has just one fallback voice, while "sv-SE" has the real ones.
+function bestOf(matches) {
+  return matches.reduce((best, lang) => (lang.voices.length > best.voices.length ? lang : best)).code;
+}
+
 // Try each hint (an explicit deck language field first, then the deck name
 // as a looser fallback) against the available voices — first as a language
 // code ("sv" matching "sv-SE"), then as a display name ("Swedish"), matched
@@ -70,16 +83,19 @@ function inferTargetLangCode(languages, hints) {
     const normalized = hint.trim().toLowerCase();
     if (!normalized) continue;
 
-    const codeMatch = languages.find(
+    // Engines sometimes list both a bare code and regional ones ("sv" beside
+    // "sv-SE"); the bare entry tends to carry a single poor fallback voice,
+    // so prefer whichever match offers the most voices to choose from.
+    const codeMatches = languages.filter(
       (lang) => lang.code.toLowerCase() === normalized || lang.code.toLowerCase().startsWith(`${normalized}-`)
     );
-    if (codeMatch) return codeMatch.code;
+    if (codeMatches.length) return bestOf(codeMatches);
 
-    const nameMatch = languages.find((lang) => {
+    const nameMatches = languages.filter((lang) => {
       const name = bareLanguageName(lang.code).toLowerCase();
       return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i').test(normalized);
     });
-    if (nameMatch) return nameMatch.code;
+    if (nameMatches.length) return bestOf(nameMatches);
   }
   return null;
 }
@@ -287,11 +303,18 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     }
 
     // A choice the user has already made outranks the inferred default, but
-    // only if the newly arrived list still offers it.
+    // only if the newly arrived list still offers it. This applies to the
+    // remembered preference too: inferring only gets us the deck's language
+    // in general ("sv"), while a saved choice is the exact entry the user
+    // picked for it ("sv-SE", the one with the good voices), so overriding it
+    // with the inference would undo that choice on every single load.
     const offered = (code) => code && languages.some((lang) => lang.code === code);
+    const savedTarget = 'targetLang' in prefs ? prefs.targetLang : null;
     const defaultTargetLang = (offered(keep?.target) ? keep.target : null)
+      ?? (offered(savedTarget) && sameLanguage(savedTarget, inferredTarget) ? savedTarget : null)
       ?? inferredTarget
-      ?? ('targetLang' in prefs ? prefs.targetLang : '');
+      ?? savedTarget
+      ?? '';
     const defaultNativeLang = (offered(keep?.native) ? keep.native : null)
       ?? ('nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages));
 
