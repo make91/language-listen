@@ -1,0 +1,16 @@
+{
+  "name": "anki-stream-screen-off-poc",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Proof of concept: does natively rendered TTS with real-silence gaps keep playing for 20+ minutes with the screen locked?",
+  "scripts": {
+    "apk": "scripts/build-apk"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/core": "^7.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0"
+  }
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen-off PoC</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #111; --muted: #666; --ok: #1a7f37; --bad: #c62828; --card: #f3f3f3; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #eee; --muted: #999; --ok: #4cc26a; --bad: #ff6b6b; --card: #1d1d1d; } }
+  body { margin: 0; padding: 16px; font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 0; background: var(--card); color: var(--fg); }
+  button.primary { background: #2f6fde; color: #fff; }
+  label { display: flex; gap: 8px; align-items: center; }
+  input { width: 5em; font: inherit; padding: 6px; }
+  #verdict { font-weight: 600; margin: 12px 0; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; background: var(--card); padding: 12px; border-radius: 10px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  pre { background: var(--card); padding: 12px; border-radius: 10px; white-space: pre-wrap; font-size: 12px; max-height: 50vh; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Screen-off PoC</h1>
+<p>Press Start, lock the phone, and listen for 20 minutes. Each round begins with its number and the time, rendered just then. Come back here afterwards and read the verdict.</p>
+
+<div class="row">
+  <label>Think <input id="think" type="number" value="3" min="0" step="0.5"> s</label>
+  <label>Pause <input id="pause" type="number" value="2" min="0" step="0.5"> s</label>
+</div>
+<div class="row">
+  <button id="start" class="primary">Start</button>
+  <button id="stop">Stop</button>
+  <button id="battery">Battery settings</button>
+</div>
+
+<div id="verdict"></div>
+<dl id="stats"></dl>
+<pre id="log"></pre>
+
+<script>
+  const ScreenOff = window.Capacitor?.registerPlugin?.('ScreenOff');
+  const $ = (id) => document.getElementById(id);
+  const fmt = (ms) => ms ? new Date(ms).toLocaleTimeString() : '–';
+  const mins = (ms) => `${Math.floor(ms / 60000)} min ${Math.round(ms % 60000 / 1000)} s`;
+
+  async function refresh() {
+    if (!ScreenOff) { $('verdict').textContent = 'Not running inside the app: the native plugin is missing.'; return; }
+    const s = await ScreenOff.getStatus();
+    const end = s.endedAt || s.lastBeatAt;
+    const ranFor = s.startedAt ? (s.running ? Date.now() : end) - s.startedAt : 0;
+    let verdict = '', cls = '';
+    if (!s.startedAt) verdict = 'Not started yet.';
+    else if (s.running && !s.serviceAlive) { verdict = `Killed: the log stops at ${fmt(s.lastBeatAt)} without an end reason, after ${mins(s.lastBeatAt - s.startedAt)}.`; cls = 'bad'; }
+    else if (s.running) { verdict = `Running for ${mins(ranFor)}.`; cls = ranFor >= 20 * 60000 && !s.errors ? 'ok' : ''; }
+    else { verdict = `Ended (${s.endReason}) after ${mins(ranFor)}.`; cls = ranFor >= 20 * 60000 && !s.errors ? 'ok' : 'bad'; }
+    if (s.errors) verdict += ` ${s.errors} error(s), see the log.`;
+    $('verdict').textContent = verdict;
+    $('verdict').className = cls;
+    const rows = [
+      ['Started', fmt(s.startedAt)], ['Last sign of life', fmt(s.lastBeatAt)], ['Rounds done', s.rounds],
+      ['Steps played', s.steps], ['Slowest render', `${s.maxSynthMs} ms`], ['Worst overrun', `${s.maxOverrunMs} ms`],
+      ['Errors', s.errors], ['Battery optimisation', s.batteryOptimised ? 'on (the default)' : 'off for this app'],
+    ];
+    $('stats').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    $('log').textContent = s.log || '(empty)';
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  $('start').onclick = async () => {
+    await ScreenOff.start({ thinkMs: Math.round($('think').value * 1000), pauseMs: Math.round($('pause').value * 1000) });
+    setTimeout(refresh, 500);
+  };
+  $('stop').onclick = async () => { await ScreenOff.stop(); setTimeout(refresh, 500); };
+  $('battery').onclick = () => ScreenOff.openBatterySettings();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+  refresh();
+</script>
+</body>
+</html>

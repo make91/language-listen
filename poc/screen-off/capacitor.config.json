@@ -1,0 +1,8 @@
+{
+  "appId": "com.marcuskivi.ankistream.screenoff",
+  "appName": "Screen-off PoC",
+  "webDir": "www",
+  "android": {
+    "webContentsDebuggingEnabled": true
+  }
+}
