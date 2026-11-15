@@ -46,7 +46,8 @@ async function getNativeLanguages() {
   for (const voice of voices ?? []) {
     const code = normalizeLangCode(voice.lang);
     if (!groups.has(code)) groups.set(code, []);
-    groups.get(code).push({ voiceURI: voice.name, name: voice.name });
+    // Downloaded voices come first, so a language's default voice works offline when it can.
+    groups.get(code).push({ voiceURI: voice.name, name: voice.network ? `${voice.name} (online)` : voice.name });
   }
   return [...groups]
     .map(([code, list]) => ({ code, label: labelForLang(code), voices: list }))

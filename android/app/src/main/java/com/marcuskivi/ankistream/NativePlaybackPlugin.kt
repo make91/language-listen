@@ -30,7 +30,8 @@ import java.util.concurrent.TimeUnit
  * `jump({index})`, `getState()`; event `progress` with `{index, total, phase, status}`. `getResumePositions()` →
  * `{positions: {deckId: index}}`, written by the service as cards advance.
  *
- * Voices: `getVoices()` → `{voices: [{name, lang}]}`, the installed voices that need no network.
+ * Voices: `getVoices()` → `{voices: [{name, lang, network}]}`: the downloaded voices first, then those that need a
+ * connection (a language whose voice data isn't downloaded may still have one, e.g. Google's Japanese).
  */
 @CapacitorPlugin(
     name = "NativePlayback",
@@ -122,9 +123,14 @@ class NativePlaybackPlugin : Plugin() {
             val out = JSArray()
             if (ok) {
                 tts.voices.orEmpty()
-                    .filter { !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
-                    .sortedBy { it.name }
-                    .forEach { v -> out.put(JSObject().put("name", v.name).put("lang", v.locale.toLanguageTag())) }
+                    .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                    .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
+                    .forEach { v ->
+                        out.put(
+                            JSObject().put("name", v.name).put("lang", v.locale.toLanguageTag())
+                                .put("network", v.isNetworkConnectionRequired),
+                        )
+                    }
             }
             tts.shutdown()
             call.resolve(JSObject().put("voices", out))

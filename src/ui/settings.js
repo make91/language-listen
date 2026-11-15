@@ -2,6 +2,7 @@ import { getAvailableLanguages } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { loadResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
+import { isNative } from '../native/playback.js';
 
 const UNSPECIFIED = { code: '', label: 'None / unspecified' };
 
@@ -186,6 +187,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
               <option value="">Loading voices…</option>
             </select>
+            <p data-role="target-lang-missing" class="mt-2 hidden text-sm text-amber-400"></p>
             <div data-role="target-voice-wrap" class="mt-2 hidden">
               <label class="block text-xs text-slate-400 mb-1">Voice</label>
               <select data-role="target-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
@@ -246,6 +248,16 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     // explicit language field, or a match in the deck's own name) over a
     // remembered choice from a previous, possibly different-language deck.
     const inferredTarget = inferTargetLangCode(languages, [languageHint, deck.name]);
+    // The deck names its language but nothing can speak it: say so, rather than quietly keeping the last
+    // deck's language (seen with a Japanese deck on a phone without a Japanese voice).
+    if (languageHint && !inferTargetLangCode(languages, [languageHint])) {
+      const name = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i.test(languageHint.trim()) ? bareLanguageName(languageHint.trim()) : languageHint.trim();
+      const missing = container.querySelector('[data-role="target-lang-missing"]');
+      missing.textContent = isNative
+        ? `This deck is in ${name}, but the phone has no ${name} voice. Install one in the phone's Settings → Text-to-speech output → Google speech services → Install voice data, then open the deck again.`
+        : `This deck is in ${name}, but this browser has no ${name} voice.`;
+      missing.classList.remove('hidden');
+    }
     const defaultTargetLang = inferredTarget ?? ('targetLang' in prefs ? prefs.targetLang : '');
     const defaultNativeLang = 'nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages);
     targetLangSelect.innerHTML = languageOptions(languages, defaultTargetLang);
