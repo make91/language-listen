@@ -1,3 +1,5 @@
+import { isNative, NativePlayback } from '../native/playback.js';
+
 // Some engines (seen on Android system TTS) report voice.lang with an
 // underscore ("en_GB") instead of the hyphenated BCP-47 form ("en-GB").
 // Intl.DisplayNames and our own code-matching logic both require the
@@ -35,7 +37,24 @@ function labelForLang(code) {
 // (seen on desktop with multiple Google TTS voices installed) have several,
 // which the settings UI offers as a "Voice" choice only when there's an
 // actual choice to make.
+// In the Android app the native engine speaks, so its voices are the ones to
+// offer; voiceURI is then the Android voice name, which the native session
+// looks up again at speak time.
+async function getNativeLanguages() {
+  const { voices } = await NativePlayback.getVoices();
+  const groups = new Map();
+  for (const voice of voices ?? []) {
+    const code = normalizeLangCode(voice.lang);
+    if (!groups.has(code)) groups.set(code, []);
+    groups.get(code).push({ voiceURI: voice.name, name: voice.name });
+  }
+  return [...groups]
+    .map(([code, list]) => ({ code, label: labelForLang(code), voices: list }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function getAvailableLanguages() {
+  if (isNative) return getNativeLanguages().catch(() => []);
   if (!('speechSynthesis' in window)) return Promise.resolve([]);
 
   const synth = window.speechSynthesis;

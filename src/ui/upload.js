@@ -1,6 +1,7 @@
 import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
+import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -22,12 +23,17 @@ function recentDeckRow(deck) {
 }
 
 export async function renderUpload(container, { onDeckInspected }) {
+  // In the Android app, Recent decks are the app's own stored copies (see
+  // android/.../DeckStore.kt); in a browser, remembered file handles.
   let savedDecks = [];
   try {
-    savedDecks = await listSavedDecks();
+    savedDecks = isNative
+      ? (await NativePlayback.listDecks()).decks.map((d) => ({ deckHash: d.deckId, name: d.name, cardCount: d.cardCount }))
+      : await listSavedDecks();
   } catch (err) {
-    console.warn('Anki Stream: failed to read remembered decks from IndexedDB.', err);
+    console.warn('Anki Stream: failed to read remembered decks.', err);
   }
+  const hasPickerButton = isNative || isFileSystemAccessSupported;
 
   container.innerHTML = `
     <div class="space-y-6">
@@ -43,7 +49,7 @@ export async function renderUpload(container, { onDeckInspected }) {
       }
 
       ${
-        isFileSystemAccessSupported
+        hasPickerButton
           ? `
         <button data-role="pick-file" class="w-full flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-900 px-6 py-10 text-center cursor-pointer hover:border-slate-500">
           <span class="text-sm text-slate-300">Select an <span class="font-mono">.apkg</span> file</span>
@@ -63,16 +69,24 @@ export async function renderUpload(container, { onDeckInspected }) {
 
   const status = container.querySelector('[data-role="status"]');
 
-  async function handleFile(file, handle) {
+  // nativeDeckId: the app's stored copy this buffer was read from (Android only).
+  async function handleFile(file, handle, nativeDeckId) {
     status.textContent = 'Reading deck…';
     try {
-      const buffer = await file.arrayBuffer();
+      const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
       const inspection = await inspectApkg(buffer);
       if (!inspection.models.length) {
         status.textContent = 'No simple front/back cards were found in this deck.';
         return;
       }
       status.textContent = '';
+      if (nativeDeckId) {
+        inspection.deckId = nativeDeckId;
+        const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
+        NativePlayback.rememberDeck({ deckId: nativeDeckId, name: inspection.deckName, cardCount }).catch((err) =>
+          console.warn('Anki Stream: could not remember this deck for next time.', err)
+        );
+      }
       if (handle) {
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
         // Non-fatal if it fails — the session proceeds either way regardless.
@@ -86,7 +100,19 @@ export async function renderUpload(container, { onDeckInspected }) {
     }
   }
 
-  if (isFileSystemAccessSupported) {
+  if (isNative) {
+    container.querySelector('[data-role="pick-file"]').addEventListener('click', async () => {
+      let deckId;
+      try {
+        status.textContent = 'Copying deck…';
+        ({ deckId } = await NativePlayback.importDeck());
+      } catch (err) {
+        status.textContent = err?.code === 'CANCELLED' ? '' : 'Could not read the chosen file.';
+        return;
+      }
+      await handleFile(null, null, deckId);
+    });
+  } else if (isFileSystemAccessSupported) {
     container.querySelector('[data-role="pick-file"]').addEventListener('click', async () => {
       let handle;
       try {
@@ -111,6 +137,10 @@ export async function renderUpload(container, { onDeckInspected }) {
       const row = btn.closest('[data-deck-hash]');
       const deck = savedDecks.find((d) => d.deckHash === row.dataset.deckHash);
       status.textContent = 'Opening…';
+      if (isNative) {
+        await handleFile(null, null, deck.deckHash);
+        return;
+      }
       try {
         const permission = await deck.handle.requestPermission({ mode: 'read' });
         if (permission !== 'granted') {
@@ -128,7 +158,8 @@ export async function renderUpload(container, { onDeckInspected }) {
   container.querySelectorAll('[data-role="remove-recent"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const row = btn.closest('[data-deck-hash]');
-      await removeSavedDeck(row.dataset.deckHash);
+      if (isNative) await NativePlayback.removeDeck({ deckId: row.dataset.deckHash });
+      else await removeSavedDeck(row.dataset.deckHash);
       row.remove();
     });
   });

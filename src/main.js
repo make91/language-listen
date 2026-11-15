@@ -5,6 +5,8 @@ import { renderSettings } from './ui/settings.js';
 import { renderPlayer } from './ui/player.js';
 import { buildDeck } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
+import { NativeSessionManager } from './session/nativeManager.js';
+import { isNative, syncResumePositions } from './native/playback.js';
 
 const app = document.getElementById('app');
 
@@ -33,7 +35,12 @@ function showSettings(deck, inspection) {
 }
 
 function showPlayer(deck, settings, inspection) {
-  const session = new SessionManager(deck.cards, settings, deck.media, inspection.deckHash);
+  // In the Android app the native player runs the session (it keeps going
+  // with the screen off); in a browser, the page's own run loop does.
+  const session =
+    isNative && inspection.deckId
+      ? new NativeSessionManager(deck.cards, settings, inspection.deckHash, { deckId: inspection.deckId, deckName: deck.name })
+      : new SessionManager(deck.cards, settings, deck.media, inspection.deckHash);
   renderPlayer(app, {
     session,
     onExit: () => showSettings(deck, inspection),
@@ -41,4 +48,5 @@ function showPlayer(deck, settings, inspection) {
   session.start();
 }
 
-showUpload();
+if (isNative) syncResumePositions().finally(showUpload);
+else showUpload();
