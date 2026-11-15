@@ -1,4 +1,4 @@
-package com.marcuskivi.ankistream;
+package com.marcuskivi.languagelisten;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

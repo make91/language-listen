@@ -434,7 +434,7 @@ def main():
 
     model = genanki.Model(
         1_731_492_001,
-        "Anki Stream: one new word at a time",
+        "Language Listen: one new word at a time",
         fields=[{"name": "Sentence"}, {"name": "English"}, {"name": "New words"}, {"name": "Language Code"}],
         templates=[{
             "name": "Listen",

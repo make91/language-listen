@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the Android app: build/anki-stream.apk (debug). Needs JDK 21 and the
+# Builds the Android app (Language Listen): build/language-listen.apk (debug). Needs JDK 21 and the
 # Android SDK (platform 35); defaults to the copies in ~/.local/opt, where this
 # container keeps them. Signed with this machine's own debug key, so an APK
 # built on the other machine needs the installed one uninstalled first.
 #
-# Install from the host:  adb install -r ~/iclaude/repos/anki-stream/build/anki-stream.apk
+# Install from the host:  adb install -r ~/iclaude/repos/anki-stream/build/language-listen.apk
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-21}"
@@ -15,5 +15,5 @@ npm run build
 npx -y node@22 node_modules/@capacitor/cli/bin/capacitor sync android
 (cd android && ./gradlew --quiet assembleDebug)
 mkdir -p build
-cp android/app/build/outputs/apk/debug/app-debug.apk build/anki-stream.apk
-ls -la build/anki-stream.apk
+cp android/app/build/outputs/apk/debug/app-debug.apk build/language-listen.apk
+ls -la build/language-listen.apk

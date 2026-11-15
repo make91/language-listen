@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Tailwind slate-900: one step lighter than the page (slate-950), so the icon stands out on dark launchers. -->
+    <color name="ic_launcher_background">#0F172A</color>
 </resources>

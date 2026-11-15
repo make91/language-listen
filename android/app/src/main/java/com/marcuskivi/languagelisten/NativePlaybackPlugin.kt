@@ -1,4 +1,4 @@
-package com.marcuskivi.ankistream
+package com.marcuskivi.languagelisten
 
 import android.Manifest
 import android.app.Activity
@@ -183,7 +183,7 @@ class NativePlaybackPlugin : Plugin() {
         )
         return SessionSpec(
             deckId = call.getString("deckId") ?: error("deckId is missing"),
-            deckName = call.getString("deckName") ?: "Anki Stream",
+            deckName = call.getString("deckName") ?: "Language Listen",
             cards = cards,
             startIndex = call.getInt("startIndex") ?: 0,
             saveProgress = call.getBoolean("saveProgress") ?: false,

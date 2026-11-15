@@ -1,4 +1,4 @@
-package com.marcuskivi.ankistream
+package com.marcuskivi.languagelisten
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -127,7 +127,7 @@ class SessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        thread = HandlerThread("anki-stream-session").apply { start() }
+        thread = HandlerThread("language-listen-session").apply { start() }
         handler = Handler(thread.looper)
         running = true
     }
@@ -200,7 +200,7 @@ class SessionService : Service() {
         }
 
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AnkiStream:session")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LanguageListen:session")
             .apply {
                 setReferenceCounted(false)
                 acquire(MAX_SESSION_MS) // bounded, so a bug can never hold it forever
@@ -210,7 +210,7 @@ class SessionService : Service() {
         ContextCompat.registerReceiver(this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
         noisyRegistered = true
 
-        session = MediaSessionCompat(this, "AnkiStream").apply {
+        session = MediaSessionCompat(this, "LanguageListen").apply {
             setCallback(mediaCallback, handler)
             isActive = true
         }
@@ -626,7 +626,7 @@ class SessionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat_listen)
             .setContentTitle(deckName)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -709,14 +709,14 @@ class SessionService : Service() {
     }
 
     companion object {
-        private const val TAG = "AnkiStream"
-        private const val ACTION_START = "com.marcuskivi.ankistream.START"
-        private const val ACTION_TOGGLE = "com.marcuskivi.ankistream.TOGGLE"
-        private const val ACTION_PAUSE = "com.marcuskivi.ankistream.PAUSE"
-        private const val ACTION_RESUME = "com.marcuskivi.ankistream.RESUME"
-        private const val ACTION_NEXT = "com.marcuskivi.ankistream.NEXT"
-        private const val ACTION_JUMP = "com.marcuskivi.ankistream.JUMP"
-        private const val ACTION_STOP = "com.marcuskivi.ankistream.STOP"
+        private const val TAG = "LanguageListen"
+        private const val ACTION_START = "com.marcuskivi.languagelisten.START"
+        private const val ACTION_TOGGLE = "com.marcuskivi.languagelisten.TOGGLE"
+        private const val ACTION_PAUSE = "com.marcuskivi.languagelisten.PAUSE"
+        private const val ACTION_RESUME = "com.marcuskivi.languagelisten.RESUME"
+        private const val ACTION_NEXT = "com.marcuskivi.languagelisten.NEXT"
+        private const val ACTION_JUMP = "com.marcuskivi.languagelisten.JUMP"
+        private const val ACTION_STOP = "com.marcuskivi.languagelisten.STOP"
         private const val EXTRA_INDEX = "index"
         private const val CHANNEL = "session"
         private const val NOTIFICATION_ID = 1

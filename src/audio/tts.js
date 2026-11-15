@@ -33,7 +33,7 @@ export function speak(text, lang, voiceURI, rate, pitch) {
     utterance.onend = finish;
     utterance.onerror = (event) => {
       if (event.error !== 'canceled' && event.error !== 'interrupted') {
-        console.warn('Anki Stream: text-to-speech failed, skipping.', event.error);
+        console.warn('Language Listen: text-to-speech failed, skipping.', event.error);
       }
       finish();
     };

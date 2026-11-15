@@ -8,7 +8,7 @@
 // Chrome/Edge support, partial on Android Chrome, none on iOS Safari/Firefox).
 // Everything here degrades to "do nothing" where it's unsupported — callers
 // fall back to the plain <input type="file"> flow in that case.
-const DB_NAME = 'anki-stream';
+const DB_NAME = 'language-listen';
 const STORE_NAME = 'decks';
 
 export const isFileSystemAccessSupported = typeof window !== 'undefined' && 'showOpenFilePicker' in window;

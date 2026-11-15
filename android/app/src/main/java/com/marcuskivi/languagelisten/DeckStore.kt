@@ -1,4 +1,4 @@
-package com.marcuskivi.ankistream
+package com.marcuskivi.languagelisten
 
 import android.content.Context
 import android.net.Uri

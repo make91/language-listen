@@ -99,7 +99,7 @@ export class SessionManager extends EventTarget {
     try {
       await playSegment(this.player, segment);
     } catch (err) {
-      console.warn('Anki Stream: failed to play a card, skipping.', err);
+      console.warn('Language Listen: failed to play a card, skipping.', err);
     }
   }
 

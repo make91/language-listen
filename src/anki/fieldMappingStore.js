@@ -2,7 +2,7 @@
 // by deck content hash + model id — so re-uploading the same .apkg later
 // defaults to whatever was picked last time instead of the auto-guess again,
 // which can be wrong (see parser.js's pickFrontBackIndices/detectFieldsWithAudio).
-const STORAGE_KEY = 'anki-stream:field-mappings';
+const STORAGE_KEY = 'language-listen:field-mappings';
 
 function loadAll() {
   try {

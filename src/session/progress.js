@@ -1,7 +1,7 @@
 // Resume position per deck, keyed by a content hash (see anki/parser.js) so
 // it survives across separate "upload the same .apkg again" sessions — there
 // is no persistent deck library, every session re-parses the file fresh.
-const STORAGE_KEY = 'anki-stream:resume-positions';
+const STORAGE_KEY = 'language-listen:resume-positions';
 
 function loadAll() {
   try {

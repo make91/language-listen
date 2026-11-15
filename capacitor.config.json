@@ -1,6 +1,6 @@
 {
-  "appId": "com.marcuskivi.ankistream",
-  "appName": "Anki Stream",
+  "appId": "com.marcuskivi.languagelisten",
+  "appName": "Language Listen",
   "webDir": "dist",
   "android": {
     "webContentsDebuggingEnabled": true

@@ -4,7 +4,7 @@
 // in principle, but most people study one language across many decks, so a
 // remembered value is used whenever a given deck doesn't let us infer its
 // language directly (see settings.js's inferTargetLangCode).
-const STORAGE_KEY = 'anki-stream:preferences';
+const STORAGE_KEY = 'language-listen:preferences';
 
 export function loadPreferences() {
   try {

@@ -35,7 +35,7 @@ export class NativeSessionManager extends SessionManager {
         saveProgress: this.settings.order === 'sequential',
       });
     } catch (err) {
-      console.warn('Anki Stream: the app could not start the session.', err);
+      console.warn('Language Listen: the app could not start the session.', err);
       this.status = 'stopped';
       this._emitProgress();
       this._detach();

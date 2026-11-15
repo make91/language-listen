@@ -145,7 +145,7 @@ export async function inspectApkg(arrayBuffer) {
   if (!collectionKey) {
     if (hasNewerFormatOnly(zipBytes)) {
       throw new Error(
-        'This deck was exported with a newer Anki format that Anki Stream cannot read yet. ' +
+        'This deck was exported with a newer Anki format that Language Listen cannot read yet. ' +
           'Re-export from Anki with "Support older Anki versions" enabled.'
       );
     }

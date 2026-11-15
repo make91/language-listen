@@ -24,6 +24,6 @@ export async function syncResumePositions() {
     const { positions } = await NativePlayback.getResumePositions();
     for (const [deckId, index] of Object.entries(positions ?? {})) saveResumeCardIndex(deckId, index);
   } catch (err) {
-    console.warn('Anki Stream: could not read resume positions from the app.', err);
+    console.warn('Language Listen: could not read resume positions from the app.', err);
   }
 }

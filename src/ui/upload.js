@@ -31,14 +31,14 @@ export async function renderUpload(container, { onDeckInspected }) {
       ? (await NativePlayback.listDecks()).decks.map((d) => ({ deckHash: d.deckId, name: d.name, cardCount: d.cardCount }))
       : await listSavedDecks();
   } catch (err) {
-    console.warn('Anki Stream: failed to read remembered decks.', err);
+    console.warn('Language Listen: failed to read remembered decks.', err);
   }
   const hasPickerButton = isNative || isFileSystemAccessSupported;
 
   container.innerHTML = `
     <div class="space-y-6">
       <div>
-        <h1 class="text-2xl font-semibold">Anki Stream</h1>
+        <h1 class="text-2xl font-semibold">Language Listen</h1>
         <p class="mt-1 text-sm text-slate-400">Hands-free audio training from your Anki decks.</p>
       </div>
 
@@ -84,14 +84,14 @@ export async function renderUpload(container, { onDeckInspected }) {
         inspection.deckId = nativeDeckId;
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
         NativePlayback.rememberDeck({ deckId: nativeDeckId, name: inspection.deckName, cardCount }).catch((err) =>
-          console.warn('Anki Stream: could not remember this deck for next time.', err)
+          console.warn('Language Listen: could not remember this deck for next time.', err)
         );
       }
       if (handle) {
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
         // Non-fatal if it fails — the session proceeds either way regardless.
         saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount }).catch((err) =>
-          console.warn('Anki Stream: could not remember this deck for next time.', err)
+          console.warn('Language Listen: could not remember this deck for next time.', err)
         );
       }
       onDeckInspected(inspection);
