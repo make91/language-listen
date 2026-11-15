@@ -1,4 +1,6 @@
 genanki==0.13.1
-# Japanese only (build-ja): morphological analysis
+# Japanese only (build-tatoeba ja): morphological analysis
 fugashi==1.5.2
 unidic-lite==1.0.8
+# Japanese only: romaji for the Reading field
+cutlet==0.5.2

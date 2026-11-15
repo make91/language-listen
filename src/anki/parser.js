@@ -183,6 +183,7 @@ export async function inspectApkg(arrayBuffer) {
         fieldNames,
         guessFront: front,
         guessBack: back,
+        guessReading: pickReadingIndex(fieldNames, front, back),
       });
     }
   }
@@ -230,8 +231,17 @@ export async function inspectApkg(arrayBuffer) {
   return { deckName, models, notesByModel, zipBytes, filenameToIndex, languageHint, deckHash };
 }
 
+// A field showing how the target side is pronounced (romaji for Japanese,
+// pinyin for Chinese): displayed, never spoken. -1 when there is none.
+const READING_FIELD_NAMES = ['reading', 'romaji', 'romanization', 'romanisation', 'transliteration', 'pinyin', 'pronunciation'];
+
+function pickReadingIndex(fieldNames, frontIndex, backIndex) {
+  const names = fieldNames.map((name) => name.trim().toLowerCase());
+  return names.findIndex((n, index) => index !== frontIndex && index !== backIndex && READING_FIELD_NAMES.includes(n));
+}
+
 // Builds the final flat card list using the user-confirmed (or guessed)
-// front/back/audio field mapping per note model.
+// front/back/audio/reading field mapping per note model.
 export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameToIndex }, overrides = new Map()) {
   const cards = [];
   for (const model of models) {
@@ -239,6 +249,7 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
       front: model.guessFront,
       back: model.guessBack,
       audioOnly: model.guessAudioOnly,
+      reading: model.guessReading,
     };
     for (const note of notesByModel.get(model.id) ?? []) {
       const front = extractField(note.fields[mapping.front] ?? '', filenameToIndex);
@@ -255,6 +266,8 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
         back: back.text,
         frontAudio: front.audioFiles,
         backAudio: back.audioFiles,
+        // The reading belongs to the target (front) side; empty when the deck has none.
+        reading: mapping.reading >= 0 ? extractField(note.fields[mapping.reading] ?? '', filenameToIndex).text : '',
       });
     }
   }

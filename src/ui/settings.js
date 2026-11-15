@@ -86,6 +86,8 @@ function inferTargetLangCode(languages, hints) {
 
 export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack }) {
   const prefs = loadPreferences();
+  // Only a deck with a reading field (romaji, pinyin…) gets the Romanization setting.
+  const hasReadings = deck.cards.some((card) => card.reading);
   const defaults = {
     direction: prefs.direction ?? 'target-to-native',
     order: prefs.order ?? 'sequential',
@@ -94,6 +96,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     repeatTarget: prefs.repeatTarget ?? false,
     repeatDelaySeconds: prefs.repeatDelaySeconds ?? 2,
     forceTts: prefs.forceTts ?? false,
+    // Most beginners can't read the script yet, so the reading shows with the sentence unless they choose otherwise.
+    readingDisplay: prefs.readingDisplay ?? 'with-sentence',
     targetVoiceURI: prefs.targetVoiceURI ?? '',
     nativeVoiceURI: prefs.nativeVoiceURI ?? '',
     deckAudioRate: prefs.deckAudioRate ?? 1,
@@ -168,6 +172,20 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <input data-role="repeat-delay" type="number" min="0" step="1" value="${defaults.repeatDelaySeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
           </div>
         </div>
+
+        ${
+          hasReadings
+            ? `
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Romanization (reading of the target sentence)</label>
+          <select data-role="reading-display" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
+            <option value="with-sentence" ${selectedAttr(defaults.readingDisplay, 'with-sentence')}>With the sentence</option>
+            <option value="with-answer" ${selectedAttr(defaults.readingDisplay, 'with-answer')}>With the translation</option>
+            <option value="off" ${selectedAttr(defaults.readingDisplay, 'off')}>Off</option>
+          </select>
+        </div>`
+            : ''
+        }
 
         <label class="flex items-center gap-2 text-sm text-slate-300">
           <input data-role="force-tts" type="checkbox" ${defaults.forceTts ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
@@ -338,6 +356,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const repeatTarget = repeatTargetCheckbox.checked;
     const repeatDelaySeconds = Math.max(0, Number(value('repeat-delay')) || 0);
     const forceTts = forceTtsCheckbox.checked;
+    const readingDisplay = hasReadings ? value('reading-display') : defaults.readingDisplay;
     const nativeLang = value('native-lang') || undefined;
     const targetLang = value('target-lang') || undefined;
     const targetVoiceURI = value('target-voice') || undefined;
@@ -358,6 +377,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       repeatTarget,
       repeatDelaySeconds,
       forceTts,
+      readingDisplay,
       nativeLang: nativeLang ?? '',
       targetLang: targetLang ?? '',
       targetVoiceURI: targetVoiceURI ?? '',
@@ -390,6 +410,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       targetPitch,
       nativePitch,
       forceTts,
+      readingDisplay,
     });
   });
 }

@@ -23,7 +23,8 @@ orders them greedily:
 Languages (--lang):
 - sv: words split on letters; names are words capitalised mid-sentence and never seen in lower case;
   abbreviations written out (see ABBREVIATIONS_SV).
-- ja: no spaces, so words come from the fugashi morphological analyzer with the UniDic dictionary, one word per
+- ja: adds a Reading field with Hepburn romaji (cutlet), shown by the app but never spoken. No spaces, so words come
+  from the fugashi morphological analyzer with the UniDic dictionary, one word per
   base form (住んで and 住む are the same word); names (固有名詞) and numbers (数詞) by part of speech.
 
 The output is text only (Sentence, English): the app reads it with text-to-speech.
@@ -253,6 +254,17 @@ def analyse_japanese(pairs):
     return out, display, names
 
 
+def japanese_reader():
+    """Hepburn romaji for a sentence, as it is pronounced: particles as said (は → wa) and loanwords as the
+    voice reads them (ロンドン → Rondon, not London). Readings are the analyzer's guesses from context."""
+    import cutlet  # only the Japanese build needs it
+
+    katsu = cutlet.Cutlet()
+    katsu.use_foreign_spelling = False
+    # cutlet writes the dot between a foreign name's parts (エドガー・ドガ) as "/".
+    return lambda text: re.sub(r"\s*/\s*", " ", katsu.romaji(text))
+
+
 def pool_ranks(analysed):
     """Ranks by how often each word occurs in the sentence pool: for a language without an outside list."""
     counts = collections.Counter(w for a in analysed for w in a["content"])
@@ -357,7 +369,7 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
 
 LANGUAGES = {
     "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
-    "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese"},
+    "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
 }
 
 
@@ -432,16 +444,32 @@ def main():
     def shown(words):
         return ", ".join(display.get(w, w) for w in words)
 
-    model = genanki.Model(
-        1_731_492_001,
-        "Language Listen: one new word at a time",
-        fields=[{"name": "Sentence"}, {"name": "English"}, {"name": "New words"}, {"name": "Language Code"}],
-        templates=[{
-            "name": "Listen",
-            "qfmt": "{{Sentence}}",
-            "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
-        }],
-    )
+    # A language with a romanization (Japanese) adds a Reading field, shown but never spoken. It is its own card
+    # type: Anki would refuse an import that changed the fields of an existing one.
+    reader = language.get("reader", lambda: None)()
+    if reader:
+        model = genanki.Model(
+            1_731_492_011,
+            "Language Listen: one new word at a time, with reading",
+            fields=[{"name": "Sentence"}, {"name": "Reading"}, {"name": "English"}, {"name": "New words"},
+                    {"name": "Language Code"}],
+            templates=[{
+                "name": "Listen",
+                "qfmt": '{{Sentence}}<br><small>{{Reading}}</small>',
+                "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
+            }],
+        )
+    else:
+        model = genanki.Model(
+            1_731_492_001,
+            "Language Listen: one new word at a time",
+            fields=[{"name": "Sentence"}, {"name": "English"}, {"name": "New words"}, {"name": "Language Code"}],
+            templates=[{
+                "name": "Listen",
+                "qfmt": "{{Sentence}}",
+                "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
+            }],
+        )
     # The first Swedish deck keeps the id it was first published with; every other deck gets one from its name,
     # so two decks never share an id (Anki would merge them on import).
     first_swedish = args.lang == "sv" and not args.name and not args.tatoeba
@@ -451,7 +479,11 @@ def main():
         s = sentences[i]
         deck.add_note(genanki.Note(
             model=model,
-            fields=[html.escape(s["text"]), html.escape(s["en"]), html.escape(shown(new_words)), args.lang],
+            fields=(
+                [html.escape(s["text"]), html.escape(reader(s["text"])), html.escape(s["en"]), html.escape(shown(new_words)), args.lang]
+                if reader
+                else [html.escape(s["text"]), html.escape(s["en"]), html.escape(shown(new_words)), args.lang]
+            ),
             guid=genanki.guid_for(s["text"]),
         ))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

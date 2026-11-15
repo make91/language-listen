@@ -1,4 +1,5 @@
 import { renderBrowse } from './browse.js';
+import { readingLine, readingVisible } from './reading.js';
 
 function renderMainView(container, { session, onExit, onBrowse }) {
   container.innerHTML = `
@@ -13,7 +14,9 @@ function renderMainView(container, { session, onExit, onBrowse }) {
       <div class="rounded-xl bg-slate-900 border border-slate-800 px-6 py-10 text-center">
         <p data-role="status" class="text-sm uppercase tracking-wide text-slate-500"></p>
         <p data-role="card-text" class="mt-3 text-lg font-medium"></p>
+        <p data-role="reading-prompt" class="mt-1 text-sm text-emerald-300/80"></p>
         <p data-role="answer-text" class="mt-2 text-base text-slate-400"></p>
+        <p data-role="reading-answer" class="mt-1 text-sm text-emerald-300/80"></p>
       </div>
 
       <div class="flex gap-3">
@@ -39,6 +42,10 @@ function renderMainView(container, { session, onExit, onBrowse }) {
   const statusEl = container.querySelector('[data-role="status"]');
   const cardText = container.querySelector('[data-role="card-text"]');
   const answerTextEl = container.querySelector('[data-role="answer-text"]');
+  const readingEls = {
+    prompt: container.querySelector('[data-role="reading-prompt"]'),
+    answer: container.querySelector('[data-role="reading-answer"]'),
+  };
   const pauseResumeBtn = container.querySelector('[data-role="pause-resume"]');
   const nextBtn = container.querySelector('[data-role="next"]');
   const stopBtn = container.querySelector('[data-role="stop"]');
@@ -53,6 +60,10 @@ function renderMainView(container, { session, onExit, onBrowse }) {
     // The answer side only appears once the thinking pause is over, matching
     // when its audio/TTS actually plays — not spoiled up front.
     answerTextEl.textContent = card && phase === 'answer' ? answerText : '';
+    const line = readingLine(session.settings);
+    const reading = card?.reading && readingVisible(session.settings, phase) ? card.reading : '';
+    readingEls.prompt.textContent = line === 'prompt' ? reading : '';
+    readingEls.answer.textContent = line === 'answer' ? reading : '';
     const isDone = status === 'finished' || status === 'stopped';
     pauseResumeBtn.textContent = status === 'paused' ? 'Resume' : 'Pause';
     pauseResumeBtn.disabled = isDone;

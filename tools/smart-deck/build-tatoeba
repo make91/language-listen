@@ -18,7 +18,7 @@ case "$lang" in
   *) echo "usage: $0 ja|sv [build_deck.py options]" >&2; exit 2 ;;
 esac
 shift
-if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki' 2>/dev/null; then
+if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki, cutlet' 2>/dev/null; then
   [ -x "$here/.venv/bin/python" ] || python3 -m venv "$here/.venv"
   "$here/.venv/bin/pip" install -q -r "$here/requirements.txt"
 fi

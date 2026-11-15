@@ -1,5 +1,6 @@
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
+import { readingLine, readingHidesWithTranslation } from './reading.js';
 
 function actionMarkup(isCurrent) {
   return isCurrent
@@ -23,6 +24,13 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   // the answer phase — matching the main player view, where the native text
   // only appears once its audio starts (see player.js's phase === 'answer' check).
   const blurBack = hideUpcoming && (index > currentIndex || (isCurrent && phase !== 'answer'));
+  const { settings } = session;
+  const showReading = card.reading && settings.readingDisplay !== 'off';
+  const blurReading = blurBack && readingHidesWithTranslation(settings);
+  const reading = (line) =>
+    showReading && readingLine(settings) === line
+      ? `<p class="text-xs text-emerald-300/80 break-words ${blurReading ? 'blur-sm select-none' : ''}" ${readingHidesWithTranslation(settings) ? 'data-blur-with-back' : ''}>${escapeHtml(card.reading)}</p>`
+      : '';
 
   return `
     <div
@@ -33,7 +41,9 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
         <span class="text-xs text-slate-500 w-10 shrink-0 pt-0.5">${index + 1}</span>
         <div class="min-w-0">
           <p class="break-words ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(promptText) || '(no text)'}</p>
-          <p data-role="back-text" class="text-sm text-slate-400 break-words ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(answerText)}</p>
+          ${reading('prompt')}
+          <p data-role="back-text" data-blur-with-back class="text-sm text-slate-400 break-words ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(answerText)}</p>
+          ${reading('answer')}
         </div>
       </div>
       <div data-role="action" class="pt-0.5">${actionMarkup(isCurrent)}</div>
@@ -246,9 +256,10 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   // of phase.
   function updateCurrentRowBlur(rowIndex, phase) {
     if (!hideUpcoming) return;
-    const backText = container.querySelector(`[data-row-index="${rowIndex}"] [data-role="back-text"]`);
-    backText?.classList.toggle('blur-sm', phase !== 'answer');
-    backText?.classList.toggle('select-none', phase !== 'answer');
+    for (const el of container.querySelectorAll(`[data-row-index="${rowIndex}"] [data-blur-with-back]`)) {
+      el.classList.toggle('blur-sm', phase !== 'answer');
+      el.classList.toggle('select-none', phase !== 'answer');
+    }
   }
 
   function onProgress(event) {

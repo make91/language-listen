@@ -28,6 +28,12 @@ function optionsForIndices(model, indices, selectedIndex) {
     .join('');
 }
 
+// The reading picker: "None" plus every field.
+function readingOptions(model, selectedIndex) {
+  const none = `<option value="-1" ${selectedIndex < 0 ? 'selected' : ''}>None</option>`;
+  return none + fieldOptions(model, selectedIndex);
+}
+
 function previewOrEmpty(text) {
   return text ? escapeHtml(text) : '<span class="italic text-slate-600">empty</span>';
 }
@@ -40,7 +46,7 @@ function audioCandidates(model, frontIndex, backIndex) {
     .filter((index) => index !== -1);
 }
 
-function renderModelCard(model, modelIndex, initialFront, initialBack) {
+function renderModelCard(model, modelIndex, initialFront, initialBack, initialReading) {
   return `
     <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 space-y-3" data-model-index="${modelIndex}">
       <div class="flex items-baseline justify-between gap-2">
@@ -63,6 +69,13 @@ function renderModelCard(model, modelIndex, initialFront, initialBack) {
           </select>
           <p data-role="back-preview" class="mt-1 text-xs text-slate-500 truncate">${previewOrEmpty(model.fieldSamples[initialBack])}</p>
         </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Reading of the target (shown, never spoken) — e.g. romaji, pinyin</label>
+        <select data-role="reading" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
+          ${readingOptions(model, initialReading)}
+        </select>
       </div>
 
       <div data-role="audio-section"></div>
@@ -88,7 +101,13 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
       <div class="space-y-4">
         ${models
           .map((model, index) =>
-            renderModelCard(model, index, savedMappings[index]?.front ?? model.guessFront, savedMappings[index]?.back ?? model.guessBack)
+            renderModelCard(
+              model,
+              index,
+              savedMappings[index]?.front ?? model.guessFront,
+              savedMappings[index]?.back ?? model.guessBack,
+              savedMappings[index]?.reading ?? model.guessReading
+            )
           )
           .join('')}
       </div>
@@ -176,7 +195,8 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
       const front = Number(el.querySelector('[data-role="front"]').value);
       const back = Number(el.querySelector('[data-role="back"]').value);
       const audioValue = el.dataset.audioIndex;
-      const mapping = { front, back, audioOnly: audioValue ? [Number(audioValue)] : [] };
+      const reading = Number(el.querySelector('[data-role="reading"]').value);
+      const mapping = { front, back, audioOnly: audioValue ? [Number(audioValue)] : [], reading };
       saveFieldMapping(deckHash, model.id, mapping);
       overrides.set(model.id, mapping);
     });
