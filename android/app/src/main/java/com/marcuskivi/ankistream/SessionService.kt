@@ -53,6 +53,8 @@ data class SessionSpec(
     val startIndex: Int,
     val saveProgress: Boolean,
     val targetFirst: Boolean,
+    /** False for the 'target-only' direction: the answer is shown on the page and lock screen, never spoken. */
+    val speakAnswer: Boolean,
     val thinkingMs: Long,
     val pauseMs: Long,
     val repeatTarget: Boolean,
@@ -442,7 +444,7 @@ class SessionService : Service() {
         val out = ArrayList<Step>()
         var n = 0
         val promptClips = clips(s, prompt, i, n).also { n += it.size }
-        val answerClips = clips(s, answer, i, n).also { n += it.size }
+        val answerClips = if (s.speakAnswer) clips(s, answer, i, n).also { n += it.size } else emptyList()
         out += Step.Phase("prompt")
         out += promptClips
         silence(s.thinkingMs)?.let { out += it }

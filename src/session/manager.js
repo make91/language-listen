@@ -56,7 +56,8 @@ export class SessionManager extends EventTarget {
   }
 
   _sides(card) {
-    const targetFirst = this.settings.direction === 'target-to-native';
+    // 'target-only' also plays the target side first; it just never speaks the answer.
+    const targetFirst = this.settings.direction !== 'native-to-target';
     const front = {
       text: card.front,
       audioFiles: card.frontAudio,
@@ -174,18 +175,21 @@ export class SessionManager extends EventTarget {
       await this._waitSafely(this.settings.thinkingMs);
       if (this._shouldRestartIteration()) continue;
 
+      // The translation appears now either way; 'target-only' shows it without speaking it.
       this._emitProgress('answer');
-      const answerAudio = await this._resolveAudio(answer.audioFiles);
-      if (this._shouldRestartIteration()) continue;
-      await this._playSafely({
-        text: answer.text,
-        audio: answerAudio,
-        lang: answer.lang,
-        voiceURI: answer.voiceURI,
-        ttsRate: answer.ttsRate,
-        ttsPitch: answer.ttsPitch,
-      });
-      if (this._shouldRestartIteration()) continue;
+      if (this.settings.direction !== 'target-only') {
+        const answerAudio = await this._resolveAudio(answer.audioFiles);
+        if (this._shouldRestartIteration()) continue;
+        await this._playSafely({
+          text: answer.text,
+          audio: answerAudio,
+          lang: answer.lang,
+          voiceURI: answer.voiceURI,
+          ttsRate: answer.ttsRate,
+          ttsPitch: answer.ttsPitch,
+        });
+        if (this._shouldRestartIteration()) continue;
+      }
 
       // Reinforcement repeat: hear the target sentence once more after
       // learning what it means. Always the actual target field (card.front),

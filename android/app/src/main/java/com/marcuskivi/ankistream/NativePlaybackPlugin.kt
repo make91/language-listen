@@ -182,6 +182,7 @@ class NativePlaybackPlugin : Plugin() {
             startIndex = call.getInt("startIndex") ?: 0,
             saveProgress = call.getBoolean("saveProgress") ?: false,
             targetFirst = s.optString("direction") != "native-to-target",
+            speakAnswer = s.optString("direction") != "target-only",
             thinkingMs = s.optLong("thinkingMs"),
             pauseMs = s.optLong("pauseMs"),
             repeatTarget = s.optBoolean("repeatTarget"),

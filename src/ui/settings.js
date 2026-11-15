@@ -120,6 +120,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           <select data-role="direction" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
             <option value="target-to-native" ${selectedAttr(defaults.direction, 'target-to-native')}>Target language &rarr; Native language</option>
             <option value="native-to-target" ${selectedAttr(defaults.direction, 'native-to-target')}>Native language &rarr; Target language</option>
+            <option value="target-only" ${selectedAttr(defaults.direction, 'target-only')}>Target language only (translation shown, not spoken)</option>
           </select>
         </div>
 
