@@ -1,4 +1,4 @@
-import { getAvailableLanguages } from '../audio/voices.js';
+import { getAvailableLanguages, onLanguagesChanged } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { loadResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
@@ -261,23 +261,40 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   const targetVoiceSelect = container.querySelector('[data-role="target-voice"]');
   const nativeVoiceSelect = container.querySelector('[data-role="native-voice"]');
 
-  getAvailableLanguages().then((languages) => {
+  // The browser may still be loading voice sets, so the first list can be
+  // short or empty; this re-runs as more voices arrive (see
+  // onLanguagesChanged) so the pickers fill in without a page reload.
+  // `keep` carries the user's current choices across such a refresh.
+  const applyLanguages = (languages, keep = null) => {
     // Prefer inferring the target language from this specific deck (an
     // explicit language field, or a match in the deck's own name) over a
     // remembered choice from a previous, possibly different-language deck.
     const inferredTarget = inferTargetLangCode(languages, [languageHint, deck.name]);
     // The deck names its language but nothing can speak it: say so, rather than quietly keeping the last
     // deck's language (seen with a Japanese deck on a phone without a Japanese voice).
+    // Only while voices are still arriving would this be premature, so it can
+    // also go away again on a refresh that brings the missing language.
+    const missing = container.querySelector('[data-role="target-lang-missing"]');
     if (languageHint && !inferTargetLangCode(languages, [languageHint])) {
       const name = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i.test(languageHint.trim()) ? bareLanguageName(languageHint.trim()) : languageHint.trim();
-      const missing = container.querySelector('[data-role="target-lang-missing"]');
       missing.textContent = isNative
         ? `This deck is in ${name}, but the phone has no ${name} voice. Install one in the phone's Settings → Text-to-speech output → Google speech services → Install voice data, then open the deck again.`
         : `This deck is in ${name}, but this browser has no ${name} voice.`;
       missing.classList.remove('hidden');
+    } else {
+      missing.textContent = '';
+      missing.classList.add('hidden');
     }
-    const defaultTargetLang = inferredTarget ?? ('targetLang' in prefs ? prefs.targetLang : '');
-    const defaultNativeLang = 'nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages);
+
+    // A choice the user has already made outranks the inferred default, but
+    // only if the newly arrived list still offers it.
+    const offered = (code) => code && languages.some((lang) => lang.code === code);
+    const defaultTargetLang = (offered(keep?.target) ? keep.target : null)
+      ?? inferredTarget
+      ?? ('targetLang' in prefs ? prefs.targetLang : '');
+    const defaultNativeLang = (offered(keep?.native) ? keep.native : null)
+      ?? ('nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages));
+
     targetLangSelect.innerHTML = languageOptions(languages, defaultTargetLang);
     nativeLangSelect.innerHTML = languageOptions(languages, defaultNativeLang);
 
@@ -286,25 +303,49 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       voiceWrap: targetVoiceWrap,
       voiceSelect: targetVoiceSelect,
       languages,
-      preferredURI: defaults.targetVoiceURI,
+      preferredURI: keep?.targetVoice || defaults.targetVoiceURI,
     });
     syncVoicePicker({
       langSelect: nativeLangSelect,
       voiceWrap: nativeVoiceWrap,
       voiceSelect: nativeVoiceSelect,
       languages,
-      preferredURI: defaults.nativeVoiceURI,
+      preferredURI: keep?.nativeVoice || defaults.nativeVoiceURI,
     });
+  };
 
-    // Changing the language picks a fresh default voice (whichever comes
-    // first) rather than trying to carry over a voice choice made for a
-    // different language.
-    targetLangSelect.addEventListener('change', () =>
-      syncVoicePicker({ langSelect: targetLangSelect, voiceWrap: targetVoiceWrap, voiceSelect: targetVoiceSelect, languages })
-    );
-    nativeLangSelect.addEventListener('change', () =>
-      syncVoicePicker({ langSelect: nativeLangSelect, voiceWrap: nativeVoiceWrap, voiceSelect: nativeVoiceSelect, languages })
-    );
+  // Changing the language picks a fresh default voice (whichever comes first)
+  // rather than trying to carry over a voice choice made for a different
+  // language. Bound once, outside applyLanguages, so a refresh of the lists
+  // doesn't stack duplicate listeners; `latest` keeps them on current data.
+  let latest = [];
+  targetLangSelect.addEventListener('change', () =>
+    syncVoicePicker({ langSelect: targetLangSelect, voiceWrap: targetVoiceWrap, voiceSelect: targetVoiceSelect, languages: latest })
+  );
+  nativeLangSelect.addEventListener('change', () =>
+    syncVoicePicker({ langSelect: nativeLangSelect, voiceWrap: nativeVoiceWrap, voiceSelect: nativeVoiceSelect, languages: latest })
+  );
+
+  getAvailableLanguages().then((languages) => {
+    latest = languages;
+    applyLanguages(languages);
+
+    // Voices that arrive after the first paint refresh the pickers in place,
+    // keeping whatever the user has chosen meanwhile. Stops once this view
+    // has been replaced by another screen.
+    const unsubscribe = onLanguagesChanged((updated) => {
+      if (!container.isConnected) {
+        unsubscribe();
+        return;
+      }
+      latest = updated;
+      applyLanguages(updated, {
+        target: targetLangSelect.value,
+        native: nativeLangSelect.value,
+        targetVoice: targetVoiceSelect.value,
+        nativeVoice: nativeVoiceSelect.value,
+      });
+    });
   });
 
   if (hasResumePoint) {
@@ -369,6 +410,14 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const targetPitch = Number(targetPitchInput.value);
     const nativePitch = Number(nativePitchInput.value);
 
+    // A language picker that had no options to show (voices hadn't loaded, or
+    // this browser has none) reads back as empty — which must not be mistaken
+    // for the user choosing "None" and overwrite a good remembered value.
+    // Only an empty pick made against a populated list is a real choice.
+    const hadOptions = latest.length > 0;
+    const keepOrStored = (picked, key) =>
+      picked ?? (hadOptions ? '' : (prefs[key] ?? ''));
+
     savePreferences({
       direction,
       order,
@@ -378,10 +427,10 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       repeatDelaySeconds,
       forceTts,
       readingDisplay,
-      nativeLang: nativeLang ?? '',
-      targetLang: targetLang ?? '',
-      targetVoiceURI: targetVoiceURI ?? '',
-      nativeVoiceURI: nativeVoiceURI ?? '',
+      nativeLang: keepOrStored(nativeLang, 'nativeLang'),
+      targetLang: keepOrStored(targetLang, 'targetLang'),
+      targetVoiceURI: keepOrStored(targetVoiceURI, 'targetVoiceURI'),
+      nativeVoiceURI: keepOrStored(nativeVoiceURI, 'nativeVoiceURI'),
       deckAudioRate,
       targetTtsRate,
       nativeTtsRate,

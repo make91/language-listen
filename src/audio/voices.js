@@ -9,6 +9,15 @@ export function normalizeLangCode(lang) {
   return lang.replace(/_/g, '-');
 }
 
+// The longest to block the first render on a browser that may never fire
+// voiceschanged at all.
+const MAX_WAIT_MS = 5000;
+// How long to keep watching for voices that arrive after that first render.
+// Generous on purpose: network voice sets can take well over MAX_WAIT_MS on a
+// slow connection, and that is exactly the case that used to need a reload.
+// Nothing is blocked while we wait, and the subscriber drops it on teardown.
+const WATCH_MS = 60000;
+
 function groupVoicesByLang(voices) {
   const groups = new Map();
   for (const voice of voices) {
@@ -28,18 +37,16 @@ function labelForLang(code) {
   }
 }
 
-// speechSynthesis.getVoices() is often empty until the browser fires
-// voiceschanged (notably Chrome, on first load), so wait for it once
-// with a timeout fallback in case a browser never fires the event.
-//
-// Returns one entry per distinct language, each carrying its own voices —
-// most languages will only have one (nothing more to pick), but some
-// (seen on desktop with multiple Google TTS voices installed) have several,
-// which the settings UI offers as a "Voice" choice only when there's an
-// actual choice to make.
-// In the Android app the native engine speaks, so its voices are the ones to
-// offer; voiceURI is then the Android voice name, which the native session
-// looks up again at speak time.
+function buildWebLanguages(synth) {
+  return [...groupVoicesByLang(synth.getVoices())]
+    .map(([code, voices]) => ({
+      code,
+      label: labelForLang(code),
+      voices: voices.map((voice) => ({ voiceURI: voice.voiceURI, name: voice.name })),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 async function getNativeLanguages() {
   const { voices } = await NativePlayback.getVoices();
   const groups = new Map();
@@ -54,21 +61,26 @@ async function getNativeLanguages() {
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+// speechSynthesis.getVoices() is often empty until the browser fires
+// voiceschanged (notably Chrome, on first load), so wait for it once with a
+// timeout fallback in case a browser never fires the event. The list that
+// comes back may still be incomplete — see onLanguagesChanged below.
+//
+// Returns one entry per distinct language, each carrying its own voices —
+// most languages will only have one (nothing more to pick), but some
+// (seen on desktop with multiple Google TTS voices installed) have several,
+// which the settings UI offers as a "Voice" choice only when there's an
+// actual choice to make.
+// In the Android app the native engine speaks, so its voices are the ones to
+// offer; voiceURI is then the Android voice name, which the native session
+// looks up again at speak time.
 export function getAvailableLanguages() {
   if (isNative) return getNativeLanguages().catch(() => []);
   if (!('speechSynthesis' in window)) return Promise.resolve([]);
 
   const synth = window.speechSynthesis;
-  const build = () =>
-    [...groupVoicesByLang(synth.getVoices())]
-      .map(([code, voices]) => ({
-        code,
-        label: labelForLang(code),
-        voices: voices.map((voice) => ({ voiceURI: voice.voiceURI, name: voice.name })),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-
-  const existing = build();
+  const existing = buildWebLanguages(synth);
+  // Already loaded: no reason to make the caller wait.
   if (existing.length) return Promise.resolve(existing);
 
   return new Promise((resolve) => {
@@ -76,10 +88,45 @@ export function getAvailableLanguages() {
     const finish = () => {
       if (settled) return;
       settled = true;
-      synth.removeEventListener('voiceschanged', finish);
-      resolve(build());
+      clearTimeout(deadline);
+      synth.removeEventListener('voiceschanged', onChanged);
+      resolve(buildWebLanguages(synth));
     };
-    synth.addEventListener('voiceschanged', finish);
-    setTimeout(finish, 1000);
+    const onChanged = () => {
+      if (synth.getVoices().length) finish();
+    };
+    synth.addEventListener('voiceschanged', onChanged);
+    const deadline = setTimeout(finish, MAX_WAIT_MS);
   });
+}
+
+// The list above is whatever was ready in time, which on Chrome is regularly
+// only part of what the engine will eventually report: it fires voiceschanged
+// again as further voice sets load (local first, network ones later). Callers
+// that render the list should subscribe so it can fill in by itself, instead
+// of leaving the user to reload the page until a complete list happens to
+// arrive first.
+//
+// Calls back with the full language list whenever it grows, and returns an
+// unsubscribe function. No-op where the engine isn't the page's own.
+export function onLanguagesChanged(callback) {
+  if (isNative || !('speechSynthesis' in window)) return () => {};
+
+  const synth = window.speechSynthesis;
+  let lastCount = synth.getVoices().length;
+  const onChanged = () => {
+    const count = synth.getVoices().length;
+    // Chrome fires this event more than once with no change; only a genuinely
+    // longer list is worth re-rendering the pickers for.
+    if (count <= lastCount) return;
+    lastCount = count;
+    callback(buildWebLanguages(synth));
+  };
+
+  synth.addEventListener('voiceschanged', onChanged);
+  const stop = setTimeout(() => synth.removeEventListener('voiceschanged', onChanged), WATCH_MS);
+  return () => {
+    clearTimeout(stop);
+    synth.removeEventListener('voiceschanged', onChanged);
+  };
 }
