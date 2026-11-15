@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Publishes the web version of Language Listen to marcuskivi.com.
+#
+#   scripts/deploy          → https://marcuskivi.com/dev/language-listen/  (behind the /dev/ cookie gate)
+#   scripts/deploy public   → https://marcuskivi.com/language-listen/
+#
+# The build uses relative paths (vite.config.js base './'), so one build serves either place.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-dev}" in
+  dev) target=public_html/dev/language-listen ;;
+  public) target=public_html/language-listen ;;
+  *) echo "usage: scripts/deploy [dev|public]" >&2; exit 2 ;;
+esac
+npm run build
+# dist/ itself, with a trailing slash: rsync copies its contents, and the remote folder keeps the server's mode.
+ssh marco@marcuskivi.com "mkdir -p ~/$target"
+rsync -av --delete --chmod=D755,F644 dist/ "marco@marcuskivi.com:$target/"
+echo "deployed to https://marcuskivi.com/${target#public_html/}/"
