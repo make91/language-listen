@@ -2,6 +2,8 @@
 # Builds build/smart-swedish.apkg (and build/smart-swedish.tsv, the order for reading) from the
 # Swedish sentence decks in data/. Sets up its own Python venv and fetches the OpenSubtitles
 # frequency list (FrequencyWords project) on first use; both are gitignored, as is data/.
+# Sources: the two "10000 Swedish sentences" decks (natural sentences from Tatoeba). Swedish_Sentences.apkg is
+# left out on purpose: it is a pattern drill ("Är jag? Är du? Jag är.") and its sentences sound like one.
 # Extra arguments go to build_deck.py, e.g.:  tools/smart-deck/build --exposures 4 --max-new 2
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,7 +17,7 @@ if [ ! -f data/sv_50k.txt ]; then
   curl -sSfL -o data/sv_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt
 fi
 shopt -s nullglob
-decks=(data/*.apkg)
-[ ${#decks[@]} -gt 0 ] || { echo "No .apkg files in data/" >&2; exit 1; }
+decks=(data/10000_Swedish_sentences_*.apkg)
+[ ${#decks[@]} -gt 0 ] || { echo "No 10000_Swedish_sentences_*.apkg in data/" >&2; exit 1; }
 "$here/.venv/bin/python" -I "$here/build_deck.py" --freq data/sv_50k.txt \
   --out build/smart-swedish.apkg --report build/smart-swedish.tsv "$@" "${decks[@]}"

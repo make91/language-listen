@@ -11,6 +11,9 @@ Reads sentence pairs from the given .apkg files, deduplicates them, and orders t
 - Trimming: each word needs --exposures hearings. A sentence of only known words that would not bring any word
   closer to that is never chosen, so known words don't repeat endlessly.
 - Sentences that would bring in more than --max-new words at once are left out.
+- --min-words-from DECK:N drops that deck's sentences shorter than N words: Swedish_Sentences.apkg is a pattern drill
+  whose two-word entries are mostly fragments ("Du med.", "Min fru."), while the other decks' short sentences are
+  real ("Skjut inte!", "Hej då.").
 - Names (words that appear capitalised mid-sentence and never in lower case) and numbers never count as unknown.
 
 The output is text only (Sentence, English): the app reads it with text-to-speech.
@@ -79,7 +82,10 @@ def read_pairs(path):
             continue
         parts = flds.split("\x1f")
         sv_i, en_i = columns[mid]
-        sv, en = clean(parts[sv_i]), clean(parts[en_i])
+        # Some decks list variants in one field ("Du också. <br> Ni också. <br> Dig också."); the English
+        # translates the first, and reading all of them in a row sounds like a stammer.
+        sv = clean(re.split(r"<br\s*/?>", parts[sv_i], maxsplit=1, flags=re.I)[0])
+        en = clean(parts[en_i])
         if sv and en:
             yield sv, en
 
@@ -200,14 +206,26 @@ def main():
     ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
     ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
     ap.add_argument("--max-words", type=int, default=14, help="drop sentences longer than this (default 14)")
+    ap.add_argument("--min-words-from", action="append", default=[], metavar="DECK:N",
+                    help="drop sentences shorter than N words from the .apkg named DECK (repeatable)")
     ap.add_argument("--name", default="Swedish sentences: one new word at a time")
     args = ap.parse_args()
 
     ranks = load_ranks(args.freq)
 
-    pairs, per_deck = [], {}
+    min_words = {}
+    for item in args.min_words_from:
+        deck_name, _, n = item.rpartition(":")
+        min_words[deck_name] = int(n)
+
+    pairs, per_deck, fragments = [], {}, 0
     for path in args.decks:
         got = list(read_pairs(path))
+        floor = min_words.get(os.path.basename(path), 0)
+        if floor:
+            kept = [(sv, en) for sv, en in got if len(WORD.findall(sv)) >= floor]
+            fragments += len(got) - len(kept)
+            got = kept
         per_deck[os.path.basename(path)] = len(got)
         pairs.extend(got)
 
@@ -275,7 +293,7 @@ def main():
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
     print(f"read: {sum(per_deck.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_deck.items()))
-    print(f"removed: {duplicates} duplicates, {too_long} longer than {args.max_words} words, {no_words} only names/numbers")
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates, {too_long} longer than {args.max_words} words, {no_words} only names/numbers")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
     print(f"kept {len(order)} of {len(sentences)} sentences; {len(sentences) - len(order)} trimmed (repetition, or over {args.max_new} new words)")
     print(f"words taught: {vocab}")
