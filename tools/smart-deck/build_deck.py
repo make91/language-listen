@@ -38,6 +38,23 @@ WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
 SENTENCE_END = re.compile(r"[.!?]\s*$")
 UNRANKED = 1_000_000
 
+# Abbreviations written out, because text-to-speech reads their period as the end of a sentence and pauses
+# ("Mr. Smith kom." → "Mr", pause, "Smith kom"). Swedish wording, as the deck is read with a Swedish voice.
+ABBREVIATIONS = {
+    "mr": "Mister", "mrs": "Missis", "ms": "Miss", "dr": "Doktor", "mt": "Mount", "st": "Sankt",
+    "prof": "Professor", "kl": "klockan", "ca": "cirka", "nr": "nummer", "resp": "respektive",
+    "etc": "etcetera", "osv": "och så vidare", "o.s.v": "och så vidare", "dvs": "det vill säga",
+    "d.v.s": "det vill säga", "t.ex": "till exempel", "bl.a": "bland annat", "m.m": "med mera",
+    "s.k": "så kallad", "f.d": "före detta", "p.g.a": "på grund av", "t.o.m": "till och med",
+    "fr.o.m": "från och med",
+}
+ABBREVIATION = re.compile(
+    r"(?<![\w.])(" + "|".join(re.escape(k) for k in sorted(ABBREVIATIONS, key=len, reverse=True)) + r")\.",
+    re.IGNORECASE,
+)
+# English titles once written out: never count them as words to learn.
+TITLE_WORDS = {"mister", "missis", "miss", "mount"}
+
 # (Swedish field, English field) by lower-cased field names, per note type layout seen in the source decks.
 # The 6786-note deck labels its fields the other way round: "sentence" is the English, "translation" the Swedish.
 LAYOUTS = [
@@ -84,10 +101,21 @@ def read_pairs(path):
         sv_i, en_i = columns[mid]
         # Some decks list variants in one field ("Du också. <br> Ni också. <br> Dig också."); the English
         # translates the first, and reading all of them in a row sounds like a stammer.
-        sv = clean(re.split(r"<br\s*/?>", parts[sv_i], maxsplit=1, flags=re.I)[0])
+        sv = expand_abbreviations(clean(re.split(r"<br\s*/?>", parts[sv_i], maxsplit=1, flags=re.I)[0]))
         en = clean(parts[en_i])
         if sv and en:
             yield sv, en
+
+
+def expand_abbreviations(text):
+    def write_out(m):
+        full = ABBREVIATIONS[m.group(1).lower()]
+        # An abbreviation that ended the sentence keeps the period as the sentence's end.
+        at_end = not text[m.end():].strip()
+        # "Mr.Smith", with no space after the period, still needs one between the words.
+        glued = text[m.end() : m.end() + 1].isalnum()
+        return full + ("." if at_end else " " if glued else "")
+    return ABBREVIATION.sub(write_out, text)
 
 
 def tokens(text):
@@ -241,7 +269,7 @@ def main():
         for m in WORD.finditer(sv):
             if m.group(0).islower():
                 lower[m.group(0).lower()] += 1
-    names = {w for w in cap_mid if lower[w] == 0}
+    names = {w for w in cap_mid if lower[w] == 0} | TITLE_WORDS
 
     seen, sentences = set(), []
     duplicates = too_long = no_words = 0
