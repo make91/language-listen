@@ -40,8 +40,10 @@
 <dl id="stats"></dl>
 <pre id="log"></pre>
 
+<!-- @capacitor/core's browser build, copied here by scripts/build-apk: the native bridge alone has no registerPlugin. -->
+<script src="capacitor.js"></script>
 <script>
-  const ScreenOff = window.Capacitor?.registerPlugin?.('ScreenOff');
+  const ScreenOff = window.Capacitor?.isNativePlatform?.() ? window.capacitorExports.registerPlugin('ScreenOff') : null;
   const $ = (id) => document.getElementById(id);
   const fmt = (ms) => ms ? new Date(ms).toLocaleTimeString() : '–';
   const mins = (ms) => `${Math.floor(ms / 60000)} min ${Math.round(ms % 60000 / 1000)} s`;
