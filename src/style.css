@@ -34,3 +34,11 @@ body::before {
   background: var(--color-slate-950);
   z-index: 30;
 }
+
+/* Browse lists every card (10,000 in a big deck): rows off screen are skipped
+   in layout and paint until they scroll near, with 76px as their size until
+   then. "auto" remembers a row's real size once it has been laid out. */
+.browse-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}

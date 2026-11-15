@@ -7,6 +7,15 @@ function actionMarkup(isCurrent) {
     : '<button data-role="start-here" class="shrink-0 text-xs rounded-full border border-slate-700 px-3 py-1 hover:border-slate-500">Start here</button>';
 }
 
+// Rows built at once around the current card; the rest follow in batches of
+// BATCH_ROWS while the list is already usable. Building every row of a
+// 10,000-card deck in one go took over 8 s on a phone-speed CPU, nearly all of
+// it laying out rows nobody could see (.browse-row's content-visibility in
+// style.css now skips those).
+const ROWS_BEFORE = 30;
+const ROWS_AFTER = 120;
+const BATCH_ROWS = 400;
+
 function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   const { promptText, answerText } = session.textForCard(card);
   const isCurrent = index === currentIndex;
@@ -18,7 +27,7 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   return `
     <div
       data-row-index="${index}"
-      class="rounded-lg border px-4 py-3 flex items-start justify-between gap-3 ${isCurrent ? 'border-emerald-500 bg-slate-800' : 'border-slate-800 bg-slate-900'}"
+      class="browse-row rounded-lg border px-4 py-3 flex items-start justify-between gap-3 ${isCurrent ? 'border-emerald-500 bg-slate-800' : 'border-slate-800 bg-slate-900'}"
     >
       <div class="flex gap-3 flex-1 min-w-0">
         <span class="text-xs text-slate-500 w-10 shrink-0 pt-0.5">${index + 1}</span>
@@ -73,9 +82,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
         </label>
       </div>
 
-      <div data-role="list" class="space-y-2 pt-4">
-        ${session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming, currentPhase)).join('')}
-      </div>
+      <div data-role="list" class="space-y-2 pt-4"></div>
     </div>
 
     <button
@@ -109,6 +116,46 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   const miniStop = container.querySelector('[data-role="mini-stop"]');
   const jumpToCurrentBtn = container.querySelector('[data-role="jump-to-current"]');
 
+  // Builds the rows around the current card now, and the rest in batches
+  // afterwards (alternately below and above). Rows are rendered from the live
+  // state when their batch runs, so a card that advanced meanwhile still shows
+  // correctly. A newer call (or leaving Browse) stops an older one's batches.
+  let renderGeneration = 0;
+  function renderList() {
+    const generation = ++renderGeneration;
+    const rows = (from, to) => {
+      let html = '';
+      for (let i = from; i < to; i++) html += renderRow(session, session.queue[i], i, highlightedIndex, hideUpcoming, currentPhase);
+      return html;
+    };
+    let start = Math.max(0, highlightedIndex - ROWS_BEFORE);
+    let end = Math.min(total, highlightedIndex + ROWS_AFTER);
+    list.innerHTML = rows(start, end);
+
+    let below = true;
+    function nextBatch() {
+      if (generation !== renderGeneration || (start === 0 && end === total)) return;
+      if ((below && end < total) || start === 0) {
+        const to = Math.min(total, end + BATCH_ROWS);
+        list.insertAdjacentHTML('beforeend', rows(end, to));
+        end = to;
+      } else {
+        // Rows added above push the visible ones down; scroll by the same
+        // amount so the view stays put.
+        const from = Math.max(0, start - BATCH_ROWS);
+        const anchor = list.firstElementChild;
+        const topBefore = anchor.getBoundingClientRect().top;
+        list.insertAdjacentHTML('afterbegin', rows(from, start));
+        const shift = anchor.getBoundingClientRect().top - topBefore;
+        if (shift) window.scrollBy(0, shift);
+        start = from;
+      }
+      below = !below;
+      setTimeout(nextBatch, 0);
+    }
+    setTimeout(nextBatch, 0);
+  }
+
   function renderMiniPlayer({ status, phase, promptText, answerText }) {
     miniText.textContent = promptText || answerText || '(no text)';
     // Before the answer phase, there's nothing meaningful to show here yet —
@@ -122,27 +169,27 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   // Only auto-scroll to the current card while the user hasn't manually
   // scrolled elsewhere — otherwise every natural card advance would yank
   // their view back, making it impossible to freely browse while playback
-  // keeps going. ignoreNextScroll distinguishes our own scrollIntoView calls
-  // from the user's own scrolling (both fire a 'scroll' event).
+  // keeps going. Only the user's own input counts as scrolling away: the page
+  // scrolls by itself too (following the current card, keeping the view still
+  // while rows are added above it, rows taking their real height as they come
+  // near), and every one of those fires the same 'scroll' event.
   let autoFollow = true;
-  let ignoreNextScroll = false;
+  renderList();
 
   function scrollToCurrentRow() {
-    ignoreNextScroll = true;
     container.querySelector(`[data-row-index="${highlightedIndex}"]`)?.scrollIntoView({ block: 'center' });
   }
   scrollToCurrentRow();
 
-  function handleUserScroll() {
-    if (ignoreNextScroll) {
-      ignoreNextScroll = false;
-      return;
-    }
+  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+  function handleUserScroll(event) {
+    if (event.type === 'keydown' && (!SCROLL_KEYS.has(event.key) || event.target.closest?.('input, textarea, select'))) return;
     if (!autoFollow) return;
     autoFollow = false;
     jumpToCurrentBtn.classList.remove('hidden');
   }
-  window.addEventListener('scroll', handleUserScroll);
+  const USER_SCROLL_EVENTS = ['wheel', 'touchmove', 'keydown'];
+  for (const type of USER_SCROLL_EVENTS) window.addEventListener(type, handleUserScroll, { passive: true });
 
   jumpToCurrentBtn.addEventListener('click', () => {
     autoFollow = true;
@@ -181,7 +228,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
     hideToggleLabel.classList.toggle('border-slate-700', !hideUpcoming);
     hideToggleLabel.classList.toggle('text-slate-400', !hideUpcoming);
     hideToggleLabel.append(hideToggleInput, document.createTextNode(`Translations ahead ${hideUpcoming ? 'hidden' : 'shown'}`));
-    list.innerHTML = session.queue.map((card, index) => renderRow(session, card, index, highlightedIndex, hideUpcoming, currentPhase)).join('');
+    renderList();
   });
 
   miniPause.addEventListener('click', () => {
@@ -255,6 +302,7 @@ export function renderBrowse(container, { session, onBack, onExit }) {
   // them on top.
   return () => {
     session.removeEventListener('progress', onProgress);
-    window.removeEventListener('scroll', handleUserScroll);
+    for (const type of USER_SCROLL_EVENTS) window.removeEventListener(type, handleUserScroll);
+    renderGeneration++; // stops any batches still to come
   };
 }
