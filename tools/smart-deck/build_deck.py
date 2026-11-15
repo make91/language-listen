@@ -39,8 +39,8 @@ SENTENCE_END = re.compile(r"[.!?]\s*$")
 UNRANKED = 1_000_000
 
 # Abbreviations written out, because text-to-speech reads their period as the end of a sentence and pauses
-# ("Mr. Smith kom." → "Mr", pause, "Smith kom"). Swedish wording, as the deck is read with a Swedish voice.
-ABBREVIATIONS = {
+# ("Mr. Smith kom." → "Mr", pause, "Smith kom"). One table per side, in the words that side's voice should say.
+ABBREVIATIONS_SV = {
     "mr": "Mister", "mrs": "Missis", "ms": "Miss", "dr": "Doktor", "mt": "Mount", "st": "Sankt",
     "prof": "Professor", "kl": "klockan", "ca": "cirka", "nr": "nummer", "resp": "respektive",
     "etc": "etcetera", "osv": "och så vidare", "o.s.v": "och så vidare", "dvs": "det vill säga",
@@ -48,10 +48,22 @@ ABBREVIATIONS = {
     "s.k": "så kallad", "f.d": "före detta", "p.g.a": "på grund av", "t.o.m": "till och med",
     "fr.o.m": "från och med",
 }
-ABBREVIATION = re.compile(
-    r"(?<![\w.])(" + "|".join(re.escape(k) for k in sorted(ABBREVIATIONS, key=len, reverse=True)) + r")\.",
-    re.IGNORECASE,
-)
+# "St." is left out of the English table: Saint or Street, and a wrong guess is worse than a pause.
+ABBREVIATIONS_EN = {
+    "mr": "Mister", "mrs": "Missus", "ms": "Miz", "dr": "Doctor", "mt": "Mount", "prof": "Professor",
+    "e.g": "for example", "i.e": "that is", "etc": "et cetera", "vs": "versus", "approx": "approximately",
+}
+
+
+def abbreviation_pattern(table):
+    keys = sorted(table, key=len, reverse=True)
+    return re.compile(r"(?<![\w.])(" + "|".join(re.escape(k) for k in keys) + r")\.", re.IGNORECASE)
+
+
+ABBREVIATION_SV = abbreviation_pattern(ABBREVIATIONS_SV)
+ABBREVIATION_EN = abbreviation_pattern(ABBREVIATIONS_EN)
+# Dotted initialisms ("U.S.A.", "D.C."): without the periods the voice still spells them, without stopping.
+INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖ]\.){2,})")
 # English titles once written out: never count them as words to learn.
 TITLE_WORDS = {"mister", "missis", "miss", "mount"}
 
@@ -102,20 +114,27 @@ def read_pairs(path):
         # Some decks list variants in one field ("Du också. <br> Ni också. <br> Dig också."); the English
         # translates the first, and reading all of them in a row sounds like a stammer.
         sv = expand_abbreviations(clean(re.split(r"<br\s*/?>", parts[sv_i], maxsplit=1, flags=re.I)[0]))
-        en = clean(parts[en_i])
+        en = expand_abbreviations(clean(parts[en_i]), "en")
         if sv and en:
             yield sv, en
 
 
-def expand_abbreviations(text):
+def expand_abbreviations(text, lang="sv"):
+    table, pattern = (ABBREVIATIONS_EN, ABBREVIATION_EN) if lang == "en" else (ABBREVIATIONS_SV, ABBREVIATION_SV)
+
     def write_out(m):
-        full = ABBREVIATIONS[m.group(1).lower()]
+        full = table[m.group(1).lower()]
         # An abbreviation that ended the sentence keeps the period as the sentence's end.
         at_end = not text[m.end():].strip()
         # "Mr.Smith", with no space after the period, still needs one between the words.
         glued = text[m.end() : m.end() + 1].isalnum()
         return full + ("." if at_end else " " if glued else "")
-    return ABBREVIATION.sub(write_out, text)
+    def join_letters(m):
+        at_end = not text[m.end():].strip()
+        return m.group(1).replace(".", "") + ("." if at_end else "")
+
+    text = INITIALISM.sub(join_letters, text)
+    return pattern.sub(write_out, text)
 
 
 def tokens(text):
