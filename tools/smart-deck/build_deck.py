@@ -434,8 +434,10 @@ def main():
             "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
         }],
     )
-    # The Swedish deck keeps the id it was first published with; others get one from their name.
-    deck_id = 1_731_492_002 if args.lang == "sv" else int(hashlib.sha1(name.encode()).hexdigest()[:8], 16)
+    # The first Swedish deck keeps the id it was first published with; every other deck gets one from its name,
+    # so two decks never share an id (Anki would merge them on import).
+    first_swedish = args.lang == "sv" and not args.name and not args.tatoeba
+    deck_id = 1_731_492_002 if first_swedish else int(hashlib.sha1(name.encode()).hexdigest()[:8], 16)
     deck = genanki.Deck(deck_id, name)
     for i, new_words in order:
         s = sentences[i]
