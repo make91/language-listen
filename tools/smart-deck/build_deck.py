@@ -13,6 +13,8 @@ orders them greedily:
 - Trimming: each word needs --exposures hearings. A sentence of only known words that would not bring any word
   closer to that is never chosen, so known words don't repeat endlessly.
 - Sentences that would bring in more than --max-new words at once are left out.
+- Sentences that differ only in names or numbers are duplicates ("Jag är Lin." / "Jag är Maria."): only the first
+  is kept.
 - --min-words-from DECK:N drops that deck's sentences shorter than N words: Swedish_Sentences.apkg is a pattern drill
   whose two-word entries are mostly fragments ("Du med.", "Min fru."), while the other decks' short sentences are
   real ("Skjut inte!", "Hej då.").
@@ -47,6 +49,8 @@ import genanki
 WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
 SENTENCE_END = re.compile(r"[.!?]\s*$")
 UNRANKED = 1_000_000
+# Stands for any name or number in a duplicate key.
+NAME = "\x00"
 
 # Abbreviations written out, because text-to-speech reads their period as the end of a sentence and pauses
 # ("Mr. Smith kom." → "Mr", pause, "Smith kom"). One table per side, in the words that side's voice should say.
@@ -210,7 +214,10 @@ def analyse_swedish(pairs):
     out = []
     for (sv, _), toks in zip(pairs, tokenised):
         words = [w for w, _ in toks]
-        key = " ".join(words) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
+        # Names and numbers go into the key as one placeholder, so "Jag är Lin." and "Jag är Maria." are the same
+        # sentence: otherwise a big pool offers one per name, and they make perfect practice sentences.
+        template = [NAME if w in names else w for w in words]
+        key = " ".join(template) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
         out.append({"words": words, "content": {w for w in words if w not in names}, "key": key})
     return out, {}, names
 
@@ -231,7 +238,8 @@ def analyse_japanese(pairs):
             f = t.feature
             if f.pos1 in JA_SKIP:
                 continue
-            surfaces.append(t.surface)
+            # Names and numbers as one placeholder: see analyse_swedish.
+            surfaces.append(NAME if f.pos2 in ("固有名詞", "数詞") else t.surface)
             # Lemmas carry a disambiguator after a hyphen ("私-代名詞", "トム-Thom").
             lemma = (f.lemma or t.surface).split("-", 1)[0] or t.surface
             words.append(lemma)
@@ -458,7 +466,7 @@ def main():
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
     print(f"read: {sum(per_source.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_source.items()))
-    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates, {too_long} longer than {max_words} words, {no_words} only names/numbers")
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
     print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
           + (f"; cut at --limit {args.limit}" if args.limit else ""))
