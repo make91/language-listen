@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Builds a Swedish sentence deck ordered so that each sentence brings in about one new word.
+
+Reads sentence pairs from the given .apkg files, deduplicates them, and orders them greedily:
+
+- A word is "known" once a chosen sentence has contained it. The next sentence is the one with the fewest
+  unknown words (ideally exactly one), and among those, the one whose new word is most common in subtitles
+  (OpenSubtitles frequency list, FrequencyWords project), then the shorter one.
+- After each new word, up to --reinforce sentences of only known words follow, chosen to give the most recently
+  introduced words more hearings.
+- Trimming: each word needs --exposures hearings. A sentence of only known words that would not bring any word
+  closer to that is never chosen, so known words don't repeat endlessly.
+- Sentences that would bring in more than --max-new words at once are left out.
+- Names (words that appear capitalised mid-sentence and never in lower case) and numbers never count as unknown.
+
+The output is text only (Sentence, English): the app reads it with text-to-speech.
+
+Usage: build_deck.py --freq data/sv_50k.txt --out build/smart-swedish.apkg data/*.apkg
+"""
+import argparse
+import collections
+import heapq
+import html
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import zipfile
+
+import genanki
+
+WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
+SENTENCE_END = re.compile(r"[.!?]\s*$")
+UNRANKED = 1_000_000
+
+# (Swedish field, English field) by lower-cased field names, per note type layout seen in the source decks.
+# The 6786-note deck labels its fields the other way round: "sentence" is the English, "translation" the Swedish.
+LAYOUTS = [
+    ("sentence", "sentence english"),
+    ("sentence", "sentence (english)"),
+    ("translation", "sentence"),
+]
+
+
+def clean(raw):
+    text = re.sub(r"\[sound:[^\]]*\]", " ", raw)
+    text = re.sub(r"<br\s*/?>", " ", text, flags=re.I)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def read_pairs(path):
+    """Yields (swedish, english) from one .apkg, using the first layout whose fields a note type has."""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        key = next((k for k in ("collection.anki21", "collection.anki2") if k in names), None)
+        if key is None:
+            sys.exit(f"{path}: no collection.anki21/anki2 (re-export with 'Support older Anki versions')")
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = os.path.join(tmp, "c.db")
+            with open(db_path, "wb") as f:
+                f.write(z.read(key))
+            db = sqlite3.connect(db_path)
+            models = json.loads(db.execute("SELECT models FROM col").fetchone()[0])
+            columns = {}
+            for mid, model in models.items():
+                fields = [f["name"].strip().lower() for f in model["flds"]]
+                for sv, en in LAYOUTS:
+                    if sv in fields and en in fields:
+                        columns[int(mid)] = (fields.index(sv), fields.index(en))
+                        break
+            rows = db.execute("SELECT mid, flds FROM notes ORDER BY id").fetchall()
+            db.close()
+    for mid, flds in rows:
+        if mid not in columns:
+            continue
+        parts = flds.split("\x1f")
+        sv_i, en_i = columns[mid]
+        sv, en = clean(parts[sv_i]), clean(parts[en_i])
+        if sv and en:
+            yield sv, en
+
+
+def tokens(text):
+    """[(word, capitalised_mid_sentence)] for the words of [text]; numbers are not words here."""
+    out = []
+    sentence_start = True
+    for m in WORD.finditer(text):
+        word = m.group(0)
+        out.append((word.lower(), word[0].isupper() and not sentence_start))
+        # A new sentence starts after . ! ? between this word and the next.
+        sentence_start = bool(SENTENCE_END.search(text[m.end() : m.end() + 3]))
+    return out
+
+
+def load_ranks(path):
+    ranks = {}
+    with open(path, encoding="utf-8") as f:
+        for i, line in enumerate(f):
+            word = line.split(" ", 1)[0].strip().lower()
+            if word and word not in ranks:
+                ranks[word] = i
+    return ranks
+
+
+def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20):
+    """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set) and 'length'."""
+    n = len(sentences)
+    by_word = collections.defaultdict(list)
+    for i, s in enumerate(sentences):
+        for w in s["words"]:
+            by_word[w].append(i)
+
+    known = set()
+    heard = collections.Counter()
+    unknown = [set(s["words"]) for s in sentences]
+    chosen = [False] * n
+    introduced = []  # words in the order they became known
+
+    def new_key(i):
+        u = unknown[i]
+        return (len(u), max(ranks.get(w, UNRANKED) for w in u), sentences[i]["length"], i)
+
+    heap = [new_key(i) for i in range(n) if unknown[i]]
+    heapq.heapify(heap)
+
+    def pop_new():
+        while heap:
+            key = heapq.heappop(heap)
+            i = key[-1]
+            if chosen[i] or not unknown[i] or key != new_key(i):
+                continue  # stale entry
+            if key[0] > max_new:
+                # The heap is ordered by the unknown count, so nothing left is within the limit now; it stays
+                # queued in case later sentences teach enough of its words.
+                heapq.heappush(heap, key)
+                return None
+            return i
+        return None
+
+    def deficit(i):
+        return sum(max(0, exposures_target - heard[w]) for w in sentences[i]["words"])
+
+    def pick_reinforcement():
+        for w in reversed(introduced[-recent_window:]):
+            if heard[w] >= exposures_target:
+                continue
+            best = None
+            for i in by_word[w]:
+                if chosen[i] or unknown[i]:
+                    continue
+                key = (deficit(i), -sentences[i]["length"])
+                if best is None or key > best[0]:
+                    best = (key, i)
+            if best:
+                return best[1]
+        return None
+
+    order = []
+    run = 0
+    while True:
+        pick = pick_reinforcement() if run < reinforce else None
+        if pick is not None:
+            run += 1
+        else:
+            pick = pop_new()
+            if pick is not None:
+                run = 0
+            else:
+                pick = pick_reinforcement()
+                if pick is None:
+                    break
+        chosen[pick] = True
+        new_words = sorted(unknown[pick], key=lambda w: ranks.get(w, UNRANKED))
+        order.append((pick, new_words))
+        for w in sentences[pick]["words"]:
+            heard[w] += 1
+        for w in new_words:
+            known.add(w)
+            introduced.append(w)
+            for j in by_word[w]:
+                if j != pick and w in unknown[j]:
+                    unknown[j].discard(w)
+                    if unknown[j] and not chosen[j]:
+                        heapq.heappush(heap, new_key(j))
+        unknown[pick] = set()
+    return order
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("decks", nargs="+", help="source .apkg files")
+    ap.add_argument("--freq", required=True, help="frequency list, one 'word count' per line, most common first")
+    ap.add_argument("--out", required=True, help="output .apkg")
+    ap.add_argument("--report", help="also write the order as TSV here")
+    ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
+    ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
+    ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
+    ap.add_argument("--max-words", type=int, default=14, help="drop sentences longer than this (default 14)")
+    ap.add_argument("--name", default="Swedish sentences: one new word at a time")
+    args = ap.parse_args()
+
+    ranks = load_ranks(args.freq)
+
+    pairs, per_deck = [], {}
+    for path in args.decks:
+        got = list(read_pairs(path))
+        per_deck[os.path.basename(path)] = len(got)
+        pairs.extend(got)
+
+    # Names: capitalised mid-sentence somewhere, and never seen in lower case.
+    cap_mid, lower = collections.Counter(), collections.Counter()
+    tokenised = []
+    for sv, en in pairs:
+        toks = tokens(sv)
+        tokenised.append(toks)
+        for word, cap in toks:
+            if cap:
+                cap_mid[word] += 1
+        for m in WORD.finditer(sv):
+            if m.group(0).islower():
+                lower[m.group(0).lower()] += 1
+    names = {w for w in cap_mid if lower[w] == 0}
+
+    seen, sentences = set(), []
+    duplicates = too_long = no_words = 0
+    for (sv, en), toks in zip(pairs, tokenised):
+        words = [w for w, _ in toks]
+        key = " ".join(words) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        if len(words) > args.max_words:
+            too_long += 1
+            continue
+        content = {w for w in words if w not in names}
+        if not content:
+            no_words += 1
+            continue
+        sentences.append({"sv": sv, "en": en, "words": content, "length": len(words)})
+
+    order = build_order(sentences, ranks, args.exposures, args.reinforce, args.max_new)
+
+    model = genanki.Model(
+        1_731_492_001,
+        "Anki Stream: one new word at a time",
+        fields=[{"name": "Sentence"}, {"name": "English"}, {"name": "New words"}, {"name": "Language Code"}],
+        templates=[{
+            "name": "Listen",
+            "qfmt": "{{Sentence}}",
+            "afmt": '{{FrontSide}}<hr id="answer">{{English}}<br><small>{{New words}}</small>',
+        }],
+    )
+    deck = genanki.Deck(1_731_492_002, args.name)
+    for i, new_words in order:
+        s = sentences[i]
+        deck.add_note(genanki.Note(
+            model=model,
+            fields=[html.escape(s["sv"]), html.escape(s["en"]), html.escape(", ".join(new_words)), "sv"],
+            guid=genanki.guid_for(s["sv"]),
+        ))
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    genanki.Package(deck).write_to_file(args.out)
+
+    if args.report:
+        with open(args.report, "w", encoding="utf-8") as f:
+            f.write("#\tnew words\tSwedish\tEnglish\n")
+            for n, (i, new_words) in enumerate(order, 1):
+                f.write(f"{n}\t{', '.join(new_words)}\t{sentences[i]['sv']}\t{sentences[i]['en']}\n")
+
+    per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
+    vocab = sum(len(nw) for _, nw in order)
+    print(f"read: {sum(per_deck.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_deck.items()))
+    print(f"removed: {duplicates} duplicates, {too_long} longer than {args.max_words} words, {no_words} only names/numbers")
+    print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
+    print(f"kept {len(order)} of {len(sentences)} sentences; {len(sentences) - len(order)} trimmed (repetition, or over {args.max_new} new words)")
+    print(f"words taught: {vocab}")
+    print("new words per sentence: " + ", ".join(f"{'4+' if k == 4 else k}: {per_sentence[k]}" for k in sorted(per_sentence)))
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()
