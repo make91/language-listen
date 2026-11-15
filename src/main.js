@@ -7,6 +7,7 @@ import { buildDeck } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
 import { NativeSessionManager } from './session/nativeManager.js';
 import { isNative, syncResumePositions } from './native/playback.js';
+import { startAds } from './ads/index.js';
 
 const app = document.getElementById('app');
 
@@ -50,3 +51,4 @@ function showPlayer(deck, settings, inspection) {
 
 if (isNative) syncResumePositions().finally(showUpload);
 else showUpload();
+startAds();

@@ -2,6 +2,7 @@ import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
+import { adSettingsHtml, bindAdSettings } from './adSettings.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -64,9 +65,12 @@ export async function renderUpload(container, { onDeckInspected }) {
       }
 
       <p data-role="status" class="text-sm text-slate-400"></p>
+
+      ${adSettingsHtml()}
     </div>
   `;
 
+  bindAdSettings(container);
   const status = container.querySelector('[data-role="status"]');
 
   // nativeDeckId: the app's stored copy this buffer was read from (Android only).

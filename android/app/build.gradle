@@ -1,5 +1,25 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
+import groovy.json.JsonSlurper
+
+// Release config, the same scheme as Perillä and Dustwise; build releases with
+// scripts/build-release, which fetches the values below from the VPS.
+// AdMob app ID: Google's test ID unless the real one is given (env var or
+// -PADMOB_APP_ID=...). Never commit the real one.
+def TEST_ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
+def admobAppId = (project.findProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: TEST_ADMOB_APP_ID).trim()
+
+// Upload key for Google Play, from LL_KEYSTORE / LL_KEYSTORE_PASS (one
+// password for store and key, as PKCS12 has it). Neither is in git.
+def uploadKeystore = System.getenv("LL_KEYSTORE")
+def uploadKeystorePass = System.getenv("LL_KEYSTORE_PASS")
+def hasUploadKey = uploadKeystore && uploadKeystorePass
+
+// versionName is package.json's version; versionCode is MAJOR*10000 + MINOR*100 + PATCH,
+// so every upload to Play needs a bumped version.
+def appVersion = new JsonSlurper().parse(rootProject.file("../package.json")).version
+def versionParts = appVersion.tokenize(".").collect { it as int }
+def appVersionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
 
 android {
     namespace = "com.marcuskivi.languagelisten"
@@ -8,8 +28,9 @@ android {
         applicationId "com.marcuskivi.languagelisten"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
+        manifestPlaceholders = [admobAppId: admobAppId]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,11 +45,37 @@ android {
     kotlinOptions {
         jvmTarget = '21'
     }
+    signingConfigs {
+        if (hasUploadKey) {
+            release {
+                storeFile file(uploadKeystore)
+                storePassword uploadKeystorePass
+                keyAlias "upload"
+                keyPassword uploadKeystorePass
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled false
+            if (hasUploadKey) signingConfig signingConfigs.release
+            // R8: Capacitor's consumer rules keep the plugin classes found by name at runtime.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// A bundle for Play must never carry Google's test app ID or go out unsigned,
+// even when Gradle is run directly. A release APK with test ads is allowed:
+// it is how the shrunk build gets tried on the phone.
+gradle.taskGraph.whenReady { graph ->
+    def tasks = graph.allTasks.findAll { it.project == project }
+    if (tasks.any { it.name ==~ /(bundle|assemble|package)Release/ } && !hasUploadKey) {
+        throw new GradleException("Release build refused: no upload key. Use scripts/build-release.")
+    }
+    if (tasks.any { it.name == "bundleRelease" } && admobAppId.startsWith(TEST_ADMOB_APP_ID.tokenize("~")[0])) {
+        throw new GradleException("Release bundle refused: ADMOB_APP_ID is Google's test app ID. Use scripts/build-release.")
     }
 }
 

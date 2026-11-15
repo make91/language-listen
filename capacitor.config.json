@@ -2,9 +2,6 @@
   "appId": "com.marcuskivi.languagelisten",
   "appName": "Language Listen",
   "webDir": "dist",
-  "android": {
-    "webContentsDebuggingEnabled": true
-  },
   "plugins": {
     "SystemBars": {
       "style": "DARK"

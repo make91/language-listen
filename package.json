@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.3.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
     "fflate": "^0.8.2",
