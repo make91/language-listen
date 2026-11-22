@@ -1,0 +1,31 @@
+Language Listen reads your flashcard decks out loud, one card after another, so you can practise a language while you walk, run, cook or ride the bus. It speaks a sentence, gives you time to answer in your head, then speaks the answer and moves on. No tapping, no looking: put the phone in your pocket and listen.
+
+KEEPS GOING WITH THE SCREEN OFF
+• A session plays on with the screen off and the phone in your pocket, for as long as the deck lasts.
+• Pause, skip and stop from the notification, the lock screen or your headphones.
+• Pauses for a phone call and carries on after it; pauses if your headphones come unplugged.
+• Starts again where you stopped, card by card, for every deck.
+
+YOUR DECKS, YOUR LANGUAGE
+• Open any .apkg deck file: export your own from Anki, or use a shared deck.
+• Plays the deck's own recorded audio when it has some, and your phone's text-to-speech when it doesn't.
+• Choose which field is the sentence, which is the translation, and which is the reading.
+• Romaji, pinyin or another reading shows under the sentence (or with the answer, or not at all). It is shown, never spoken.
+
+LISTEN THE WAY YOU LEARN
+• Target → native, native → target, or the target language only, with the translation shown but not spoken.
+• Your own thinking time and pause after each answer.
+• Hear each sentence once more after its translation, if you like.
+• A voice, speed and pitch for each language.
+• In order or shuffled.
+• Browse every card, jump to any point, and keep the translations ahead hidden until they are spoken.
+
+ADS YOU CAN SWITCH OFF FOR FREE
+Language Listen shows a small banner at the bottom of the screen. The "Show ads" switch on the home screen turns ads off, for free, anytime. Ads help keep the app free and maintained.
+
+PRIVATE BY DESIGN
+• No account, no sign-up.
+• Your decks, progress and settings stay on your phone.
+• When ads are on, Google AdMob shows them and asks for your consent where the law requires it. When ads are off, no ads are requested.
+
+Language Listen is an independent app and is not affiliated with or endorsed by Anki or AnkiWeb.

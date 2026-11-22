@@ -2,9 +2,14 @@
 
 | File | What |
 |---|---|
+| `listing/en-US/title.txt` | App name (max 30 characters) |
+| `listing/en-US/short-description.txt` | Short description (max 80) |
+| `listing/en-US/full-description.txt` | Full description (max 4000) |
 | `icon-512.png` | Store icon, 512×512 (copy of `design/icon-512.png`) |
 | `feature-graphic.png` | Feature graphic, 1024×500, opaque |
 | `screenshots/*.png` | Phone screenshots, 1080×1920, upload in file-name order |
+
+The listing folder follows the `fastlane supply` layout (`listing/<locale>/…`), like Dustwise's. Keep the text to what the app does, keep "Anki" out of the title (trademark: the description only says the app opens decks exported from it, and that it is not affiliated), and market walking and commuting, never driving.
 
 ## Regenerating
 
