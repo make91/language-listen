@@ -2,7 +2,7 @@
 
 The repo only ever contains Google's **test** AdMob IDs. Policies change often, so check each rule below against Google's current help pages before acting. Each section starts with its status.
 
-## Status at a glance (2026-11-17)
+## Status at a glance (2026-11-19)
 
 | | Step | Status |
 |---|---|---|
@@ -18,7 +18,7 @@ The repo only ever contains Google's **test** AdMob IDs. Policies change often, 
 | 9 | app-ads.txt | ⬜ undecided where (see §9) |
 | 10 | UMP consent message | ⬜ |
 | 11 | Phone test of the release APK | ⬜ |
-| 11a | Deck catalogue, built and tested (see DECK-CATALOGUE.md) | ⬜ |
+| 11a | Deck catalogue (see DECK-CATALOGUE.md) | ✅ built, phone-tested and live 2026-11-19 · ⬜ the ad before a download waits for §7 |
 | 12 | Release | ⬜ |
 
 ## 0. Play developer account
