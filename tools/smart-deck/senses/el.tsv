@@ -1,0 +1,21 @@
+# Greek words with more than one meaning, keyed by the word as written (lower case). Format as in senses/sv.tsv:
+# word <TAB> label <TAB> English clues, separated by | [<TAB> headword].
+γλώσσα	tongue	tongue*|!mother
+γλώσσα	sole (fish)	sole
+κόμμα	comma	comma*
+τόνος	tuna	tuna
+τόνος	ton	ton|tons|tonne*
+φύλλο	sheet	sheet*|!leaf|!leaves
+φύλλα	sheets	sheet*|!leaf|!leaves
+τάξη	order	order|tidy|neat*|!class*
+γραφείο	desk	desk*
+μέση	waist	waist*
+ξύλο	beating	beat*|spank*|thrash*
+σκάλα	ladder	ladder*
+μπορεί	maybe	maybe|perhaps|might|may be|possibly|!can|!could|!able
+ζώνη	zone	zone*
+αρχή	principle	principle*
+αρχές	principles	principle*|!authorit*
+αρχές	authorities	authorit*|!principle*
+θέση	job	job|jobs
+φορά	direction	direction*|!time*

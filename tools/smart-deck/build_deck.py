@@ -489,8 +489,10 @@ def load_ranks(path):
 
 
 def load_senses(lang):
-    """{word: [(label, required clue regex, forbidden clue regex or None)]} from senses/<lang>.tsv, or {} if the
-    language has none. See the header of senses/sv.tsv for the format."""
+    """{word: [(tagged word, required clue regex, forbidden clue regex or None)]} from senses/<lang>.tsv, or {} if
+    the language has none. The tagged word is "headword (label)", the headword being the optional fourth column or
+    else the word itself; a label of "=" makes it the plain headword (a lemmatiser's wrong guess corrected). See the
+    header of senses/sv.tsv for the format."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "senses", f"{lang}.tsv")
     if not os.path.exists(path):
         return {}
@@ -506,9 +508,11 @@ def load_senses(lang):
         for line in f:
             if not line.strip() or line.startswith("#"):
                 continue
-            word, label, clues = line.rstrip("\n").split("\t")
+            word, label, clues, *rest = line.rstrip("\n").split("\t")
+            headword = rest[0].strip() if rest and rest[0].strip() else word
+            tagged = headword if label == "=" else f"{headword} ({label})"
             clues = [c.strip() for c in clues.split("|") if c.strip()]
-            senses[word].append((label, pattern([c for c in clues if not c.startswith("!")]),
+            senses[word].append((tagged, pattern([c for c in clues if not c.startswith("!")]),
                                  pattern([c[1:] for c in clues if c.startswith("!")])))
     return dict(senses)
 
@@ -521,11 +525,11 @@ def apply_senses(pairs, analysed, senses):
         for word in a["content"] & senses.keys():
             if a["words"].count(word) > 1:
                 continue  # "Var var du?": which one the English means is anyone's guess
-            matched = [label for label, want, unless in senses[word]
+            matched = [tagged for tagged, want, unless in senses[word]
                        if want.search(en) and not (unless and unless.search(en))]
             if len(matched) != 1:
                 continue
-            tagged = f"{word} ({matched[0]})"
+            tagged = matched[0]
             a["words"] = [tagged if w == word else w for w in a["words"]]
             a["content"] = (a["content"] - {word}) | {tagged}
             got[tagged] += 1
@@ -538,6 +542,8 @@ def rank_senses(ranks, analysed, got):
     further down."""
     plain = collections.Counter(w for a in analysed for w in a["content"])
     for tagged, n in got.items():
+        if not tagged.endswith(")"):
+            continue  # a corrected lemma: an ordinary word with its own rank
         word = tagged.rsplit(" (", 1)[0]
         base = ranks.get(word, UNRANKED)
         ranks[tagged] = base if base == UNRANKED else int(base * max(1.0, plain[word] / n))

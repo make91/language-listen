@@ -1,0 +1,15 @@
+# Japanese words with more than one meaning, keyed by the analyser's dictionary form (UniDic lemma, as the deck
+# shows it). Format as in senses/sv.tsv: word <TAB> label <TAB> English clues, separated by | [<TAB> headword].
+# Kanji already keep most homophones apart (橋 bridge, 箸 chopsticks), so this is for one spelling with two
+# meanings. 方 (person, or "the one / way of") is left out: its English clues (people, someone) mostly come from
+# other words in the sentence. So is 何方: どなた (who) and どちら (which) differ in spelling, not in the English,
+# which says "who" for "which of the two" too.
+# The analyser's guessed reading would seem the natural signal, but it is often wrong in context (一日 "a day" read
+# tsuitachi, そんな風 read kaze), while the English is not.
+月	moon	moon*|lunar
+月	Monday	monday*
+金	gold	gold|golden|!handshake
+金	Friday	friday*
+風	manner	way|like this|like that|kind of|style|manner|!wind*|!breez*
+生	raw, draft	raw|draft|draught|live|!student*|!life|!born
+一日	1st of the month	1st|first of the month|first day of the month|!a day|!one day|!all day

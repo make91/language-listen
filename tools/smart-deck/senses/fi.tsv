@@ -1,0 +1,29 @@
+# Finnish words with more than one meaning, keyed by the dictionary form the lemmatiser gives (simplemma). Format as
+# in senses/sv.tsv: word <TAB> label <TAB> English clues, separated by | [<TAB> headword].
+# The fourth column, when given, is the word shown instead of the key: simplemma sometimes files a form under the
+# wrong word (tuli "fire" under tulla "come"), and the English tells which it was. A label of "=" means the sentence
+# simply has that other word ("jää kotiin" is jäädä, stay, not jää, ice).
+#
+# Same spelling, two meanings:
+kuusi	spruce	spruce*|fir|firs|christmas tree*
+kieli	tongue	tongue*
+kuu	month	month*|!lunar|!moon*
+lehti	leaf	leaf|leaves
+kerros	layer	layer*
+luku	chapter	chapter*
+vieras	foreign, stranger	foreign*|strange|stranger*|unfamiliar|!guest*
+kansi	deck	deck*
+vuori	lining	lining*
+kurkku	cucumber	cucumber*
+sivu	page	page|pages
+aika	quite	quite|pretty|rather|fairly|!time*
+oikea	right side	right hand|right side|to the right|on the right|turn right|right-hand
+#
+# Forms the lemmatiser files under the wrong word:
+tulla	fire	fire|fires|flame*|blaze*	tuli
+tuli	=	come|comes|coming|came|!fire*	tulla
+tehdä	tea	tea	tee
+jää	=	stay*|remain*|left|stuck|!ice	jäädä
+palaa	=	return*|come back|came back|back|!burn*|!fire*	palata
+sataa	=	hundred*|!rain*	sata
+alusta	=	beginning|start|scratch|over again	alku
