@@ -2,7 +2,7 @@ import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
-import { adSettingsHtml, bindAdSettings } from './adSettings.js';
+import { adsAvailable } from '../ads/index.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -23,7 +23,7 @@ function recentDeckRow(deck) {
   `;
 }
 
-export async function renderUpload(container, { onDeckInspected }) {
+export async function renderUpload(container, { onDeckInspected, onOpenSettings }) {
   // In the Android app, Recent decks are the app's own stored copies (see
   // android/.../DeckStore.kt); in a browser, remembered file handles.
   let savedDecks = [];
@@ -38,9 +38,17 @@ export async function renderUpload(container, { onDeckInspected }) {
 
   container.innerHTML = `
     <div class="space-y-6">
-      <div>
-        <h1 class="text-2xl font-semibold">Language Listen</h1>
-        <p class="mt-1 text-sm text-slate-400">Hands-free audio training from your Anki decks.</p>
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-semibold">Language Listen</h1>
+          <p class="mt-1 text-sm text-slate-400">Hands-free audio training from your Anki decks.</p>
+        </div>
+        ${
+          // The settings screen only holds the ad switches so far; without ads it would be empty.
+          adsAvailable
+            ? '<button data-role="open-settings" class="shrink-0 text-sm text-slate-400 underline hover:text-slate-200">Settings</button>'
+            : ''
+        }
       </div>
 
       ${
@@ -65,12 +73,10 @@ export async function renderUpload(container, { onDeckInspected }) {
       }
 
       <p data-role="status" class="text-sm text-slate-400"></p>
-
-      ${adSettingsHtml()}
     </div>
   `;
 
-  bindAdSettings(container);
+  container.querySelector('[data-role="open-settings"]')?.addEventListener('click', onOpenSettings);
   const status = container.querySelector('[data-role="status"]');
 
   // nativeDeckId: the app's stored copy this buffer was read from (Android only).

@@ -1,4 +1,4 @@
-// "Show ads" on the home screen, and "Privacy choices" when Google's consent
+// "Show ads" on the Settings screen (appSettings.js), and "Privacy choices" when Google's consent
 // SDK says the user must be able to reopen it (EEA/UK). Android app only.
 import { adsAvailable, ads, consent, setAdsEnabled } from '../ads/index.js';
 

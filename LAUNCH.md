@@ -99,7 +99,7 @@ google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
 
 ## 10. UMP consent message (EU, UK, Switzerland)
 ⬜ AdMob → **Privacy & messaging** → create a **European regulations (GDPR)** message for the app, choose the languages, select the ad partners and publish it. Optionally add a US states message.
-- The app already asks through UMP before loading any ad, and only when "Show ads" is on: with ads off nothing is asked. "Privacy choices" appears on the home screen when UMP says it is required (EEA, UK) and reopens Google's form.
+- The app already asks through UMP before loading any ad, and only when "Show ads" is on: with ads off nothing is asked. "Privacy choices" appears in Settings (top of the home screen) when UMP says it is required (EEA, UK) and reopens Google's form.
 - UMP only runs in production web builds inside the app. The debug APK is one, so it asks too and shows Google's test ads; `npm run dev` and the website never ask and never show ads.
 - To see the first-run form again: uninstall and reinstall, or clear the app's data.
 

@@ -1,5 +1,5 @@
 // The one place that touches the AdMob plugin: a bottom banner in the Android
-// app, which the user can turn off for free in "Show ads" on the home screen.
+// app, which the user can turn off for free in "Show ads" in Settings.
 // A browser never shows ads; nor does `npm run dev`. An APK built with the
 // test IDs (scripts/build-apk) shows Google's labelled test ads.
 import { Capacitor } from '@capacitor/core';
@@ -12,7 +12,7 @@ import { AdsController } from './controller.js';
 
 const isNative = Capacitor.isNativePlatform();
 const mode = import.meta.env.MODE;
-// Whether this build can show ads at all; the home screen hides the switch otherwise.
+// Whether this build can show ads at all; the home screen hides Settings otherwise.
 export const adsAvailable = isNative && mode === 'production';
 
 export const ads = new AdsController({

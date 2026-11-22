@@ -2,6 +2,7 @@ import './style.css';
 import { renderUpload } from './ui/upload.js';
 import { renderFieldMapping } from './ui/fieldMapping.js';
 import { renderSettings } from './ui/settings.js';
+import { renderAppSettings } from './ui/appSettings.js';
 import { renderPlayer } from './ui/player.js';
 import { buildDeck } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
@@ -14,7 +15,12 @@ const app = document.getElementById('app');
 function showUpload() {
   renderUpload(app, {
     onDeckInspected: (inspection) => showFieldMapping(inspection),
+    onOpenSettings: showAppSettings,
   });
+}
+
+function showAppSettings() {
+  renderAppSettings(app, { onBack: showUpload });
 }
 
 function showFieldMapping(inspection) {
