@@ -1,6 +1,20 @@
 # Deck catalogue: ready-made decks downloaded in the app
 
-Plan agreed 2026-11-18, nothing built yet. Goal: someone who installs Language Listen without an Anki deck can pick a language and start listening. The app reads an index of decks from marcuskivi.com, downloads the chosen one once, and plays it from the device from then on. Adding or fixing a language is an index change, never an app update.
+Plan agreed 2026-11-18. Built the same day, except the items under **Not built yet** below; not yet tried on a phone, nothing published. Goal: someone who installs Language Listen without an Anki deck can pick a language and start listening. The app reads an index of decks from marcuskivi.com, downloads the chosen one once, and plays it from the device from then on. Adding or fixing a language is an index change, never an app update.
+
+## Status (2026-11-18)
+
+Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-packs`, `scripts/publish-packs`), `packs/` protected in `scripts/deploy`, the catalogue logic (`src/catalogue/catalogue.js`, tested in `test/catalogue.test.js`) and screen (`src/ui/catalogue.js`), download, update and voice helpers in `DeckStore.kt` / `NativePlaybackPlugin.kt`, and the privacy policy section. The website gets the catalogue too, fetching each deck when opened. Checked in headless Chromium on the website; the APK builds.
+
+`scripts/build-packs` repacks each deck compressed: about 1 MB each instead of 3, and the same hash on every rebuild while the content is unchanged.
+
+**Not built yet:**
+
+- The interstitial before a download (needs an interstitial ad unit; Google's test unit until then).
+- Starting a session in a language without a voice: the settings screen doesn't yet show the "Add the voice" help; only the catalogue does.
+- Tatoeba credit in the player (it is under the catalogue list only).
+
+**Next:** `scripts/build-packs`, `scripts/publish-packs test`, then a debug APK built with `VITE_PACKS_INDEX_URL=https://marcuskivi.com/language-listen/packs/index-test.json scripts/build-apk` and the phone checks in §5. Then `scripts/publish-packs public` and `scripts/deploy public` (for the privacy page). Publishing needs asking each time.
 
 Scope: the Android app first. The website can get the catalogue later without storing decks itself: it fetches the chosen deck from the server each time it opens one (Marcus, 2026-11-18: the decks are small), and the browser's HTTP cache usually serves repeats, since deck files are named by hash and cached forever. The web's Recent decks would remember a pack by its `id`, beside the file handles it keeps for picked decks.
 
@@ -12,7 +26,7 @@ Order: steps 1–2 before the first Play release (LAUNCH.md), since the empty fi
 - Decks: `https://marcuskivi.com/language-listen/packs/<id>-<first 12 hex of sha256>.apkg`. The hash in the name means a file never changes once published, so it can be cached forever; `index.json` is `no-cache` (same `.htaccess` pattern as `public/.htaccess`, see `gotchas/apache_cache_headers_gotchas.md`).
 - **`scripts/deploy` runs `rsync --delete` into `public_html/language-listen/`, which would delete `packs/`.** Before the first pack goes up, protect it: `--filter='P /packs/'` on that rsync. Packs get their own upload script (`scripts/publish-packs`) that copies new deck files first and the index last, so the index never names a file that isn't there yet.
 - Keep old deck files on the server for a few months after an update: an app holding the old index may still ask for them.
-- Debug builds can read `packs/index-test.json` instead (an unlisted file beside the real one), so new decks can be tried on the phone before they are listed. `/dev/` can't be used: the app has no dev cookie and gets a 403.
+- A build can read `packs/index-test.json` instead (an unlisted file beside the real one) by setting `VITE_PACKS_INDEX_URL` at build time, so new decks can be tried on the phone before they are listed. `/dev/` can't be used: the app has no dev cookie and gets a 403.
 
 ## 2. Index format
 

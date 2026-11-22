@@ -3,6 +3,7 @@ import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSave
 import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { adsAvailable } from '../ads/index.js';
+import { renderCatalogue, closeCatalogue } from './catalogue.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -23,13 +24,23 @@ function recentDeckRow(deck) {
   `;
 }
 
-export async function renderUpload(container, { onDeckInspected, onOpenSettings }) {
+export async function renderUpload(container, options) {
+  const { onDeckInspected: openDeck, onOpenSettings: openSettings } = options;
+  // Leaving this screen: the catalogue's listeners go with it.
+  const onDeckInspected = (inspection) => {
+    closeCatalogue();
+    openDeck(inspection);
+  };
+  const onOpenSettings = () => {
+    closeCatalogue();
+    openSettings();
+  };
   // In the Android app, Recent decks are the app's own stored copies (see
   // android/.../DeckStore.kt); in a browser, remembered file handles.
   let savedDecks = [];
   try {
     savedDecks = isNative
-      ? (await NativePlayback.listDecks()).decks.map((d) => ({ deckHash: d.deckId, name: d.name, cardCount: d.cardCount }))
+      ? (await NativePlayback.listDecks()).decks.map((d) => ({ deckHash: d.deckId, name: d.name, cardCount: d.cardCount, packId: d.packId }))
       : await listSavedDecks();
   } catch (err) {
     console.warn('Language Listen: failed to read remembered decks.', err);
@@ -57,6 +68,9 @@ export async function renderUpload(container, { onDeckInspected, onOpenSettings 
           : ''
       }
 
+      <div data-role="catalogue"></div>
+
+      <p class="text-sm text-slate-400">Your own Anki deck</p>
       ${
         hasPickerButton
           ? `
@@ -80,7 +94,10 @@ export async function renderUpload(container, { onDeckInspected, onOpenSettings 
   const status = container.querySelector('[data-role="status"]');
 
   // nativeDeckId: the app's stored copy this buffer was read from (Android only).
-  async function handleFile(file, handle, nativeDeckId) {
+  // packId: a catalogue deck's id, remembered with it so updates can be offered.
+  // beforeOpen: runs once the deck has parsed fine, before it opens (an update
+  // removes the old version there, so a failed update keeps it).
+  async function handleFile(file, handle, nativeDeckId, { packId = null, beforeOpen = null } = {}) {
     status.textContent = 'Reading deck…';
     try {
       const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
@@ -90,10 +107,15 @@ export async function renderUpload(container, { onDeckInspected, onOpenSettings 
         return;
       }
       status.textContent = '';
+      if (beforeOpen) {
+        await beforeOpen().catch((err) => console.warn('Language Listen: could not replace the older version.', err));
+      }
       if (nativeDeckId) {
         inspection.deckId = nativeDeckId;
         const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
-        NativePlayback.rememberDeck({ deckId: nativeDeckId, name: inspection.deckName, cardCount }).catch((err) =>
+        const remembered = { deckId: nativeDeckId, name: inspection.deckName, cardCount };
+        if (packId) remembered.packId = packId;
+        NativePlayback.rememberDeck(remembered).catch((err) =>
           console.warn('Language Listen: could not remember this deck for next time.', err)
         );
       }
@@ -170,7 +192,17 @@ export async function renderUpload(container, { onDeckInspected, onOpenSettings 
       const row = btn.closest('[data-deck-hash]');
       if (isNative) await NativePlayback.removeDeck({ deckId: row.dataset.deckHash });
       else await removeSavedDeck(row.dataset.deckHash);
-      row.remove();
+      // Drawn again, so a removed catalogue deck offers Download again.
+      renderUpload(container, options);
     });
+  });
+
+  renderCatalogue(container.querySelector('[data-role="catalogue"]'), {
+    localDecks: isNative ? savedDecks : [],
+    openNative: (deckId, opts) => {
+      status.textContent = 'Opening…';
+      handleFile(null, null, deckId, opts);
+    },
+    openBytes: (blob) => handleFile(blob, null),
   });
 }

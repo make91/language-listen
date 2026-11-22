@@ -5,6 +5,9 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -26,31 +29,73 @@ object DeckStore {
 
     /** Copies [uri] in while hashing it; returns the deck id (its SHA-256 in hex). Slow for big decks: not on the main thread. */
     fun import(context: Context, uri: Uri): String {
-        val tmp = File(dir(context), "incoming.tmp")
-        val digest = MessageDigest.getInstance("SHA-256")
         val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open the chosen file")
-        input.use { inp ->
+        val (id, tmp) = input.use { copyIn(context, it) }
+        return keep(context, id, tmp)
+    }
+
+    /**
+     * Downloads a catalogue deck (DECK-CATALOGUE.md) into the store. The SHA-256 the index gives must match, so a
+     * truncated or tampered file is never stored. A deck already here is not downloaded again. Not on the main thread.
+     */
+    fun download(context: Context, url: String, expected: String): String {
+        require(expected.matches(Regex("[0-9a-f]{64}"))) { "Bad hash in the deck list" }
+        require(url.startsWith("https://")) { "Not an https address" }
+        if (file(context, expected) != null) return expected
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
+        try {
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) error("The server answered ${conn.responseCode}")
+            val (id, tmp) = conn.inputStream.use { copyIn(context, it) }
+            if (id != expected) {
+                tmp.delete()
+                error("The downloaded file is not the expected one")
+            }
+            return keep(context, id, tmp)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Streams [input] into a temporary file in the store while hashing it. A failed copy leaves nothing behind. */
+    private fun copyIn(context: Context, input: InputStream): Pair<String, File> {
+        val tmp = File.createTempFile("incoming", ".tmp", dir(context))
+        val digest = MessageDigest.getInstance("SHA-256")
+        try {
             tmp.outputStream().use { out ->
                 val buf = ByteArray(1 shl 16)
                 while (true) {
-                    val n = inp.read(buf)
+                    val n = input.read(buf)
                     if (n < 0) break
                     digest.update(buf, 0, n)
                     out.write(buf, 0, n)
                 }
             }
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
         }
-        val id = digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) } to tmp
+    }
+
+    private fun keep(context: Context, id: String, tmp: File): String {
         val target = File(dir(context), "$id.apkg")
         if (target.isFile) tmp.delete() else if (!tmp.renameTo(target)) error("Cannot store the deck")
         return id
     }
 
-    fun remember(context: Context, deckId: String, name: String, cardCount: Int) {
+    /**
+     * Writes the Recent decks entry. [packId] marks a catalogue deck, so a newer version in the index can be offered as
+     * an update; when it isn't given (reopening from Recent decks), an earlier one is kept.
+     */
+    fun remember(context: Context, deckId: String, name: String, cardCount: Int, packId: String? = null) {
         if (file(context, deckId) == null) return
-        File(dir(context), "$deckId.json").writeText(
-            JSONObject().put("name", name).put("cardCount", cardCount).put("lastOpened", System.currentTimeMillis()).toString(),
-        )
+        val meta = File(dir(context), "$deckId.json")
+        val pack = packId ?: runCatching { JSONObject(meta.readText()).optString("packId") }.getOrNull()?.ifBlank { null }
+        val json = JSONObject().put("name", name).put("cardCount", cardCount).put("lastOpened", System.currentTimeMillis())
+        if (pack != null) json.put("packId", pack)
+        meta.writeText(json.toString())
     }
 
     /** Remembered decks, most recently opened first. A copy that was never remembered (parse failed) is not listed. */
@@ -78,6 +123,10 @@ object DeckStore {
         for (f in dir(context).listFiles { f -> f.name.endsWith(".apkg") }.orEmpty()) {
             val id = f.name.removeSuffix(".apkg")
             if (id != keep && !File(dir(context), "$id.json").isFile) f.delete()
+        }
+        // Temporary files of a copy or download the app was killed in the middle of.
+        for (f in dir(context).listFiles { f -> f.name.endsWith(".tmp") }.orEmpty()) {
+            if (System.currentTimeMillis() - f.lastModified() > 60 * 60 * 1000) f.delete()
         }
     }
 }

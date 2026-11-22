@@ -15,5 +15,6 @@ esac
 npm run build
 # dist/ itself, with a trailing slash: rsync copies its contents, and the remote folder keeps the server's mode.
 ssh marco@marcuskivi.com "mkdir -p ~/$target"
-rsync -av --delete --chmod=D755,F644 dist/ "marco@marcuskivi.com:$target/"
+# packs/ is the deck catalogue, uploaded by scripts/publish-packs: protected from --delete.
+rsync -av --delete --filter="P /packs/" --chmod=D755,F644 dist/ "marco@marcuskivi.com:$target/"
 echo "deployed to https://marcuskivi.com/${target#public_html/}/"

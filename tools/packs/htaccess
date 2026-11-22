@@ -1,0 +1,20 @@
+# Apache only (marcuskivi.com). Published as packs/.htaccess by scripts/publish-packs; see DECK-CATALOGUE.md.
+#
+# The Android app's page runs at https://localhost, so it may only read the index across origins with CORS.
+# Deck files carry their hash in the name and never change: cached for a year. The index changes in place, so it is
+# revalidated on every load; FileETag None because mod_deflate's "-gzip" ETag suffix otherwise defeats the 304
+# (gotchas/apache_cache_headers_gotchas.md in the workspace).
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "*"
+</IfModule>
+<FilesMatch "\.json$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+  FileETag None
+</FilesMatch>
+<FilesMatch "\.apkg$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </IfModule>
+</FilesMatch>

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Uploads the deck catalogue built by scripts/build-packs to marcuskivi.com (DECK-CATALOGUE.md).
+#
+#   scripts/publish-packs test   → packs/index-test.json, the unlisted index a test build reads (VITE_PACKS_INDEX_URL)
+#   scripts/publish-packs public → packs/index.json, the one every installed app reads
+#
+# Deck files go up first and the index last, so an index never names a file that isn't there yet. Nothing is
+# deleted: an app holding an older index may still ask for an older deck file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+  test) index=index-test.json ;;
+  public) index=index.json ;;
+  *) echo "usage: scripts/publish-packs test|public" >&2; exit 2 ;;
+esac
+[ -f build/packs/index.json ] || { echo "run scripts/build-packs first" >&2; exit 1; }
+target=public_html/language-listen/packs
+ssh marco@marcuskivi.com "mkdir -p ~/$target"
+rsync -av --chmod=D755,F644 build/packs/.htaccess build/packs/*.apkg "marco@marcuskivi.com:$target/"
+rsync -av --chmod=F644 build/packs/index.json "marco@marcuskivi.com:$target/$index"
+echo "published https://marcuskivi.com/language-listen/packs/$index"

@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Builds the deck catalogue (DECK-CATALOGUE.md) into build/packs/: each deck listed in tools/packs/catalogue.json,
+repacked compressed under a name carrying its hash, plus index.json and the .htaccess. Upload with
+scripts/publish-packs.
+
+Run tools/smart-deck/build first. The repacking is deterministic (fixed timestamps, fixed order), so a deck whose
+content hasn't changed keeps its hash, and the app doesn't offer it as an update.
+"""
+import datetime
+import hashlib
+import json
+import shutil
+import sqlite3
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CATALOGUE = ROOT / "tools/packs/catalogue.json"
+OUT = ROOT / "build/packs"
+FORMAT = 1  # src/catalogue/catalogue.js INDEX_FORMAT
+
+
+def repack(source: Path) -> bytes:
+    """The deck as a deflate-compressed zip with fixed timestamps (genanki stores it uncompressed)."""
+    out = tempfile.SpooledTemporaryFile()
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(out, "w") as dst:
+        for name in sorted(src.namelist()):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            dst.writestr(info, src.read(name), compresslevel=9)
+    out.seek(0)
+    return out.read()
+
+
+def card_count(data: bytes) -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "deck.apkg"
+        path.write_bytes(data)
+        with zipfile.ZipFile(path) as z:
+            name = next(n for n in ("collection.anki21", "collection.anki2") if n in z.namelist())
+            z.extract(name, tmp)
+        con = sqlite3.connect(Path(tmp) / name)
+        try:
+            return con.execute("SELECT count(*) FROM notes").fetchone()[0]
+        finally:
+            con.close()
+
+
+def main() -> int:
+    catalogue = json.loads(CATALOGUE.read_text())
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
+    packs = []
+    for entry in catalogue["packs"]:
+        source = ROOT / entry["source"]
+        if not source.is_file():
+            print(f"missing {entry['source']}: run tools/smart-deck/build first", file=sys.stderr)
+            return 1
+        data = repack(source)
+        sha = hashlib.sha256(data).hexdigest()
+        filename = f"{entry['id']}-{sha[:12]}.apkg"
+        (OUT / filename).write_bytes(data)
+        pack = {k: entry[k] for k in ("id", "lang", "name", "description")}
+        pack.update(cards=card_count(data), bytes=len(data), sha256=sha, url=filename, source="tatoeba")
+        packs.append(pack)
+        print(f"{filename}  {pack['cards']} cards  {len(data) / 1e6:.1f} MB (was {source.stat().st_size / 1e6:.1f})")
+    index = {
+        "format": FORMAT,
+        "updated": datetime.date.today().isoformat(),
+        "attribution": catalogue["attribution"],
+        "packs": packs,
+    }
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n")
+    shutil.copy(ROOT / "tools/packs/htaccess", OUT / ".htaccess")
+    print(f"wrote {OUT.relative_to(ROOT)}/index.json with {len(packs)} packs")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

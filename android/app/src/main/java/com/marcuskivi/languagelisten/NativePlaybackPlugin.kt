@@ -2,6 +2,7 @@ package com.marcuskivi.languagelisten
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.speech.tts.TextToSpeech
@@ -24,14 +25,17 @@ import java.util.concurrent.TimeUnit
  *
  * Decks: `importDeck()` → `{deckId}` (system file picker, copied into [DeckStore]; the page then fetches
  * the copy through Capacitor's file URL), `rememberDeck({deckId, name, cardCount})`, `listDecks()` → `{decks}`,
- * `removeDeck({deckId})`.
+ * `removeDeck({deckId})`. Catalogue decks (DECK-CATALOGUE.md): `downloadPack({url, sha256})` → `{deckId}`, and
+ * `rememberDeck` takes an optional `packId`; `moveResumePosition({from, to})` carries a position over to an update.
  *
  * Session: `startSession({...})` hands the whole session to [SessionService]; `pause()`, `resume()`, `stop()`,
  * `jump({index})`, `getState()`; event `progress` with `{index, total, phase, status}`. `getResumePositions()` →
  * `{positions: {deckId: index}}`, written by the service as cards advance.
  *
- * Voices: `getVoices()` → `{voices: [{name, lang, network}]}`: the downloaded voices first, then those that need a
- * connection (a language whose voice data isn't downloaded may still have one, e.g. Google's Japanese).
+ * Voices: `getVoices()` → `{voices: [{name, lang, network, installable}]}`: the downloaded voices first, then those that
+ * need a connection (a language whose voice data isn't downloaded may still have one, e.g. Google's Japanese), then
+ * with `installable: true` those the engine offers but hasn't installed, which can't speak yet. `installVoice()` opens
+ * the engine's voice-download screen, or Android's text-to-speech settings when there is none.
  */
 @CapacitorPlugin(
     name = "NativePlayback",
@@ -91,7 +95,32 @@ class NativePlaybackPlugin : Plugin() {
     @PluginMethod
     fun rememberDeck(call: PluginCall) {
         val id = call.getString("deckId") ?: return call.reject("deckId is missing")
-        DeckStore.remember(context, id, call.getString("name") ?: "Deck", call.getInt("cardCount") ?: 0)
+        DeckStore.remember(context, id, call.getString("name") ?: "Deck", call.getInt("cardCount") ?: 0, call.getString("packId"))
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun downloadPack(call: PluginCall) {
+        val url = call.getString("url") ?: return call.reject("url is missing")
+        val sha = call.getString("sha256") ?: return call.reject("sha256 is missing")
+        Thread {
+            try {
+                val id = DeckStore.download(context, url, sha)
+                DeckStore.pruneUnremembered(context, keep = id)
+                call.resolve(JSObject().put("deckId", id))
+            } catch (e: Exception) {
+                call.reject("Could not download the deck: ${e.message}", "DOWNLOAD_FAILED")
+            }
+        }.start()
+    }
+
+    /** An updated catalogue deck is a new deck id: the old one's position goes with it. */
+    @PluginMethod
+    fun moveResumePosition(call: PluginCall) {
+        val from = call.getString("from") ?: return call.reject("from is missing")
+        val to = call.getString("to") ?: return call.reject("to is missing")
+        val prefs = context.getSharedPreferences(SessionService.PREFS_RESUME, android.content.Context.MODE_PRIVATE)
+        if (prefs.contains(from)) prefs.edit().putInt(to, prefs.getInt(from, 0)).remove(from).apply()
         call.resolve()
     }
 
@@ -122,19 +151,33 @@ class NativePlaybackPlugin : Plugin() {
             ready.await(10, TimeUnit.SECONDS)
             val out = JSArray()
             if (ok) {
+                fun notInstalled(v: android.speech.tts.Voice) = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in v.features.orEmpty()
                 tts.voices.orEmpty()
-                    .filter { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
-                    .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
+                    .sortedWith(compareBy({ notInstalled(it) }, { it.isNetworkConnectionRequired }, { it.name }))
                     .forEach { v ->
                         out.put(
                             JSObject().put("name", v.name).put("lang", v.locale.toLanguageTag())
-                                .put("network", v.isNetworkConnectionRequired),
+                                .put("network", v.isNetworkConnectionRequired).put("installable", notInstalled(v)),
                         )
                     }
             }
             tts.shutdown()
             call.resolve(JSObject().put("voices", out))
         }.start()
+    }
+
+    @PluginMethod
+    fun installVoice(call: PluginCall) {
+        val screens = listOf(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), Intent("com.android.settings.TTS_SETTINGS"))
+        for (intent in screens) {
+            try {
+                activity.startActivity(intent)
+                return call.resolve(JSObject().put("opened", intent.action))
+            } catch (_: ActivityNotFoundException) {
+                // Not on this phone: try the next one.
+            }
+        }
+        call.reject("This phone has no screen for adding voices", "UNAVAILABLE")
     }
 
     // ---- session ----

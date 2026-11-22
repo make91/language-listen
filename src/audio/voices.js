@@ -60,6 +60,8 @@ async function getNativeLanguages() {
   const { voices } = await NativePlayback.getVoices();
   const groups = new Map();
   for (const voice of voices ?? []) {
+    // Offered by the engine but not downloaded: it can't speak yet (see getVoiceAvailability).
+    if (voice.installable) continue;
     const code = normalizeLangCode(voice.lang);
     if (!groups.has(code)) groups.set(code, []);
     // Downloaded voices come first, so a language's default voice works offline when it can.
@@ -138,4 +140,23 @@ export function onLanguagesChanged(callback) {
     clearTimeout(stop);
     synth.removeEventListener('voiceschanged', onChanged);
   };
+}
+
+// For the deck catalogue: which languages can speak now, and (Android only)
+// which the engine could download a voice for. Codes as the engine reports
+// them, normalized ("sv-SE"); the catalogue matches on the language part.
+export async function getVoiceAvailability() {
+  if (isNative) {
+    try {
+      const { voices } = await NativePlayback.getVoices();
+      const ready = new Set();
+      const installable = new Set();
+      for (const voice of voices ?? []) (voice.installable ? installable : ready).add(normalizeLangCode(voice.lang));
+      return { ready: [...ready], installable: [...installable] };
+    } catch {
+      return { ready: [], installable: [] };
+    }
+  }
+  const languages = await getAvailableLanguages();
+  return { ready: languages.map((l) => l.code), installable: [] };
 }
