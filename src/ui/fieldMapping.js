@@ -1,5 +1,6 @@
 import { escapeHtml } from './escapeHtml.js';
 import { loadFieldMapping, saveFieldMapping } from '../anki/fieldMappingStore.js';
+import { shownFields } from '../anki/parser.js';
 
 function truncateForOption(text, max = 28) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -28,10 +29,20 @@ function optionsForIndices(model, indices, selectedIndex) {
     .join('');
 }
 
-// The reading picker: "None" plus every field.
-function readingOptions(model, selectedIndex) {
-  const none = `<option value="-1" ${selectedIndex < 0 ? 'selected' : ''}>None</option>`;
-  return none + fieldOptions(model, selectedIndex);
+// The shown-never-spoken picker: a checkbox per field, so a deck can show
+// its romaji and its New words both.
+function shownCheckboxes(model, shownIndices) {
+  return model.fieldNames
+    .map((name, index) => {
+      const sample = model.fieldSamples[index];
+      const label = sample ? `${name} — "${truncateForOption(sample)}"` : name;
+      return `
+        <label class="flex items-start gap-2 text-sm text-slate-300">
+          <input type="checkbox" data-role="shown" value="${index}" class="mt-1" ${shownIndices.includes(index) ? 'checked' : ''} />
+          <span class="min-w-0 break-words">${escapeHtml(label)}</span>
+        </label>`;
+    })
+    .join('');
 }
 
 function previewOrEmpty(text) {
@@ -46,7 +57,7 @@ function audioCandidates(model, frontIndex, backIndex) {
     .filter((index) => index !== -1);
 }
 
-function renderModelCard(model, modelIndex, initialFront, initialBack, initialReading) {
+function renderModelCard(model, modelIndex, initialFront, initialBack, initialShown) {
   return `
     <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 space-y-3" data-model-index="${modelIndex}">
       <div class="flex items-baseline justify-between gap-2">
@@ -71,12 +82,12 @@ function renderModelCard(model, modelIndex, initialFront, initialBack, initialRe
         </div>
       </div>
 
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Reading of the target (shown, never spoken) — e.g. romaji, pinyin</label>
-        <select data-role="reading" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-sm">
-          ${readingOptions(model, initialReading)}
-        </select>
-      </div>
+      <fieldset>
+        <legend class="block text-xs text-slate-400 mb-1">Also shown under the sentence, never spoken — e.g. romaji, pinyin, new words</legend>
+        <div class="space-y-1">
+          ${shownCheckboxes(model, initialShown)}
+        </div>
+      </fieldset>
 
       <div data-role="audio-section"></div>
     </div>
@@ -106,7 +117,7 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
               index,
               savedMappings[index]?.front ?? model.guessFront,
               savedMappings[index]?.back ?? model.guessBack,
-              savedMappings[index]?.reading ?? model.guessReading
+              savedMappings[index] ? shownFields(savedMappings[index]) : model.guessReading >= 0 ? [model.guessReading] : []
             )
           )
           .join('')}
@@ -195,8 +206,8 @@ export function renderFieldMapping(container, { inspection, onConfirm, onBack })
       const front = Number(el.querySelector('[data-role="front"]').value);
       const back = Number(el.querySelector('[data-role="back"]').value);
       const audioValue = el.dataset.audioIndex;
-      const reading = Number(el.querySelector('[data-role="reading"]').value);
-      const mapping = { front, back, audioOnly: audioValue ? [Number(audioValue)] : [], reading };
+      const shown = [...el.querySelectorAll('[data-role="shown"]:checked')].map((box) => Number(box.value));
+      const mapping = { front, back, audioOnly: audioValue ? [Number(audioValue)] : [], shown };
       saveFieldMapping(deckHash, model.id, mapping);
       overrides.set(model.id, mapping);
     });

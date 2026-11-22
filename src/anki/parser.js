@@ -232,7 +232,8 @@ export async function inspectApkg(arrayBuffer) {
 }
 
 // A field showing how the target side is pronounced (romaji for Japanese,
-// pinyin for Chinese): displayed, never spoken. -1 when there is none.
+// pinyin for Chinese): displayed, never spoken. -1 when there is none. It is
+// the one shown field ticked by default; the user can tick more (New words…).
 const READING_FIELD_NAMES = ['reading', 'romaji', 'romanization', 'romanisation', 'transliteration', 'pinyin', 'pronunciation'];
 
 function pickReadingIndex(fieldNames, frontIndex, backIndex) {
@@ -240,8 +241,16 @@ function pickReadingIndex(fieldNames, frontIndex, backIndex) {
   return names.findIndex((n, index) => index !== frontIndex && index !== backIndex && READING_FIELD_NAMES.includes(n));
 }
 
+// The fields shown under the sentence but never spoken, as field indices. A
+// mapping saved before several could be shown has a single `reading` index
+// (-1 for none) instead of `shown`.
+export function shownFields(mapping) {
+  if (Array.isArray(mapping?.shown)) return mapping.shown;
+  return mapping?.reading >= 0 ? [mapping.reading] : [];
+}
+
 // Builds the final flat card list using the user-confirmed (or guessed)
-// front/back/audio/reading field mapping per note model.
+// front/back/audio/shown field mapping per note model.
 export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameToIndex }, overrides = new Map()) {
   const cards = [];
   for (const model of models) {
@@ -249,8 +258,9 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
       front: model.guessFront,
       back: model.guessBack,
       audioOnly: model.guessAudioOnly,
-      reading: model.guessReading,
+      shown: model.guessReading >= 0 ? [model.guessReading] : [],
     };
+    const shown = shownFields(mapping);
     for (const note of notesByModel.get(model.id) ?? []) {
       const front = extractField(note.fields[mapping.front] ?? '', filenameToIndex);
       const back = extractField(note.fields[mapping.back] ?? '', filenameToIndex);
@@ -266,8 +276,12 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
         back: back.text,
         frontAudio: front.audioFiles,
         backAudio: back.audioFiles,
-        // The reading belongs to the target (front) side; empty when the deck has none.
-        reading: mapping.reading >= 0 ? extractField(note.fields[mapping.reading] ?? '', filenameToIndex).text : '',
+        // The shown fields belong to the target (front) side, one line each
+        // (romaji, New words…); empty when none is chosen.
+        reading: shown
+          .map((index) => extractField(note.fields[index] ?? '', filenameToIndex).text)
+          .filter(Boolean)
+          .join('\n'),
       });
     }
   }

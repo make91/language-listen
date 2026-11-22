@@ -102,7 +102,7 @@ function inferTargetLangCode(languages, hints) {
 
 export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack }) {
   const prefs = loadPreferences();
-  // Only a deck with a reading field (romaji, pinyin…) gets the Romanization setting.
+  // Only a deck with a shown field (romaji, pinyin, New words…) gets the setting for when they show.
   const hasReadings = deck.cards.some((card) => card.reading);
   const defaults = {
     direction: prefs.direction ?? 'target-to-native',
@@ -193,7 +193,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           hasReadings
             ? `
         <div>
-          <label class="block text-sm text-slate-300 mb-1">Romanization (reading of the target sentence)</label>
+          <label class="block text-sm text-slate-300 mb-1">Shown lines (romanization, new words…)</label>
           <select data-role="reading-display" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
             <option value="with-sentence" ${selectedAttr(defaults.readingDisplay, 'with-sentence')}>With the sentence</option>
             <option value="with-answer" ${selectedAttr(defaults.readingDisplay, 'with-answer')}>With the translation</option>

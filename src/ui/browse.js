@@ -29,7 +29,7 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   const blurReading = blurBack && readingHidesWithTranslation(settings);
   const reading = (line) =>
     showReading && readingLine(settings) === line
-      ? `<p class="text-xs text-emerald-300/80 break-words ${blurReading ? 'blur-sm select-none' : ''}" ${readingHidesWithTranslation(settings) ? 'data-blur-with-back' : ''}>${escapeHtml(card.reading)}</p>`
+      ? `<p class="text-xs text-emerald-300/80 break-words whitespace-pre-line ${blurReading ? 'blur-sm select-none' : ''}" ${readingHidesWithTranslation(settings) ? 'data-blur-with-back' : ''}>${escapeHtml(card.reading)}</p>`
       : '';
 
   return `

@@ -14,9 +14,9 @@ function renderMainView(container, { session, onExit, onBrowse }) {
       <div class="rounded-xl bg-slate-900 border border-slate-800 px-6 py-10 text-center">
         <p data-role="status" class="text-sm uppercase tracking-wide text-slate-500"></p>
         <p data-role="card-text" class="mt-3 text-lg font-medium"></p>
-        <p data-role="reading-prompt" class="mt-1 text-sm text-emerald-300/80"></p>
+        <p data-role="reading-prompt" class="mt-1 text-sm text-emerald-300/80 whitespace-pre-line"></p>
         <p data-role="answer-text" class="mt-2 text-base text-slate-400"></p>
-        <p data-role="reading-answer" class="mt-1 text-sm text-emerald-300/80"></p>
+        <p data-role="reading-answer" class="mt-1 text-sm text-emerald-300/80 whitespace-pre-line"></p>
       </div>
 
       <div class="flex gap-3">
