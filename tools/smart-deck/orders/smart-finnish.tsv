@@ -1,7 +1,7 @@
 #	new words	Finnish	English
 1	olla	Olen!	I am!
-2		Olen.	I am.
-3		Olen Suomesta.	I'm from Finland.
+2		Olen Suomesta.	I'm from Finland.
+3		Oletko Pariisissa?	Are you in Paris?
 4	ei	Ei.	No.
 5		En ole Bostonista.	I'm not from Boston.
 6		Australia ei ole Itävalta.	Australia isn't Austria.
@@ -76,10 +76,10 @@
 75		Tule, jos voit.	Come if you can.
 76	hyvä	Hyvä.	Good.
 77		Kaikki oli hyvää.	Everything was good.
-78		Hyvä!	Good!
+78		Hyvältä.	Great.
 79	joka	Tom on se, joka teki tämän.	Tom is the one who did this.
-80		Hyvältä.	Great.
-81		Ole hyvä!	You're welcome!
+80		Ole hyvä!	You're welcome!
+81		Olkaa hyvä.	Here you are.
 82	nyt	Mitä nyt?	What's the matter?
 83		Voisin tehdä sen nyt, jos niin haluat.	I could do that now if you want me to.
 84		Mitä se kaikki nyt on?	What's all that?
@@ -136,10 +136,10 @@
 135		Puhutaan tästä sitten Bostonissa.	Let's not talk about this until we're back in Boston.
 136	kiitos	Kiitos!	Thank you!
 137		Kiitoksia!	Thank you!
-138		Kiitos.	Thanks.
+138		Kiitokset.	Thanks.
 139	kyllä	Kyllä.	Yes.
 140		Kyllä, kiitos.	Yes, please.
-141		Kyllä!	Yes!
+141		Kyl!	Yes!
 142	ne	Pidä ne.	Keep them.
 143		"Ne ovat kaikki sinun." "Kiitos."	"They're all yours." "Thank you."
 144		Meillä on ne.	We've got them.
@@ -151,7 +151,7 @@
 150		Minkä ottaisit?	Which one would you take?
 151	hei	Hei.	Hello!
 152		Hei Tom, haluan puhua kanssasi.	Hey Tom, I want to talk to you.
-153		Hei!	Hello!
+153		Hei kaikki!	Hello everyone!
 154	tarvita	Tarvitsemme sinua.	We need you.
 155		Voit ottaa mitä tarvitset.	You may take what you need.
 156		Sinun ei tarvinnut sanoa kyllä.	You didn't have to say yes.
@@ -172,7 +172,7 @@
 171		Aikaako tarvitset?	Is it time you need?
 172	päästä	Päästä hänet!	Let him go!
 173		Miten pääsit Harvardiin?	How did you get into Harvard?
-174		Päästä hänet.	Let her go.
+174		Emme pääse mihinkään.	I'm getting nowhere.
 175	itse	Itse asiassa.	In fact.
 176		Tein ne itse.	I made them myself.
 177		Tom puhui itsestään.	Tom talked about himself.
@@ -180,8 +180,8 @@
 179		Oli aika lähteä.	It was time to leave.
 180		Miksi he lähtevät?	Why are they leaving?
 181	ehkä	Ehkä.	Maybe.
-182		Ehkä!	Maybe!
-183		Ehkäpä ei.	Perhaps not.
+182		Ehkäpä ei.	Perhaps not.
+183		Hän tulee ehkä.	She might come.
 184	vielä	Vieläkin?	Still?
 185		Meidän ei tarvitse lähteä vielä.	We don't need to leave yet.
 186		Vielä yksi?	One more?
@@ -208,13 +208,13 @@
 207		Minulla on kaikki hyvin vieläkin.	I'm still good.
 208	anteeksi	Anteeksi.	I'm sorry.
 209		Anteeksi?	Excuse me?
-210		Anteeksi!	Sorry!
+210		Saat anteeksi.	You're forgiven.
 211	jo	Nyt jo?!	Already?!
 212		Tomi on jo mies.	Tom is already a man.
 213		Lähdetkö jo?	Leaving already?
 214	toinen	Toista!	Repeat!
 215		Toinen!	Another!
-216		Toista.	Play.
+216		Teillä on toisenne.	You've got each other.
 217	koska	Koska vain.	Any time.
 218		Annan sinulle anteeksi, koska et tiennyt mitä olit tekemässä.	I forgive you because you didn't know what you were doing.
 219		Tule koska haluat.	Come whenever you like.
@@ -397,7 +397,7 @@
 396		Tulen mukaasi.	I'll come with you.
 397	ihan	Ihanko niin?	Is that so?
 398		Ihan sama!	Whatever!
-399		Ihan sama.	Whatever.
+399		En voi ihan hyvin.	I'm not feeling well.
 400	kai	Niin kai.	Whatever.
 401		Ei kai.	No kidding.
 402		Ei kai hän ole täällä?	He isn't here, is he?
@@ -438,8 +438,8 @@
 437		Et taida rakastaa minua?	You don't love me, do you?
 438		Et taidakaan uskoa että olen oikeassa.	You don't think I'm right, do you?
 439	lopettaa	Lopeta!	Cut it out!
-440		Lopeta.	Resign.
-441		Lopettakaa.	Resign.
+440		Lopettakaa.	Resign.
+441		Nyt lopetat!	Now, stop!
 442	oma	Ole oma itsesi.	Be yourself.
 443		En ole oma itseni.	I'm not myself.
 444		Omaa isää pitäisi auttaa.	You should help your father.
@@ -457,7 +457,7 @@
 456		Kuten haluat.	As you wish.
 457	tapa	Tapa!	Kill!
 458		Tee se omalla tavallasi.	Do it your way.
-459		Tapa.	Kill.
+459		Älä tapa.	Thou shalt not kill.
 460	osa	En osaa.	I can't.
 461		Ymmärrän sitä vähän, mutta en osaa puhua sitä.	I understand it a little, but I can't speak it.
 462		Otan osaa!	My condolences!
@@ -466,7 +466,7 @@
 465		Sinun on parempi jättää menemättä.	You'd better not go.
 466	hieno	Hienoa!	Wonderful!
 467		Hieno!	Sweet!
-468		Hienoa.	Fantastic!
+468		Hienoa työtä!	Good job!
 469	edes	Älä edes ajattele.	Don't even think.
 470		Etkö voi auttaa minua edes vähän?	Can't you help me just a little bit?
 471		Et edes yrittänyt.	You didn't even try.
@@ -490,7 +490,7 @@
 489		Sinä et ole edes kysynyt minulta, mitä minä haluan tehdä.	You haven't even asked me what I want to do.
 490	alkaa	Alkakaa!	Begin!
 491		Luulen, että minun alkaa olla aika mennä kotiin.	I reckon it's about time I went home.
-492		Alkakaa.	Begin.
+492		Aloin puhua.	I began to speak.
 493	sellainen	Näytänko sellaiselta?	Do I look like that?
 494		Sellaista elämä on.	That's how life is.
 495		Rakastan sinua sellaisena kuin olet.	I love you the way you are.
@@ -538,7 +538,7 @@
 537		Näyttää siltä, että se toimii taas.	It looks like it's working again.
 538	pahoillaan	Olen pahoillani.	I'm sorry.
 539		Olemme pahoillamme.	We apologize.
-540		Olen pahoillani!	I'm sorry!
+540		Olen todella pahoillani.	I'm very sorry.
 541	kuulua	Mitä kuuluu?	How are you?
 542		Ajattelin ettei sinun kuulu puhua Tomille.	I thought you weren't supposed to talk to Tom.
 543		Kuulumme tänne.	We belong here.
@@ -618,8 +618,8 @@
 617		Et pysty siihen ilman minua.	You won't be able to do that without me.
 618		Ilman sinua siitä ei tule niin hauskaa.	It won't be as much fun without you.
 619	varmasti	Varmasti!	Certainly!
-620		Varmasti.	Sure.
-621		Tiedätkö varmasti?	Do you know for sure?
+620		Tiedätkö varmasti?	Do you know for sure?
+621		Hän varmasti tulee.	He is certain to come.
 622	yö	Hyvää yötä.	Good night.
 623		Minä muistan sen yön.	I remember that night.
 624		Tom sanoi Marille, että se oli vain yhden yön juttu.	Tom said to Mary that it was just a one-night stand.
@@ -690,8 +690,8 @@
 689		Minulle maksetaan joka toinen viikko.	I'm paid biweekly.
 690		Hänen isänsä syö täällä kaksi kertaa viikossa.	His father eats there twice a week.
 691	jatkaa	Jatka.	Proceed.
-692		Jatka!	Proceed!
-693		Jatkakaa!	Proceed!
+692		Jatkakaa!	Proceed!
+693		Jatka työtäsi.	Carry on with your work.
 694	joutua	Anteeksi, jouduitko odottamaan?	Sorry, were you waiting long?
 695		Olemme kaikki joutumassa helvettiin.	We are all going to hell.
 696		En koskaan joutunut kiinni.	I never got caught.
@@ -726,8 +726,8 @@
 725		He jäivät istumaan sinne.	They remained sitting there.
 726		Kuinka kauan aiot vielä istua täällä?	How much longer are you going to be sitting here?
 727	paska	Paska!	Shit.
-728		Paska.	Crap.
-729		Paskat siitä.	Whatever.
+728		Paskat siitä.	Whatever.
+729		Paska auto.	I hate this car.
 730	tuoda	Unohditko tuoda rahaa?	Did you forget to bring money?
 731		Mitä toit tänään?	What did you bring today?
 732		Toin sinulle jotakin pientä.	I brought you a little something.
@@ -768,8 +768,8 @@
 767		Sopiiko, että aloitan?	Is it OK if I start?
 768		Älä aloita ilman minua.	Don't begin without me.
 769	hitto	Hitto!	Darn!
-770		Hitto.	Damn.
-771		Voi hitto!	Darn it!
+770		Voi hitto!	Darn it!
+771		Aloitetaan!	Let's start.
 772	kyse	Mistä on kyse?	What's the matter?
 773		Kyse ei ole rahasta.	It's not about the money.
 774		Tiedän mistä tässä on kyse.	I know what this is about.
@@ -832,7 +832,7 @@
 831		Tomi ei näytä veljeltään.	Tom doesn't look like his brother.
 832	joo	Joo!	Yes!
 833		Joo joo, sinä voitat.	OK, you win.
-834		Joo.	Yep.
+834		Joo joo.	Fine!
 835	seuraava	Seuraava!	Next!
 836		Näytä minulle mitä tehdä seuraavaksi.	Please show me what to do next.
 837		Kuka ostaa seuraavat?	Who's buying?
@@ -889,7 +889,7 @@
 888		Olen asunut täällä pitkään.	I have lived here a long time.
 889	vastata	Vastaa!	Answer!
 890		Vastatkaa!	Answer!
-891		Vastaa.	Respond.
+891		Vastaathan.	Please reply.
 892	ainoa	Olet ainoa toivomme.	You are our only hope.
 893		Onko tämä ainoa kuva mikä sinulla on hänestä?	Is this the only picture of her you have?
 894		Sinä olet ainoa toivomme.	You're our only hope.
@@ -942,8 +942,8 @@
 941		Elämme vaikeaa aikaa.	Times are tough.
 942		Se oli tosi vaikeaa.	It was very difficult.
 943	käskeä	Teimme mitä käskettiin.	We did what we were told.
-944		Käske heidän aloittaa.	Tell them to start.
-945		En käske sinua menemään yksin.	I'm not telling you to go alone.
+944		En käske sinua menemään yksin.	I'm not telling you to go alone.
+945		Käske heidän aloittaa.	Tell them to start.
 946	joskus	Kyllä, joskus.	Yes, sometimes.
 947		Elämä voi olla joskus vaikeaa.	Life can sometimes be difficult.
 948		Tommi sanoi kaikille, että hänen miestään joku saisi joskus Marista hyvän vaimon.	Tom told everyone that he thought Mary would make a good wife for someone someday.
@@ -970,7 +970,7 @@
 969		Tomiltapahan ei jää mitään huomaamatta.	Tom doesn't miss a thing, does he?
 970	huomenna	Huomenna?	Tomorrow?
 971		Kerron loput huomenna.	I will tell you the rest tomorrow.
-972		Voitko aloittaa huomenna?	Can you start tomorrow?
+972		Tapaammeko huomenna?	We're meeting up tomorrow?
 973	selvitä	Selvisimme!	We survived!
 974		Selviätkö huomenna ilman autoa? Tarvitsen sitä.	Can you do without the car tomorrow? I need it.
 975		Selvisit.	You survived.
@@ -1081,7 +1081,7 @@
 1080		Nukuin hyvin viime yönä.	I slept well last night.
 1081	alas	Alas!	Down!
 1082		Pane se alas!	Put that down!
-1083		Alas.	Get down.
+1083		Istuhan alas.	Sit down, please.
 1084	tilanne	Tiedän tilanteen.	I know the situation.
 1085		Hän pelasti tilanteen.	He saved the situation.
 1086		Tilanne on sellainen, etten pysty enää koskaan näkemään sinua täällä.	The situation is such that I am never again able to see you here.
@@ -1140,8 +1140,8 @@
 1139		Jumalan kiitos se päivä on ohi.	Thank God that day's over.
 1140		Ongelmasi ovat ohi.	Your problems are over.
 1141	häipyä	Häivy!	Get out.
-1142		Häivy.	Get lost.
-1143		Häipykää!	Scram!
+1142		Häipykää!	Scram!
+1143		Häivy talostani!	Get out of my house!
 1144	tulo	Olen tulossa.	I'm coming.
 1145		Oletko tulossa?	Are you coming?
 1146		Oletteko tulossa?	Are you coming?
@@ -1174,7 +1174,7 @@
 1173		Minusta minulla on oikeus tietää.	I think I have a right to know.
 1174	pelata	Pelaa!	Play!
 1175		Pelatkaa!	Play!
-1176		Pelaa.	Play.
+1176		Pelataan.	Let's play.
 1177	helppo	Kuulostaa helpolta.	It sounds simple.
 1178		Helppo homma.	Doing that was a breeze.
 1179		Tämä ei ollut helppo tehtävä.	This wasn't an easy assignment.
@@ -1207,7 +1207,7 @@
 1206		Hän lukee kirjoja läpi yön.	She read books all night.
 1207	vasta	Älkää vastatko.	Don't respond.
 1208		Minä vasta tulin tänne tänä aamuna.	I just got here this morning.
-1209		Älkää vastatko!	Don't answer!
+1209		Vasta tulin.	I just arrived.
 1210	pää	Pää kii!	Shut up!
 1211		Syödäänkö tämä Pocky molemmista päistä?	Shall we eat this Pocky from both ends?
 1212		Päätä itse.	Suit yourself.
@@ -1237,7 +1237,7 @@
 1236		Tule nopeasti!	Come quick!
 1237	onni	Onnea!	Good luck!
 1238		Onpa minulla huono onni!	How unlucky I am!
-1239		Onnea.	Good luck.
+1239		Onnea matkaan.	Good luck.
 1240	laskea	Laske aseesi!	Put the gun down.
 1241		Laske kätesi alas.	Put your arm down.
 1242		Laskekaa aseenne.	Put down your weapons.
@@ -1246,7 +1246,7 @@
 1245		Joka tapauksessa sinulla ei ole syytä huoleen.	In any case, you don't need to worry.
 1246	kuollut	Olette kuolleita.	You dead.
 1247		Kuolleen ruumiini yli.	Over my dead body.
-1248		Kuolleen ruumiini yli!	Over my dead body!
+1248		Vain kuolleen ruumiini yli!	No way!
 1249	täysin	Olit täysin oikeassa.	You were totally right.
 1250		Olin täysin väärässä.	I was totally wrong.
 1251		Olet täysin oikeassa.	You are absolutely right.
@@ -1266,8 +1266,8 @@
 1265		Kiva tarina.	That's a nice story.
 1266		Kerron teille tarinan.	I'll tell you a story.
 1267	palaa	Talo palaa.	The house is burning.
-1268		Talo palaa!	The house is on fire!
-1269		Pidimme tulta palamassa.	We kept the fire burning.
+1268		Pidimme tulta palamassa.	We kept the fire burning.
+1269		Voi ei! Taloni palaa!	Oh, no! My house is on fire!
 1270	totuus	Totuus?	The truth?
 1271		Kohtaa totuus!	Face facts!
 1272		Totuus on että valehtelin.	The truth is I told a lie.
@@ -1324,7 +1324,7 @@
 1323		Vihaan sitä tyyppiä.	I hate that guy.
 1324	tarjota	Minä tarjoan.	It's on me.
 1325		Talo tarjoaa!	It's on the house.
-1326		Talo tarjoaa.	This one's on the house.
+1326		Paljonko tarjosit?	How much did you bid?
 1327	lyödä	Lyö minua.	Hit me.
 1328		Miksi sinun isäsi löi sinua?	Why did your father beat you?
 1329		Lyökää minua.	Hit me.
@@ -1341,8 +1341,8 @@
 1340		En ole ehtinyt olemaan yhteyksissä.	I have not had the time to be in contact.
 1341		Ehtiikö hän?	Is she going to make it?
 1342	rauhoittua	Rauhoitu!	Calm down.
-1343		Rauhoitu.	Calm down.
-1344		Rauhoittukaa.	Calm down.
+1343		Rauhoittukaa.	Calm down.
+1344		Rauhoituhan.	Please relax.
 1345	lääkäri	Oletko lääkäri?	Are you a doctor?
 1346		Lääkäri vastasi puhelimeen.	The doctor answered the phone.
 1347		Juttele lääkärini kanssa.	Speak with my doctor.
@@ -1459,7 +1459,7 @@
 1458		Kuinka ihanaa!	How lovely!
 1459	kuule	Kuule...	Listen...
 1460		Kuule ja näe ja ole hiljaa.	Hear and see and be still.
-1461		Kuule!	Hark!
+1461		Etkö kuule sitä?	Don't you hear it?
 1462	ihme	Mitä ihmettä?	What gives?
 1463		Lääkäreiden mukaan oli ihme, että Tom selvisi yön yli.	The doctors say it was a miracle that Tom made it through the night.
 1464		Tule ihmeessä.	Do come by all means.
@@ -1468,7 +1468,7 @@
 1467		Pysykää lähellä.	Stay close.
 1468	liike	Liikettä!	Let's move!
 1469		Liike ei ole kannattanut viimeiseen kuuteen kuukauteen.	The business hasn't been paying for the last six months.
-1470		Liikettä.	Get moving.
+1470		Pysy liikkeellä.	Keep moving.
 1471	uhri	Tunsitko uhrit?	Did you know the victims?
 1472		Tomi oli yksi uhreista.	Tom was one of the victims.
 1473		Tom ei ollut ainoa uhri.	Tom wasn't the only victim.
@@ -1530,8 +1530,8 @@
 1529		Pysy poissa sieltä.	Stay away from there.
 1530		Halusin sieltä pois.	I wanted out of there.
 1531	hetkinen	Hetkinen.	Just a minute.
-1532		Hetkinen!	Hold on there.
-1533		Odota hetkinen.	Hold on, please.
+1532		Odota hetkinen.	Hold on, please.
+1533		Odottakaa hetkinen.	Hold on, please.
 1534	ikävä	Ikävä kuulla.	I'm really sorry to hear that.
 1535		Koulu on ikävää.	School is boring.
 1536		Pitää paikkansa, ikävä kyllä.	It is unfortunately true.
@@ -1564,7 +1564,7 @@
 1563		Pahan tavan saa hankkittua helpolla.	A bad habit is easily acquired.
 1564	vauhti	Vauhdilla!	Quick!
 1565		Vauhtia!	Hurry!
-1566		Vauhtia.	Speed up.
+1566		Vauhtia, mennään.	Come on, let's go.
 1567	viesti	Kiitos viestistäsi.	Thanks for your message.
 1568		Tom tahtoi lähettää viestin.	Tom wanted to send a message.
 1569		Kuulin viestin.	I heard the message.
@@ -1585,7 +1585,7 @@
 1584		”Rakastatko sinä minua?” ”Tietysti rakastan.”	"Do you love me?" "Of course I do."
 1585	upea	Upeaa!	Terrific!
 1586		Minä katsoin eilen upean elokuvan.	I watched a great movie yesterday.
-1587		Upeaa.	Fantastic!
+1587		Näytät upealta.	You look great.
 1588	suu	Avaa suu!	Open your mouth!
 1589		Ikävä kyllä, Tomi puhui ohi suunsa.	Unfortunately, Tom let the cat out of the bag.
 1590		Pidä suusi kiinni, tai lyön sinut maahan.	Shut up, or I'll knock you out.
@@ -1597,7 +1597,7 @@
 1596		On upeaa työskennellä täällä.	It's really great to work here.
 1597	kiittää	Kiitti!	Thanks!
 1598		En voi kiittää sinua tarpeeksi.	I can't thank you enough.
-1599		Kiitti.	Thanks.
+1599		Kiitän sinua.	I thank you.
 1600	aiemmin	Aiemmin.	Supra.
 1601		Mikset soittanut aiemmin?	Why didn't you call me earlier?
 1602		Mikset kertonut tuota minulle aiemmin?	Why didn't you tell me that before?
@@ -1624,7 +1624,7 @@
 1623		Onko sinulla todisteita?	Is there any proof?
 1624	tervetuloa	Tervetuloa!	Welcome.
 1625		Tervetuloa kotiin, Tom. Meillä oli sinua ikävä.	Welcome back, Tom. We've missed you.
-1626		Tervetuloa.	Welcome.
+1626		Tervetuloa takaisin.	Welcome back.
 1627	herätä	Herää!	Wake up!
 1628		Äiti herää aiemmin kuin kukaan muu.	My mother gets up earlier than anyone else.
 1629		Herään kuudelta.	I get up at six.
@@ -1633,7 +1633,7 @@
 1632		Voinko vaihtaa huonetta?	Could I change rooms?
 1633	viitsiä	Älä viitsi!	No way!
 1634		Älkää viitsikö!	Let it go!
-1635		Älä viitsi.	Come on.
+1635		Älä viitsi, mennään.	Come on, let's go.
 1636	kone	Kone lähtee klo 17.30.	The plane departs at 5:30 PM.
 1637		Sellainen kone on vielä keksittävä.	That kind of machine is yet to be invented.
 1638		Koneesi ei lähde vielä tuntiin.	Your plane doesn't leave for an hour.
@@ -1692,8 +1692,8 @@
 1691		Kukaan ei ansaitse tuollaista.	Nobody deserves that.
 1692		En voi kuvitella tuollaista elämää.	I can't imagine living like that.
 1693	heittää	Heittäkää.	Throw.
-1694		Heittäkää!	Feck!
-1695		Heitti henkensä.	He kicked the bucket.
+1694		Heitti henkensä.	He kicked the bucket.
+1695		Heitän sinut kotiin.	I'll give you a ride home.
 1696	maata	Hän makaa pomonsa kanssa.	She sleeps with her boss.
 1697		Mitä sinä oikein tarkoitat, ”makasit hänen kanssaan”?	What do you mean, you slept with her?
 1698		Tom on jo käynyt maaten.	Tom has already gone to bed.
@@ -1776,8 +1776,8 @@
 1775		Tomilla ei ole mikään kiire myydä autoaan.	Tom is in no hurry to sell his car.
 1776		Miksi sinulla on tuollainen kiire?	Why are you in such a hurry?
 1777	onneksi	Onneksi olkoon!	Congratulations!
-1778		Onneksi olkoon.	Congratulations.
-1779		Onneksi löysimme teidät.	I'm glad we found you.
+1778		Onneksi löysimme teidät.	I'm glad we found you.
+1779		Onneksi löysimme sinut.	I'm glad we found you.
 1780	valo	Panin valot päälle.	I turned on the lights.
 1781		Laita valot päälle. En näe mitään.	Turn on the light. I can't see anything.
 1782		Ei ollut valoa.	There was no light.
@@ -1917,8 +1917,8 @@
 1916		Hän on varmasti onnellisempi mentyään uudestaan naimisiin.	He must be happier now after having remarried.
 1917		Siitä on jo kymmenen vuotta, kun menimme naimisiin.	It is already ten years since we got married.
 1918	sääntö	Seuraa sääntöjä!	Follow the rules.
-1919		Seuratkaa sääntöjä!	Follow the rules.
-1920		Hittoon säännöt: minulla on rahaa!	Screw the rules; I have money!
+1919		Hittoon säännöt: minulla on rahaa!	Screw the rules; I have money!
+1920		Seuratkaa sääntöjä!	Follow the rules.
 1921	asiakas	Olen asiakas.	I'm a client.
 1922		Muutama asiakas on juuri kävellyt sisään kauppaan.	A few customers have just walked into the store.
 1923		"Asiakkaamme ovat Taiwanissa", selitti Tom.	"Our customers are in Taiwan", explained Tom.
@@ -2241,13 +2241,13 @@
 2240		Meidän täytyy keksiä keino, jolla estämme Tomia näkemästä Maria.	We have to figure out a way to keep Tom from seeing Mary.
 2241		Hän on muuttunut paljon sitten viime näkemän.	He changed a lot since the last time.
 2242	kohde	Mikä on kohteena?	What's the destination?
-2243		Näkemiin.	Bye.
-2244		Haluan sanoa näkemiin.	I want to say goodbye.
+2243		Haluan sanoa näkemiin.	I want to say goodbye.
+2244		Näkemiin. Tapaan sinut sopimaamme aikaan.	Goodbye. I'll see you at the time we agreed on.
 2245	kaukana	Pysy kaukana!	Stay away!
-2246		Pysy kaukana.	Keep clear.
-2247		Pysykää kaukana.	Keep clear.
+2246		Pysykää kaukana.	Keep clear.
+2247		Pysy kaukana minusta!	Keep away from me.
 2248	alus	Kuinka kaukana uskot tuon aluksen olevan?	How far away do you think that ship is?
-2249		Pysy kaukana minusta!	Keep away from me.
+2249		Asut liian kaukana.	You live too far away.
 2250		Miksi he seisovat tuolla kylmässä?	Why are they standing there in the cold?
 2251	tapaaminen	Olen onnellinen tapaamisestamme.	I'm happy to see you.
 2252		Emme voi siirtää tapaamista.	We can't postpone the meeting.
@@ -2311,7 +2311,7 @@
 2310		Jätä kamerani rauhaan.	Leave my camera alone.
 2311	siirtyä	Siirry.	Move over.
 2312		Siirtykää.	Move.
-2313		Siirry!	Move!
+2313		Siirrytään tuohon pöytään.	Let's move over to that table.
 2314	entinen	Onko tuo entinen vaimosi?	Is that your ex-wife?
 2315		Tom on taas yhdessä entisen vaimonsa kanssa.	Tom is back with his ex-wife.
 2316		Mari on Tomin entinen vaimo.	Mary is Tom's ex-wife.
@@ -2416,7 +2416,7 @@
 2415		”Onko tämä joku vitsi?” ”Tietysti se on vitsi!”	"Is this a joke?" "Of course it's a joke!"
 2416	jaksaa	Jaksa vielä!	Hang on!
 2417		Jaksakaa vielä!	Hang on!
-2418		Jaksa vielä.	Hang on.
+2418		En jaksanut pitkään.	I didn't last long.
 2419	vuoro	Odottakaa vuoroanne.	Wait until your turn comes.
 2420		Odota vuoroasi.	Wait until your turn comes.
 2421		Odotan vuoroani.	I am waiting my turn.
@@ -2596,7 +2596,7 @@
 2595		Oletko raskaana?	Are you pregnant?
 2596	joulu	Hyvää joulua.	I wish you a Merry Christmas.
 2597		Hyvää huomenta, herra! Hyvää joulua teille!	Good morning, sir! A merry Christmas to you!
-2598		Hyvää joulua!	Merry Christmas!
+2598		On joulu.	It's Christmas.
 2599	kilometri	Tänään kävelin 13 kilometriä.	Today I walked thirteen kilometers.
 2600		Se on noin kahdeksan kilometriä.	It's about five miles.
 2601		Se on noin kahdeksan kilometrin päässä.	It's about 8 kilometers away.
@@ -2760,11 +2760,11 @@
 2759		Uskotteko kohtaloon?	Do you believe in destiny?
 2760		Kuolema on kaikkien kohtalo.	Death is everyone's fate.
 2761	seis	Seis!	Stop!
-2762		Seis.	Stop.
-2763		Seis siihen paikkaan!	Stop there.
+2762		Seis siihen paikkaan!	Stop there.
+2763		Hänen kohtalonsa oli kuolla nuorena.	It was her fate to die young.
 2764	pistää	Pistäkää vauhtia, tyypit.	Hurry up, guys.
 2765		Pistitkö oven kiinni?	Did you close the door?
-2766		Hänen kohtalonsa oli kuolla nuorena.	It was her fate to die young.
+2766		Hän veti aseensa esiin ja sanoi:	She drew her gun and said:
 2767	kortti	Pelataan korttia.	Let's play cards.
 2768		Sitten sinun pitää vain täyttää tämä kortti.	Then you just have to fill out this card.
 2769		Sitten teidän pitää vain täyttää tämä kortti.	Then you just have to fill out this card.
@@ -2809,7 +2809,7 @@
 2808		Historia kiinnostaa minua.	I'm interested in history.
 2809	amerikka	Luen kirjaa Amerikan historiasta.	I am reading a book on the history of the Americas.
 2810		Tomi tietää paljon Amerikan historiasta.	Tom knows a lot about American history.
-2811		Rukoile!	Pray!
+2811		Rukoilkaamme.	Let's all pray together.
 2812	pyhä	Hyviä pyhiä!	Happy Holidays.
 2813		Hyvät pyhät!	Happy Holidays.
 2814		Hän lupasi pyhästi itselleen, ettei koskaan tee sitä uudelleen.	She pledged herself never to do it again.
@@ -2923,7 +2923,7 @@
 2922		Mikä on maailman korkein rakennus?	What's the tallest building in the world?
 2923	napata	Napataan heidät.	Let's get them.
 2924		Napatkaa hänet.	Catch him.
-2925		Napatkaa hänet!	Get him!
+2925		Napatkaa tuo.	Grab that.
 2926	äkkiä	Äkkiä!	Quick!
 2927		Se kaikki on tapahtumassa niin äkkiä.	It's all happening so fast.
 2928		Hän pysähtyi äkkiä.	He suddenly stopped.
@@ -2952,8 +2952,8 @@
 2951		Hän saa korkeaa palkkaa.	She gets a high salary.
 2952		Hänen palkkansa on todella korkea.	Her salary is very high.
 2953	hyvästi	Hyvästi!	Goodbye!
-2954		Hyvästi.	Farewell.
-2955		Hän sanoi hyvästit.	She said goodbye.
+2954		Hän sanoi hyvästit.	She said goodbye.
+2955		Olen tullut sanomaan hyvästi.	I've come to say goodbye.
 2956	lauantai	Tänään on lauantai.	It's Saturday today.
 2957		Ei sinulla sattuisi olemaan vielä viime lauantain lehteä?	I don't suppose you'd still have last Saturday's paper?
 2958		Menen kouluun lauantaina.	I go to school on Saturday.
@@ -3426,8 +3426,8 @@
 3425		Sepä vasta mielenkiintoista.	That is intriguing.
 3426		Sepä vasta olisi mielenkiintoista.	Now that'll be interesting.
 3427	pako	Pako.	Escape.
-3428		Pako!	Escape!
-3429		En pääse pakoon.	I can't get away.
+3428		En pääse pakoon.	I can't get away.
+3429		Pieni koira yritti pakoon.	The small dog tried to get away.
 3430	pitkälle	Nyt menet liian pitkälle!	You're going too far.
 3431		Dollarilla ei pääse kovinkaan pitkälle nykyään.	A dollar does not go very far these days.
 3432		Kuinka pitkälle se meni?	How far did it go?
@@ -3531,11 +3531,11 @@
 3530		Tämä on naurettavaa.	This is ridiculous.
 3531		Kuulostan luultavasti naurettavalta.	I probably sound ridiculous.
 3532	varovasti	Varovasti!	Careful!
-3533		Varovasti.	Caution.
-3534		Aja varovasti.	Drive safely.
+3533		Aja varovasti.	Drive safely.
+3534		Ole kiltti ja aja varovasti.	Drive safely.
 3535	repiä	Tomi repi kirjeen.	Tom tore up the letter.
-3536		Ole kiltti ja aja varovasti.	Drive safely.
-3537		Tuo on naurettava ajatus.	That's a ridiculous idea.
+3536		Tuo on naurettava ajatus.	That's a ridiculous idea.
+3537		Hänen tarinansa oli liian naurettava, että kukaan olisi uskonut sitä.	His story was too ridiculous for anyone to believe.
 3538	riippua	Se riippuu.	It depends.
 3539		Se riippuu sinusta.	It is up to you.
 3540		Kaikki riippuu siitä.	Everything depends on it.
@@ -3603,8 +3603,8 @@
 3602		Harrastaisitko seksiä minun kanssani miljoonasta dollarista?	Would you have sex with me for a million dollars?
 3603		Oletko koskaan harrastanut seksiä?	Have you ever had sex?
 3604	jep	Jep!	Yes!
-3605		Jep.	Yep.
-3606		Myös naiset haluavat harrastaa seksiä.	Women want to have sex too.
+3605		Myös naiset haluavat harrastaa seksiä.	Women want to have sex too.
+3606		Me emme harrasta enää seksiä.	We don't have sex anymore.
 3607	reilu	Olen reilu.	I'm fair.
 3608		Ole reilu.	Be fair.
 3609		Et ollut reilu.	You weren't fair.
@@ -4270,7 +4270,7 @@
 4269		Olet aviomies aviomiehellesi.	You are a husband to your husband.
 4270	puolustaa	Puolustakaa itseänne.	Defend yourselves.
 4271		Puolusta itseäsi.	Defend yourself.
-4272		Puolusta itseäsi!	Defend yourself!
+4272		Hän puolusti itseään.	She defended herself.
 4273	syytön	Olen syytön.	I'm innocent.
 4274		Tomi sanoi tuomarille olevansa syytön.	Tom told the judge that he was innocent.
 4275		Olen syytön mies.	I'm an innocent man.
@@ -4329,8 +4329,8 @@
 4328		Tämä kivi painaa viisi tonnia.	This stone weighs five tons.
 4329		Onko sinulla meille jotain kerrottavaa?	Is there anything you want to tell us?
 4330	perääntyä	Peräänny.	Step back.
-4331		Peräänny!	Back up!
-4332		Perääntykää.	Retire.
+4331		Perääntykää.	Retire.
+4332		Heidät pakotettiin perääntymään.	They were forced to withdraw.
 4333	kahdesti	Olen yrittänyt itsemurhaa kahdesti.	I've attempted suicide twice.
 4334		Et voi astua samaan virtaan kahdesti.	You cannot step into the same river twice.
 4335		Soitin Tomille kahdesti.	I called Tom twice.
@@ -4357,10 +4357,10 @@
 4356		Ken miekkaan tarttuu, se miekkaan kaatuu.	All those who take up the sword shall perish by the sword.
 4357	kiinnostava	Kiinnostavaa.	That's interesting.
 4358		Tämä kirja ei ole vähääkään kiinnostava.	This book isn't interesting at all.
-4359		Kiinnostavaa!	Interesting!
+4359		Kiinnostava!	Interesting!
 4360	de	Asun Rio de Janeirossa.	I live in Rio de Janeiro.
-4361		Kiinnostava!	Interesting!
-4362		Kerrot kiinnostavia tarinoita.	You tell us interesting stories.
+4361		Kerrot kiinnostavia tarinoita.	You tell us interesting stories.
+4362		Se olisi kiinnostavaa.	It would be interesting.
 4363	laskeutua	Laskeudu.	Get down.
 4364		Laskeutukaa.	Get down.
 4365		Se laskeutui!	Touchdown!
@@ -4416,8 +4416,8 @@
 4415		Haistatko tuon hajun?	Can you smell that?
 4416		Voitto on niin lähellä, että voin melkein haistaa sen.	Victory is so close, I can almost taste it.
 4417	laiton	Se on laitonta!	It's illegal!
-4418		Se on laitonta.	That's illegal.
-4419		Onko tuo laitonta?	Is that illegal?
+4418		Onko tuo laitonta?	Is that illegal?
+4419		Tämä on laitonta.	This is illegal.
 4420	pitkin	Kävelimme rantaa pitkin.	We walked along the beach.
 4421		Hän käveli rantaa pitkin.	He walked along the shore.
 4422		Liikkeitä on pitkin katua.	There are stores along the street.
@@ -4569,8 +4569,8 @@
 4568		John käänsi selkänsä yhtiölle ja perusti oman.	John turned his back on the company and started on his own.
 4569		Kaupunki perustettiin vuonna 573.	The city was founded in 573.
 4570	perkele	Perkele!	Fuck!
-4571		Perkele.	Damn.
-4572		Vittu perkele!	Fucking damn it!
+4571		Vittu perkele!	Fucking damn it!
+4572		Tämä koulu perustettiin vuonna 1970.	This school was founded in 1970.
 4573	etelä	Etelään.	Southward.
 4574		Etelää kohti.	Southward.
 4575		Asuntoni ikkunat ovat etelään päin, joten on hirveän kuuma.	My apartment windows face south, so it's super hot.
@@ -4746,8 +4746,8 @@
 4745		Rakastan sinua sydämeni pohjasta.	I love you from the bottom of my heart.
 4746		Minä kiitän sinua sydämeni pohjasta.	I thank you from the bottom of my heart.
 4747	moi	Moi!	Hello!
-4748		Moi.	Hey.
-4749		Moi tytöt!	Hello, girls.
+4748		Moi tytöt!	Hello, girls.
+4749		Moi tyypit.	Hi, guys.
 4750	peloissaan	Olemme peloissamme.	We're afraid.
 4751		Olin peloissani.	I was frightened.
 4752		Olemme kaikki peloissamme.	We're all scared.
@@ -4816,7 +4816,7 @@
 4815		Odotin häntä tunnin verran.	I waited for her for one hour.
 4816	lukita	Lukitse ovi!	Lock the door!
 4817		Unohdin vahingossa lukita varaston.	I forgot to lock the storeroom.
-4818		Lukitse ovi.	Lock the door.
+4818		Lukitse ovet.	Lock the doors.
 4819	palvella	Palveltu?	Served?
 4820		Sinua täällä palvelevat ihmiset ovat erittäin ystävällisiä.	People who wait on you here are very friendly.
 4821		Tuo on se tyttö, joka eilen palveli minua kaupassa.	That is the girl who waited on me in the shop yesterday.
@@ -4857,8 +4857,8 @@
 4856		Koko kylä tuli toivottamaan hänet tervetulleeksi.	The whole village came out to welcome him.
 4857		Toivotan tervetulleiksi juhlaan kaikki, jotka haluavat tulla.	We will welcome whoever wants to come to the party.
 4858	pelleillä	Älä pelleile!	Don't mess around!
-4859		Älä pelleile.	Don't mess around.
-4860		Lapsena meitä kiellettiin pelleilemästä.	As children, we are forbidden from messing around.
+4859		Lapsena meitä kiellettiin pelleilemästä.	As children, we are forbidden from messing around.
+4860		Mun kanssa ei vittu pelleillä!	Don't fuck with me!
 4861	erinomainen	Erinomaista!	Excellent!
 4862		Professori vaatii erinomaista työtä oppilailtaan.	The professor requires excellent work of his students.
 4863		Olin erinomaisella tuulella.	I was in excellent spirits.
@@ -5008,19 +5008,19 @@
 5007		Pitele palloa molemmilla käsillä.	Hold the ball with both hands.
 5008	kusi	Nyt ollaan kusessa!	Now we're screwed!
 5009		Me ollaan kusessa.	We're screwed.
-5010		Nyt ollaan kusessa.	We're in trouble now.
+5010		Nyt me ollaan kusessa.	Now we're in trouble.
 5011	tervehtiä	Hän tervehti minua hymyillen.	She greeted me with a smile.
 5012		Hän ei edes tervehtinyt minua.	He didn't even say hello.
 5013		En tervehtinyt sinua, koska pidin sinua jonain muuna.	I didn't greet you because I mistook you for somebody else.
 5014	haastaa	Haastan sinut oikeuteen.	I'll sue you.
 5015		Tomi haastoi riitaa.	Tom was belligerent.
-5016		Haastan sinut oikeuteen!	I'll sue you.
+5016		Minut on haastettu oikeuteen.	I've been subpoenaed.
 5017	punta	Kuva maksaa kymmenen puntaa.	The price of the picture is 10 pounds.
 5018		Missä voin vaihtaa dollarini puntiin?	Where can I exchange my dollars for pounds?
-5019		Minut on haastettu oikeuteen.	I've been subpoenaed.
+5019		Minä haastan sinut oikeuteen.	I will sue you.
 5020	kasa	Kasaa itsesi!	Get a grip!
 5021		Minulla on kasapäin töitä tehtävänä ennen kuin voin mennä kotiin.	I have a load of work to do before I can go home.
-5022		Minä haastan sinut oikeuteen.	I will sue you.
+5022		Miksi haluaisin haastaa sinut oikeuteen?	Why would I want to sue you?
 5023	rohkea	Oletpa rohkea.	You've got a lot of guts.
 5024		Se oli rohkea veto.	That was a very bold move.
 5025		Ole rohkea.	Have courage.
@@ -5041,7 +5041,7 @@
 5040		Elämme kurjia aikoja, tiedän sen.	These are hard times, I know.
 5041	oi	Oi! Upeaa!	Oh! Marvelous!
 5042		Oi voi!	Ah, me!
-5043		Oi voi…	Oh boy...
+5043		Oi, tiedätkö mitä?	Oh, you know what?
 5044	kiina	Puhutko kiinaa?	Do you speak Chinese?
 5045		Mikä tekee minuun suurimman vaikutuksen Kiinassa on kiinalainen ruoka.	What impresses me the most about China is Chinese food.
 5046		Tämä Yhdysvaltain lippu on valmistettu Kiinassa.	This American flag was made in China.
@@ -5113,7 +5113,7 @@
 5112		Eurooppa ei ole maa.	Europe is not a country.
 5113	puisto	Menen puistoon.	I will go to the park.
 5114		Puisto ei ole turvallinen yöllä.	The park's not safe at night.
-5115		Oletko koskaan harrastanut seksiä puistossa?	Have you ever had sex in a public park?
+5115		Lontoossa on suuri määrä puistoja.	There are a lot of parks in London.
 5116	vitsailla	Vitsailet!	You're joking!
 5117		Voi kunpa vitsailisinkin.	I wish I was kidding.
 5118		Vitsailette!	You're joking!
@@ -5125,7 +5125,7 @@
 5124		Kaikkialla on väkivaltaa.	There's violence everywhere.
 5125	tanssi	Tanssi.	Dance.
 5126		Tomi tanssi ilosta.	Tom danced with joy.
-5127		Tanssi!	Dance!
+5127		En tanssi.	I don't dance.
 5128	vakavasti	Puhutaan vakavasti tulevaisuudestasi.	Let's have a serious talk about your future.
 5129		Otan työni vakavasti.	I'm serious about my job.
 5130		Äitini on vakavasti sairas.	My mother is seriously ill.
@@ -5206,7 +5206,7 @@
 5205		Se ei ole vakava synti.	It's not a serious sin.
 5206	onnittelu	Onnittelut!	Congratulations!
 5207		Onnitteluni!	Congratulations!
-5208		Onnittelut.	Congratulations.
+5208		Haluan panna sinua perseeseen.	I want to fuck you in the ass.
 5209	lukema	Jatka lukemista.	Keep reading.
 5210		Tom allekirjoitti sopimuksen lukematta sitä.	Tom signed the contract without reading it.
 5211		Rakastan lukemista.	I love reading.
@@ -5218,7 +5218,7 @@
 5217		Ostan kaikki vaatteeni netistä.	I buy all my clothes online.
 5218	nappa	Nappaa hänet!	Get him!
 5219		Nappaa varas!	Get the thief!
-5220		Nappaa hänet.	Grab him.
+5220		Nappaa tuo.	Grab that.
 5221	kumpikaan	En halua kumpaakaan.	I don't want either of them.
 5222		Emme kumpikaan uskaltaneet puhua.	We were both afraid to talk.
 5223		Kumpikaan heistä ei osallistunut kokoukseen.	Neither of them was present at the meeting.
@@ -5268,8 +5268,8 @@
 5267		Tomi soitti välittömästi ambulanssin.	Tom immediately called an ambulance.
 5268		Soita ambulanssi!	Call an ambulance.
 5269	päästävä	Minun on päästävä takaisin Bostoniin.	I have to get back to Boston.
-5270		Soita ambulanssi.	Call an ambulance.
-5271		Soittakaa ambulanssi.	Call an ambulance.
+5270		Soittakaa ambulanssi.	Call an ambulance.
+5271		Tarvitsetko ambulanssia?	Do you need an ambulance?
 5272	vaikuttava	Vaikuttavaa!	Chapeau!
 5273		Suunnitelmani oli erittäin vaikuttava.	My plan was very effective.
 5274		Hänen puheensa oli todella vaikuttava. Sinun olisi pitänyt olla siellä.	His speech was very impressive. You should have been there.
@@ -5364,11 +5364,11 @@
 5363		Haluaisin vuokrata veneen.	I'd like to hire a boat.
 5364		Haluaisimme vuokrata veneen.	We'd like to hire a boat.
 5365	nero	Olen nero.	I'm a genius.
-5366		Olen nero!	I'm a genius!
-5367		Mikä nero!	What a genius!
+5366		Mikä nero!	What a genius!
+5367		Sinä olet nero.	You are a genius.
 5368	havaita	Sinut on havaittu.	You've been spotted.
-5369		Sinä olet nero.	You are a genius.
-5370		Hän on nero.	He is a genius.
+5369		Hän on nero.	He is a genius.
+5370		Me olemme neroja.	We're geniuses.
 5371	varsinkin	"Kaikki tekevät virheitä..." "Varsinkin ääliöt!"	"Everyone makes mistakes." "Especially idiots!"
 5372		Joka päivä on edellistä parempi. Tämä varsinkin.	Each day is better than the last. This day especially.
 5373		Haluan vuokrata taloni.	I want to rent out my house.
@@ -5500,7 +5500,7 @@
 5499		Olen hyvin kiitollinen avustasi.	I am very grateful for your help.
 5500	julkaista	Kirja julkaistiin 1689.	The book was published in 1689.
 5501		Älä julkaise kännikuvia Facebookissa tai Twitterissä.	Don't post drunk pictures on Facebook or Twitter.
-5502		Suuri määrä kirjoja julkaistaan joka vuosi.	A great number of books are published every year.
+5502		Milloin elokuva julkaistaan?	When will the film be released?
 5503	ehdotus	Hylkään ehdotuksesi.	I spurn your offer.
 5504		Ehdotuksesi on rohkea ja mielenkiintoinen.	Your suggestion is bold and interesting.
 5505		Sepä on mielenkiintoinen ehdotus. Harkitsen sitä.	That's an interesting proposal. I'll think about it.
@@ -5746,7 +5746,7 @@
 5745		Tänään minä siivoan sinun makuuhuoneesi.	I'm going to clean your bedroom today.
 5746	leffa	Mennäänkö leffaan?	Shall we go to the cinema?
 5747		Mennään leffaan!	Let’s go to the movies!
-5748		Mennään leffaan.	Let's go to the movies.
+5748		Käyn usein leffassa.	I often go to the movies.
 5749	hermostunut	Oletko hermostunut?	Are you nervous?
 5750		Kaikki katsoivat ympärilleen hermostuneina.	Everybody looked around nervously.
 5751		Olin innoissani ja hermostunut samaan aikaan.	I was excited and nervous at the same time.
@@ -6171,8 +6171,8 @@
 6170		Haluan sinun tietävän, että voimme lakata huolehtimasta.	I want you to know we can stop worrying.
 6171		He lakkasivat itkemästä.	They stopped crying.
 6172	hymy	Hymyä!	Smile.
-6173		Hymyä.	Please smile.
-6174		Älkää hymyilkö.	Don't smile.
+6173		Älkää hymyilkö.	Don't smile.
+6174		Hymy levisi hänen kasvoilleen.	A smile spread across her face.
 6175	oksentaa	Oksensin.	I threw up.
 6176		Tom oli niin hermostunut, että hän melkein oksensi.	Tom was so nervous that he almost threw up.
 6177		Oksensin viime yönä.	Last night I threw up.
@@ -6312,11 +6312,11 @@
 6311		Saksa on tunnettu oluestaan.	Germany is famous for its beer.
 6312		Mistä se on tunnettu?	What is it famous for?
 6313	potkia	Hän potkii minua.	He kicks me.
-6314		Hän potkii minua!	He's kicking me!
-6315		Älä potki koiraa!	Don't kick the dog!
+6314		Älä potki koiraa!	Don't kick the dog!
+6315		Älkää potkiko koiraa!	Don't kick the dog!
 6316	aitoa	Se ei ollut aitoa rakkautta.	It wasn't real love.
-6317		Älkää potkiko koiraa!	Don't kick the dog!
-6318		Älkää potkiko koiraa.	Don't kick the dog.
+6317		Älä potki sitä koiraa!	Don't kick the dog!
+6318		Älkää potkiko sitä koiraa!	Don't kick the dog!
 6319	tilalle	Kone laskeutui isäni tilalle.	The plane landed on my dad's farm.
 6320		Joko sinun tai minun täytyy mennä hänen tilalleen.	Either you or I must go in his place.
 6321		Mistä hän on tunnettu?	What is he famous for?
@@ -6358,7 +6358,7 @@
 6357		Rakkaus on vahvempi kuin kuolema.	Love is stronger than death.
 6358	hiljaisuus	Hiljaisuutta!	Silence!
 6359		Hiljaisuus.	Silence.
-6360		Hiljaisuutta.	Silence.
+6360		Hiljaisuutta, pyydän.	Order, please.
 6361	omituinen	Miten omituista!	How strange!
 6362		Onpa omituista!	How strange!
 6363		Sepä omituista.	That's weird.
@@ -6366,8 +6366,8 @@
 6365		Tämä maalaus on hyvä kopio alkuperäisestä.	This painting is a good copy of the original.
 6366		Kuka maalasi tämän maalauksen?	Who painted this painting?
 6367	pahus	Pahus.	Damn.
-6368		Pahus!	Damn!
-6369		Hän omistaa monia arvokkaita maalauksia.	He has quite a few valuable paintings.
+6368		Hän omistaa monia arvokkaita maalauksia.	He has quite a few valuable paintings.
+6369		Maalauksesi ovat kauniita.	Your paintings are beautiful.
 6370	synnyttää	Valheet synnyttävät valheita.	Lies beget lies.
 6371		Valheet synnyttävät lisää valheita.	Lies beget more lies.
 6372		Pahaksi ei synnytä vaan opitaan.	You're not born evil; you learn how to be evil.
@@ -6607,7 +6607,7 @@
 6606		Olen täysin onneton ranskassa.	I'm useless at French.
 6607	läheltä	Läheltä piti.	That was a close shave.
 6608		Katso läheltä.	Watch closely.
-6609		Läheltä piti!	Close!
+6609		Läheltä piti etten jäänyt auton alle.	I was nearly run over by a car.
 6610	näytelmä	Monelta näytelmä alkaa?	What time does the play start?
 6611		Se näytelmä oli suosittu.	That play was popular.
 6612		En ole koskaan kirjoittanut näytelmää.	I have never written a play.
@@ -6963,11 +6963,11 @@
 6962		On luonnollista että ajattelet niin.	It's natural for you to think so.
 6963		Tein sen, mikä tuntui luonnolliselta minulle.	I did what felt natural to me.
 6964	älä	Elä.	Live.
-6965		Elä!	Live!
-6966		Elä tässä päivässä.	Seize the day.
+6965		Elä tässä päivässä.	Seize the day.
+6966		Et elä ikuisesti.	You can't live forever.
 6967	helpottaa	Haluan jotain lääkettä helpottamaan kipua.	I need some medicine to kill the pain.
-6968		Et elä ikuisesti.	You can't live forever.
-6969		Kukaan ei elä ikuisesti.	We shall all die some day.
+6968		Kukaan ei elä ikuisesti.	We shall all die some day.
+6969		Elä ja jätä eloon.	Live and let live.
 6970	välinen	Pidäthän tämän meidän välisenä tietona.	Please keep this secret.
 6971		Mikä on politiikan ja sodan välinen suhde?	What is the relationship between politics and war?
 6972		Oletko unohtanut unelmien ja todellisuuden välisen eron?	Have you forgotten the difference between dreams and reality?
@@ -7282,7 +7282,7 @@
 7281		Kenkäsi eivät ole oikean kokoiset.	Your shoes aren't the right size.
 7282	moka	Mun moka!	My mistake!
 7283		Minun mokani!	My mistake!
-7284		Minun mokani.	My mistake.
+7284		Älä mokaa sitä!	Don't fuck it up!
 7285	naurattaa	Vitsisi eivät naurata.	Your jokes aren't funny.
 7286		Minua ei naurata.	I don't feel like laughing.
 7287		Mikä sinua naurattaa?	What are you laughing at?
@@ -7338,14 +7338,14 @@
 7337		Natsi tappoi juutalaisen.	A Nazi killed a Jew.
 7338		Natsit polttivat kirjoja.	The Nazis burned books.
 7339	paskapuhe	Paskapuhetta!	That's bullshit!
-7340		Paskapuhetta.	Bullshit.
-7341		Minä en ole natsi!	I'm not a Nazi!
+7340		Minä en ole natsi!	I'm not a Nazi!
+7341		Saanko vaivata teitä yhdellä pyynnöllä?	May I bother you with a request?
 7342	ollut	Hän vakuutti olleensa oikeassa.	She declared that she was right.
 7343		Vain 764 laivalla olleesta 1962:sta selviytyi.	Only 764 of the ship's 1,962 passengers and crew survived.
 7344		Tom sanoi olleensa luonasi eilen iltapäivällä.	Tom said he was at your house yesterday afternoon.
 7345	gary	Gary tulee olleeksi Japanissa kuusi vuotta seuraavassa kuussa.	Gary will have been in Japan for six years next month.
 7346		Luulin, että sanoit olleesi syntynyt Australiassa.	I thought you said you were born in Australia.
-7347		Saanko vaivata teitä yhdellä pyynnöllä?	May I bother you with a request?
+7347		Tomi on koukussa tupakkaan.	Tom's hooked on cigarettes.
 7348	väkivaltainen	Maailma on väkivaltaisten.	The world belongs to the violent.
 7349		Tomilla on väkivaltainen luonne.	Tom has a violent temper.
 7350		En ole väkivaltainen ihminen.	I'm not a violent person.
@@ -7353,8 +7353,8 @@
 7352		Tomi on väkivaltainen.	Tom's violent.
 7353		Oliko Tomi koskaan väkivaltainen?	Was Tom ever violent?
 7354	legenda	Se on paikallinen legenda.	It's a local legend.
-7355		Tomi on koukussa tupakkaan.	Tom's hooked on cigarettes.
-7356		Prinssi luuli, että lohikäärme oli syönyt nuoren tytön.	The prince thought the young girl had been eaten by a dragon.
+7355		Prinssi luuli, että lohikäärme oli syönyt nuoren tytön.	The prince thought the young girl had been eaten by a dragon.
+7356		Täällä on lohikäärmeitä.	There are dragons here.
 7357	ällöttävä	Ällöttävää!	Gross!
 7358		Se oli ällöttävää.	It was icky.
 7359		Tuo on ällöttävää.	That's icky.
@@ -7369,7 +7369,7 @@
 7368		Tämä on todella ällöttävä.	This is really gross.
 7369	väsyttää	Väsyttää!	I'm tired.
 7370		Minua väsyttää.	I'm tired.
-7371		Minua väsyttää!	I am tired!
+7371		Mua väsyttää!	I'm tired.
 7372	jalo	Me kaikki nousimme jaloillemme yhtä aikaa.	We all stood up at once.
 7373		Tomi nousi jaloilleen.	Tom rose to his feet.
 7374		Tomi pääsi jaloilleen.	Tom got to his feet.
@@ -7621,10 +7621,10 @@
 7620		Minä en kerro hänestä kellekään.	I won't tell anyone about him.
 7621	ampuminen	Lopeta ampuminen!	Stop shooting!
 7622		Lopettakaa ampuminen!	Stop shooting!
-7623		Lopeta ampuminen.	Stop shooting.
+7623		Taas yksi ampuminen ja vielä yksi ystävä on mennyt.	Another shooting and another friend's gone.
 7624	viidakko	Mikä viidakko!	What a jungle!
 7625		Leijona on viidakon kuningas.	The lion is the king of the jungle.
-7626		Lopettakaa ampuminen.	Stop shooting.
+7626		Tom oli kaupungin toisella laidalla ampumisen aikana.	Tom was on the other side of town at the time of the shooting.
 7627	urhea	Olet hyvin urhea.	You are very brave.
 7628		En ole urhea.	I'm not brave.
 7629		Hän oli urhea sotilas.	He was a brave soldier.
@@ -7666,7 +7666,7 @@
 7665		Tarkistimme sen asiakirjan uudelleen.	We checked the document again.
 7666	irrottaa	Irrottakaa hänestä!	Let him go!
 7667		Irrottakaa hänet!	Release him!
-7668		Irrottakaa hänet.	Let her go.
+7668		Onko sinulla irroittaa minulle muutama minuutti aikaa?	Could you spare me a few minutes?
 7669	jäämä	Voisin määrätä sinut jäämään.	I could order you to stay.
 7670		Me emme ole jäämässä.	We're not staying.
 7671		Hän rukoili minua jäämään.	He begged me to stay.
@@ -7905,8 +7905,8 @@
 7904		Muodostakaa piiri ja ottakaa toisianne käsistä.	Make a circle and hold hands.
 7905		Pääministeri ei pystynyt muodostamaan hallitusta.	The prime minister was unable to form a cabinet.
 7906	jee	Jee.	Great.
-7907		Jee!	Yippee!
-7908		Pääministeri ei saanut muodostettua hallitusta.	The prime minister was unable to form a cabinet.
+7907		Pääministeri ei saanut muodostettua hallitusta.	The prime minister was unable to form a cabinet.
+7908		Onko Tom yhtään hullumpi ranskassa?	Is Tom any good at French?
 7909	puhella	Puhelimesi soi.	Your phone is ringing.
 7910		Te vastaatte puhelimiin.	You'll be answering the phones.
 7911		Puhelimesi soi, vastaisitko siihen?	Your phone is ringing. Answer it, please.
@@ -7954,7 +7954,7 @@
 7953		Tuoreet hedelmät ovat hyväksi terveydelle.	Fresh fruit is good for the health.
 7954	ottamatta	Me olemme täällä kaikki lukuun ottamatta häntä.	We're all here except for him.
 7955		Tämä on uhka terveydelle.	This is a health hazard.
-7956		Terveydeksi.	Bless you.
+7956		Olen huolissani terveydestäsi.	I'm worried about your health.
 7957	fyysinen	Hänessä ei ole mitään fyysistä vikaa.	There's nothing physically wrong with her.
 7958		Lainkaan kuumetta?	Any fever?
 7959		Minulla on kuumetta.	I have a fever.
@@ -8013,14 +8013,14 @@
 8012		Tomi oli koomassa.	Tom was in a coma.
 8013		Onko Tomi koomassa?	Is Tom in a coma?
 8014	ajoitus	Hyvä ajoitus.	Nice timing.
-8015		Hyvä ajoitus!	Great timing!
-8016		Se on ajoitusvirhe.	It's an anachronism.
+8015		Se on ajoitusvirhe.	It's an anachronism.
+8016		Ajoitus on täydellinen.	The timing is perfect.
 8017	kiltisti	Ole kiltisti.	Be nice.
 8018		Jos sä et oo kiltisti, nii pukki ei tuu.	If you don't behave, Santa won't come.
-8019		Ajoitus on täydellinen.	The timing is perfect.
+8019		Heidän ajoituksensa oli täydellinen.	Their timing was impeccable.
 8020	pyörittää	Isäni pyörittää ravintolaa.	My father runs a restaurant.
 8021		Raha se maailmaa pyörittää.	Money makes the world go round.
-8022		Heidän ajoituksensa oli täydellinen.	Their timing was impeccable.
+8022		Ajoituksesi ei olisi voinut olla parempi.	Your timing couldn't be better.
 8023	mielikuvitus	Käytin mielikuvitustani.	I used my imagination.
 8024		Jätän sen mielikuvituksesi varaan.	I leave it to your imagination.
 8025		Mielikuvitus vaikuttaa elämämme jokaiseen puoleen.	Imagination affects every aspect of our lives.
@@ -8083,7 +8083,7 @@
 8082		Tervetuloa kerhoon.	Welcome to the club.
 8083	munia	Linnut munivat.	Birds lay eggs.
 8084		Kana on muninut munan.	The hen has laid an egg.
-8085		Munien maalaus on hauskaa.	Coloring eggs is fun.
+8085		Ostin munia.	I bought some eggs.
 8086	lausua	Miten nimesi lausutaan?	How do you pronounce your name?
 8087		Tomi lausuu sanoja toisinaan väärin.	Tom sometimes mispronounces words.
 8088		Lausutaanko tämä näin?	Is this how you pronounce this?
@@ -8118,11 +8118,11 @@
 8117		Tuo oli epäreilua.	That was unfair.
 8118		Se on epäreilua.	That's not fair.
 8119	potku	Potku.	Kick.
-8120		Potku!	Kick!
-8121		Hieno potku!	Nice shot!
+8120		Hieno potku!	Nice shot!
+8121		Sinä et saa potkuja.	You won't be fired.
 8122	annos	Anna mun annos.	Give me my portion.
 8123		Aina kun hän tulee tänne, hän tilaa saman annoksen.	Whenever he comes to this place, he orders the same dish.
-8124		Sinä et saa potkuja.	You won't be fired.
+8124		En haluaisi sinun saavan potkuja.	I wouldn't want you to get fired.
 8125	pysyvä	Kaikki haluavat pysyvän rauhan.	Everybody wants permanent peace.
 8126		Tuomas valehteli vannottuaan pysyvänsä totuudessa.	Tom lied under oath.
 8127		Tuleeko olemaan pysyviä vaikutuksia.	Will there be permanent effects?
@@ -8241,8 +8241,8 @@
 8240		Paljon energiaa on lukittu ytimen sisään.	A great deal of energy is locked up in the nucleus.
 8241		Se on lukittu.	It's locked.
 8242	juu	Juu!	Yes!
-8243		Juu.	Yep.
-8244		Se oli lukittu.	It was locked.
+8243		Se oli lukittu.	It was locked.
+8244		Se oli lukittuna.	It was locked.
 8245	kaukaa	Vuoret näyttävät paremmilta kaukaa katsottuna.	Mountains look better viewed from a distance.
 8246		Tomin ja Marin ystävät tulivat läheltä ja kaukaa ottamaan osaa heidän häihinsä.	Tom and Mary's friends came from far and wide to attend their wedding.
 8247		Kaukaa katsoen se näyttää pallolta.	Seen from a distance, it looks like a ball.
@@ -8826,8 +8826,8 @@
 8825		Hinnat romahtivat äskettäin.	Prices have dropped recently.
 8826		Portaat romahtivat ja hän kaatui.	The stairs collapsed and he fell.
 8827	hämmästyttävä	Hämmästyttävää.	Marvellous.
-8828		Hämmästyttävää!	Amazing!
-8829		Eikö se ole hämmästyttävää?	Isn't that amazing?
+8828		Eikö se ole hämmästyttävää?	Isn't that amazing?
+8829		Kukaan muu ei voi astua rakennukseen, koska se voi romahtaa milloin tahansa.	Nobody else can enter the building, as it could collapse at any moment.
 8830	aula	Oletko aulassa?	Are you in the lobby?
 8831		Tomin äiti jahtasi Tomia hänen juostessaan ympäri aulaa.	Tom's mother chased Tom as he ran naked around the lobby.
 8832		Tom odotti tunnin aulassa Marin asunnon ulkopuolella.	Tom waited an hour in the hallway outside Mary's apartment.
@@ -8851,7 +8851,7 @@
 8850		Hän maalaa usein maisemia.	She often paints landscapes.
 8851	oho	Oho.	Duh.
 8852		Oho join vahingossa pullon viinaa.	Oops, I accidentally drank a bottle of liquor.
-8853		Oho!	Gosh!
+8853		No oho.	Duh.
 8854	tuura	Minulla oli tuuria.	I was lucky.
 8855		Tämä on todella huonoa tuuria!	This is really bad luck!
 8856		Tomi ei voinut uskoa hyvää tuuriaan.	Tom couldn't believe his good fortune.
@@ -8863,7 +8863,7 @@
 8862		Vähennä kolme tuosta luvusta.	Subtract three from that number.
 8863	kura	Tom piti käytöksensä kurissa.	Tom behaved himself.
 8864		Vähennä kolme tuosta numerosta.	Subtract three from that number.
-8865		No oho.	Duh.
+8865		Oho, uskomatonta!	Gee, unbelievable!
 8866	tunteva	Mitä luulet minun tuntevan?	How do you think I feel?
 8867		Hän kertoi minulle tuntevansa veljeni.	She told me she knew my brother.
 8868		Poika ja tyttö näyttävät tuntevan toisensa.	The boy and the girl seem to know each other.
@@ -8926,7 +8926,7 @@
 8925		Hänen sanotaan hävinneen kaikki rahansa.	He is said to have lost all his money.
 8926	raukka	Voi raukkaa!	Poor thing!
 8927		Voi sinua raukkaa.	You poor thing.
-8928		Voi sinua raukkaa!	You poor thing.
+8928		Oi, voi sinua pientä raukkaa.	Oh, you poor little thing.
 8929	hanska	Isä osti minulle hanskat.	Father bought me a pair of gloves.
 8930		Kenen hanskat nämä ovat?	Whose mittens are these?
 8931		Mä jätin mun hanskat kirjastoon.	I left my gloves in the library.
@@ -9048,8 +9048,8 @@
 9047		Viikkoa ennen kuolemaansa hän muutti testamenttiaan ja jätti koko omaisuutensa koiralleen Pookielle.	A week before she died she changed her will and left her entire fortune to her dog Pookie.
 9048		Se ei ole pätkääkään sinun asiasi.	It's none of your business.
 9049	kärsivällisyys	Kärsivällisyyttä!	Patience!
-9050		Kärsivällisyyttä.	Be patient.
-9051		Menetin kärsivällisyyteni.	I lost my patience.
+9050		Menetin kärsivällisyyteni.	I lost my patience.
+9051		Minulta loppui kärsivällisyys.	I lost my patience.
 9052	kukkula	Taloni on kukkulalla.	My house is on a hill.
 9053		Kukkulan takana on kaunis laakso.	A beautiful valley lies behind the hill.
 9054		Kukkulan päällä oli aikoinaan linna.	There used to be a castle on the hill.
@@ -9405,8 +9405,8 @@
 9404		Kolme lamppua on palanut.	Three bulbs have burned out.
 9405		Palanut lapsi pelkää tulta.	A burnt child fears the fire.
 9406	maailmankaikkeus	Ymmärrämmekö me maailmankaikkeutta?	Do we understand the universe?
-9407		Maailmankaikkeus pyörii perseesi ympärillä.	The universe rotates around your ass.
-9408		Tunne itsesi, ihminen! Siten olet tunteman Maailmankaikkeuden ja Jumalan.	Man know thyself; then thou shalt know the Universe and God.
+9407		Tunne itsesi, ihminen! Siten olet tunteman Maailmankaikkeuden ja Jumalan.	Man know thyself; then thou shalt know the Universe and God.
+9408		Maailmankaikkeus pyörii perseesi ympärillä.	The universe rotates around your ass.
 9409	uskollisuus	Ritari vannoi uskollisuudenvalan kuninkaalle.	The knight swore an oath of allegiance to the king.
 9410		Ota tämä sormus merkkinä rakkaudesta ja uskollisuudestani.	Take this ring as a token of my love and fidelity.
 9411		Maailmankaikkeudella ei ole rajoja.	The universe has no boundaries.
@@ -9614,14 +9614,14 @@
 9613		Nimesi on noussut esiin muutamia kertoja.	Your name has come up a few times.
 9614		Sellainen asia on tapahtunut monia kertoja minulle.	Such a thing has happened many a time to me.
 9615	ryhdistäytyä	Ryhdistäydy.	Pull yourself together.
-9616		Ryhdistäydy!	Get a grip on yourself!
-9617		Sinun täytyy rauhoittua ja ryhdistäytyä.	You need to calm down and pull yourself together.
+9616		Sinun täytyy rauhoittua ja ryhdistäytyä.	You need to calm down and pull yourself together.
+9617		Ryhdistäydy, Tom.	Get a grip, Tom.
 9618	reissu	Miten sun reissu meni?	How was your trip?
 9619		Reissu oli tosi hauska.	The trip was really fun.
-9620		Ryhdistäydy, Tom.	Get a grip, Tom.
+9620		Tomi on yrittänyt itsemurhaa useita kertoja.	Tom has tried to commit suicide several times.
 9621	toimitus	Meillä on kaksi toimitusta joka päivä.	We have two deliveries every day.
-9622		Tomi on yrittänyt itsemurhaa useita kertoja.	Tom has tried to commit suicide several times.
-9623		Tom puukotti Maria useita kertoja.	Tom stabbed Mary repeatedly with his knife.
+9622		Tom puukotti Maria useita kertoja.	Tom stabbed Mary repeatedly with his knife.
+9623		Ota jälkiruokia, jos maistuu.	Please help yourself to the desserts.
 9624	keppi	Anna keppi minulle.	Give me that cane.
 9625		Tomi kirjoitti kepillä nimensä hiekkaan.	Tom wrote his name in the sand with a stick.
 9626		Tapoin rotan kepillä.	I killed the rat with a stick.
@@ -9877,8 +9877,8 @@
 9876		Layla ryömi lattialla.	Layla was crawling on the floor.
 9877		Tomi ryömi sänkynsä alle.	Tom crawled under his bed.
 9878	hitsi	Voi hitsi...	Oh boy...
-9879		Voi hitsi!	Ah, bummer!
-9880		Siivoa huone.	Clean the room.
+9879		Siivoa huone.	Clean the room.
+9880		Lyödä kaksi kärpästä yhdellä iskulla.	To kill two birds with one stone.
 9881	laituri	Laiturilla oli koko joukko ihmisiä.	There were a good many people on the platform.
 9882		Laiturilla ei ollut yhtään ihmistä.	There weren't any people on the pier.
 9883		Laiturilla oli vain yksi toinen ihminen.	There was only one other person on the platform.
@@ -9949,29 +9949,29 @@
 9948		Poimin sinut kuudelta.	I'll pick you up at six.
 9949		Hän poimi kukkia.	She picked flowers.
 9950	nimenomaan	Nimenomaan!	Precisely!
-9951		Nimenomaan.	Exactly.
-9952		Miksi nimenomaan nämä?	Why precisely these things?
+9951		Miksi nimenomaan nämä?	Why precisely these things?
+9952		Poimin sinut kyytiin klo 2:30.	I'll pick you up at 2:30.
 9953	tanssit	Minua tanssituttaa.	I feel like dancing.
 9954		Kun saavuin sinne, tanssit olivat jo alkaneet.	The dance had already started when I got there.
-9955		Poimin sinut kyytiin klo 2:30.	I'll pick you up at 2:30.
+9955		Hän poimi kukkia hänelle.	He picked flowers for her.
 9956	tekstata	Älä tekstaa ja aja.	Don't text and drive.
 9957		Jopa isoäitini osaa tekstata.	Even my grandma can send an SMS.
 9958		Tomi yritti tekstata Marille.	Tom tried to text Mary.
 9959	ironinen	Se on melko ironista.	It's rather ironic.
 9960		Tuomo ja Marita tekstasivat toisilleen.	Tom and Mary texted each other.
-9961		Hän poimi kukkia hänelle.	He picked flowers for her.
+9961		Salasana vaaditaan.	A password is required.
 9962	puuttuva	Jokin näyttää puuttuvan.	Something seems to be missing.
-9963		Salasana vaaditaan.	A password is required.
-9964		Vaihdan salasanani melkein joka päivä.	I change my password almost every day.
+9963		Vaihdan salasanani melkein joka päivä.	I change my password almost every day.
+9964		Aina kun löydän jotain, joka miellyttää minua, on se liian kallista.	Whenever I find something I like, it's too expensive.
 9965	valua	Yhtiöstä valuu rahaa.	The company is hemorrhaging money.
 9966		Kaikki nuo vaivat valuivat hukkaan.	All those efforts came to nothing.
-9967		Aina kun löydän jotain, joka miellyttää minua, on se liian kallista.	Whenever I find something I like, it's too expensive.
+9967		Huolimatta siitä kuinka kovasti hän yritti, hän ei voinut miellyttää häntä.	No matter how hard she tried, she couldn't please him.
 9968	muuttuma	Kaikki on muuttumassa.	Everything's about to change.
 9969		Tom tulee muuttumaan.	Tom will change.
 9970		Tomi on muuttumassa epätoivoiseksi.	Tom is getting really desperate.
 9971	diili	Se on hyvä diili.	It's a good deal.
-9972		Huolimatta siitä kuinka kovasti hän yritti, hän ei voinut miellyttää häntä.	No matter how hard she tried, she couldn't please him.
-9973		Tämä ei ole hopeaa.	This isn't silver.
+9972		Tämä ei ole hopeaa.	This isn't silver.
+9973		Vapaus painaa enemmän kuin hopea ja kulta.	Freedom weighs more than silver and gold.
 9974	pura	Purin.	I bit.
 9975		Purin moottorin.	I took apart the engine.
 9976		Älä pura sitä minuun.	Don't take it out on me.
@@ -9985,8 +9985,8 @@
 9984		Tomi hankki pistoolin.	Tom purchased a pistol.
 9985		Älä pura vihaasi minuun.	Don't take it out on me.
 9986	sato	Kuiva kausi on selityksenä huonolle sadolle.	A dry spell accounts for the poor crop.
-9987		Vapaus painaa enemmän kuin hopea ja kulta.	Freedom weighs more than silver and gold.
-9988		Unelmani on päästä pilotiksi.	My dream is to become a pilot.
+9987		Unelmani on päästä pilotiksi.	My dream is to become a pilot.
+9988		Minun unelmani on tulla pilotiksi.	My dream is to become a pilot.
 9989	allerginen	Olen allerginen maidolle.	I have an allergy to milk.
 9990		Olen allerginen koirille.	I'm allergic to dogs.
 9991		Olen allerginen koirallesi.	I'm allergic to your dog.

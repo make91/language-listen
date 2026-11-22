@@ -281,7 +281,7 @@ def tokens(text):
     return out
 
 
-def analyse_swedish(pairs, questions="?!", not_names=frozenset()):
+def analyse_swedish(pairs, questions="?", not_names=frozenset()):
     """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
     analyse_greek: both split on letters and find names by their capitals. [not_names] are words that look like
     names by that rule but are ordinary words."""
@@ -307,9 +307,13 @@ def analyse_swedish(pairs, questions="?!", not_names=frozenset()):
         # Swedish writes in lower case 16 times against 6,008 "Tom". A lower-case form seen fewer than 3 times in
         # the whole pool is a typo for the name ("μαίρη" once) and stays a name.
         is_name = [w in names and not (m.group(0).islower() and lower[w] >= 3) for w, m in zip(words, WORD.finditer(sv))]
+        # A question stays apart from the statement ("Var?" where, "Var." was), but "!" is only tone of voice:
+        # "Olen!" and "Olen." were the deck's first two cards.
         # Names and numbers go into the key as one placeholder, so "Jag är Lin." and "Jag är Maria." are the same
         # sentence: otherwise a big pool offers one per name, and they make perfect practice sentences.
         template = [NAME if name else w for w, name in zip(words, is_name)]
+        # A name of two words is still one name: "Var är Tony?" and "Var är Britney Spears?" are one sentence.
+        template = [w for i, w in enumerate(template) if not (w == NAME and i and template[i - 1] == NAME)]
         key = " ".join(template) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in questions else "")
         out.append({"words": words, "content": {w for w, name in zip(words, is_name) if not name}, "key": key})
     return out, {}, names
@@ -343,7 +347,7 @@ EL_NOT_NAMES = frozenset("""
 
 
 def analyse_greek(pairs):
-    analysed, display, names = analyse_swedish(pairs, "?!;", EL_NOT_NAMES)
+    analysed, display, names = analyse_swedish(pairs, "?;", EL_NOT_NAMES)
     # A capitalised word shows capitalised in "New words" (Σάββατο, Καναδός); a language name stays lower case.
     display = {w: w[:1].upper() + w[1:] for w in EL_NOT_NAMES if not w.endswith(("ικά", "ικα"))}
     return analysed, display, names
@@ -531,7 +535,8 @@ def analyse_japanese(pairs):
             else:
                 content.add(lemma)
         end = ja.rstrip()[-1:]
-        out.append({"words": words, "content": content, "key": " ".join(surfaces) + (end if end in "?？!！" else "")})
+        surfaces = [w for i, w in enumerate(surfaces) if not (w == NAME and i and surfaces[i - 1] == NAME)]
+        out.append({"words": words, "content": content, "key": " ".join(surfaces) + (end if end in "?？" else "")})
     return out, display, names
 
 
