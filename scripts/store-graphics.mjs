@@ -31,14 +31,25 @@ const FONT_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css
 // Captions stay literal: Play rejects screenshots promising what the app doesn't do.
 const SCENES = [
   { file: '1-player.png', caption: 'Practise a language hands\u2011free, even with the screen off' },
-  { file: '2-browse.png', caption: 'Romaji under every sentence, translations ahead hidden' },
-  { file: '3-settings.png', caption: 'Your own thinking time, pauses, voices and speed' },
-  { file: '4-deck.png', caption: 'Open your own .apkg flashcard decks' },
+  { file: '2-decks.png', caption: 'Ready\u2011made decks: one new word at a time' },
+  { file: '3-browse.png', caption: 'Romaji under every sentence, translations ahead hidden' },
+  { file: '4-settings.png', caption: 'Your own thinking time, pauses, voices and speed' },
+  { file: '5-own-deck.png', caption: 'Or open your own .apkg flashcard decks' },
 ];
+
+// The ready-made decks list comes from the local pack build (scripts/build-packs), not the live server, so the
+// shot shows what the next upload will list.
+const PACKS = join(ROOT, 'build/packs');
+const INDEX_URL = 'https://marcuskivi.com/language-listen/packs/index.json';
 
 function fakeSpeech() {
   const mk = (lang, name) => ({ lang, name, voiceURI: name, localService: true, default: false });
-  const voices = [mk('ja-JP', 'Japanese (Japan) 1'), mk('ja-JP', 'Japanese (Japan) 2'), mk('en-US', 'English (US) 1'), mk('en-GB', 'English (UK) 1')];
+  // Every catalogue language has a voice, as on a phone with Google's voices installed, so no deck shows the
+  // missing-voice note.
+  const voices = [
+    mk('ja-JP', 'Japanese (Japan) 1'), mk('ja-JP', 'Japanese (Japan) 2'), mk('en-US', 'English (US) 1'), mk('en-GB', 'English (UK) 1'),
+    mk('fi-FI', 'Finnish (Finland) 1'), mk('el-GR', 'Greek (Greece) 1'), mk('sv-SE', 'Swedish (Sweden) 1'),
+  ];
   const synth = {
     speaking: false, pending: false, paused: false,
     getVoices: () => voices,
@@ -57,11 +68,16 @@ async function captureScenes(browser) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: 'en-US' });
   const p = await ctx.newPage();
   await p.addInitScript(fakeSpeech);
+  await p.route(INDEX_URL, (route) => route.fulfill({ path: join(PACKS, 'index.json'), contentType: 'application/json' }));
   await p.goto(URL);
+  const shots = {};
+  await p.locator('[data-pack-id]').first().waitFor();
+  await p.waitForTimeout(1000); // the voice check, so the rows settle
+  shots['2-decks.png'] = await p.screenshot();
+
   await p.setInputFiles('[data-role="file-input"]', DECK);
   await p.getByText('Continue').waitFor();
-  const shots = {};
-  shots['4-deck.png'] = await p.screenshot();
+  shots['5-own-deck.png'] = await p.screenshot();
 
   await p.getByText('Continue').click();
   await p.locator('[data-role="start"]').waitFor();
@@ -72,7 +88,7 @@ async function captureScenes(browser) {
     window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - 14);
   });
   await p.waitForTimeout(300);
-  shots['3-settings.png'] = await p.screenshot();
+  shots['4-settings.png'] = await p.screenshot();
   await p.evaluate(() => window.scrollTo(0, 0));
 
   // Card 259, 今日、何食べる？, past the first cards' one-word sentences.
@@ -92,7 +108,7 @@ async function captureScenes(browser) {
     window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - sticky.offsetHeight - 12);
   });
   await p.waitForTimeout(300);
-  shots['2-browse.png'] = await p.screenshot();
+  shots['3-browse.png'] = await p.screenshot();
 
   // Back on the card, the moment the English is spoken.
   await p.click('[data-role="back-to-card"]');
@@ -144,6 +160,7 @@ async function render(browser, html, width, height) {
 
 if (!existsSync(join(ROOT, 'dist/index.html'))) throw new Error('No dist/: run npm run build first.');
 if (!existsSync(DECK)) throw new Error(`No ${DECK}: build it with tools/smart-deck/build-tatoeba.`);
+if (!existsSync(join(PACKS, 'index.json'))) throw new Error('No build/packs/index.json: run scripts/build-packs first.');
 
 const server = spawn(join(ROOT, 'node_modules/.bin/vite'), ['preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore' });
 try {

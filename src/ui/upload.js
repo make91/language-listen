@@ -52,7 +52,7 @@ export async function renderUpload(container, options) {
       <div class="flex items-start justify-between gap-3">
         <div>
           <h1 class="text-2xl font-semibold">Language Listen</h1>
-          <p class="mt-1 text-sm text-slate-400">Hands-free audio training from your Anki decks.</p>
+          <p class="mt-1 text-sm text-slate-400">Learn a language by ear, hands-free: from a ready-made deck or your own.</p>
         </div>
         ${
           // The settings screen only holds the ad switches so far; without ads it would be empty.
