@@ -488,6 +488,61 @@ def load_ranks(path):
     return ranks
 
 
+def load_senses(lang):
+    """{word: [(label, required clue regex, forbidden clue regex or None)]} from senses/<lang>.tsv, or {} if the
+    language has none. See the header of senses/sv.tsv for the format."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "senses", f"{lang}.tsv")
+    if not os.path.exists(path):
+        return {}
+
+    def pattern(clues):
+        if not clues:
+            return None
+        alts = [re.escape(c[:-1]) + r"\w*" if c.endswith("*") else re.escape(c) + r"\b" for c in clues]
+        return re.compile(r"\b(?:" + "|".join(alts) + ")", re.IGNORECASE)
+
+    senses = collections.defaultdict(list)
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or line.startswith("#"):
+                continue
+            word, label, clues = line.rstrip("\n").split("\t")
+            clues = [c.strip() for c in clues.split("|") if c.strip()]
+            senses[word].append((label, pattern([c for c in clues if not c.startswith("!")]),
+                                 pattern([c[1:] for c in clues if c.startswith("!")])))
+    return dict(senses)
+
+
+def apply_senses(pairs, analysed, senses):
+    """Gives a sentence "word (label)" in place of the plain word when its English shows that less common meaning
+    (load_senses). Returns how many sentences each meaning got, for the report and for ranking."""
+    got = collections.Counter()
+    for (_, en), a in zip(pairs, analysed):
+        for word in a["content"] & senses.keys():
+            if a["words"].count(word) > 1:
+                continue  # "Var var du?": which one the English means is anyone's guess
+            matched = [label for label, want, unless in senses[word]
+                       if want.search(en) and not (unless and unless.search(en))]
+            if len(matched) != 1:
+                continue
+            tagged = f"{word} ({matched[0]})"
+            a["words"] = [tagged if w == word else w for w in a["words"]]
+            a["content"] = (a["content"] - {word}) | {tagged}
+            got[tagged] += 1
+    return got
+
+
+def rank_senses(ranks, analysed, got):
+    """A less common meaning ranks behind its word by how much rarer it is in the pool: about Zipf's law, where a
+    word's rank grows as its frequency falls. "gift (poison)" in 5 sentences against "gift" in 50 ranks 10 times
+    further down."""
+    plain = collections.Counter(w for a in analysed for w in a["content"])
+    for tagged, n in got.items():
+        word = tagged.rsplit(" (", 1)[0]
+        base = ranks.get(word, UNRANKED)
+        ranks[tagged] = base if base == UNRANKED else int(base * max(1.0, plain[word] / n))
+
+
 def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20):
     """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set), 'length' and
     'names' (how many of its words are names or numbers)."""
@@ -627,7 +682,10 @@ def main():
         pairs.extend(got)
 
     analysed, display, names = language["analyse"](pairs)
+    senses = load_senses(args.lang)
+    sense_counts = apply_senses(pairs, analysed, senses) if senses else collections.Counter()
     ranks = language.get("ranks", load_ranks)(args.freq) if args.freq else pool_ranks(analysed)
+    rank_senses(ranks, analysed, sense_counts)
 
     seen, sentences = set(), []
     duplicates = too_long = no_words = 0
@@ -712,6 +770,8 @@ def main():
     print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
           + (f"; cut at --limit {args.limit}" if args.limit else ""))
     print(f"words taught: {vocab}")
+    if sense_counts:
+        print("meanings told apart: " + ", ".join(f"{w}: {n}" for w, n in sense_counts.most_common()))
     print("new words per sentence: " + ", ".join(f"{'4+' if k == 4 else k}: {per_sentence[k]}" for k in sorted(per_sentence)))
     print(f"wrote {args.out}")
 

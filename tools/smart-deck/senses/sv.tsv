@@ -1,0 +1,39 @@
+# Swedish words spelled the same but meaning different things. One line per LESS COMMON meaning:
+#   word <TAB> label <TAB> English clues, separated by |
+# A sentence whose English translation has one of the clues gets "word (label)" as its word instead of the plain
+# word, so that meaning is a new word of its own. A clue is a whole word or phrase, any case; one ending in * is a
+# word start ("berr*" matches berry and berries); one starting with ! must NOT be there ("!our": vår is "our" in
+# "Our garden is beautiful in spring"). The usual meaning has no line and stays the plain word. Sentences where the
+# word occurs twice, or where two meanings match, are left as they are. See build_deck.py, apply_senses().
+gift	poison	poison*|toxic|venom*
+får	sheep	sheep|lamb*|ewe*|ram|rams
+val	whale	whale*
+fil	lane	lane|lanes
+fil	soured milk	sour milk|soured milk|fermented milk|yogurt|yoghurt|filmjölk
+banan	track	track|runway|orbit|!banana*
+lag	team	team*
+lagen	team	team*
+kort	card	card|cards|map|maps|postcard*|!short*
+vad	calf	calf|calves|!what
+vad	bet	bet|bets|wager*|dare|!what
+rätt	dish	dish*|!right|!correct*
+rätten	court	court*
+mål	meal	meal*
+mål	target	target*
+bär	berries	berr*|!carr*|!wear*
+springer	knight	knight*
+vind	attic	attic*|loft*
+vår	spring	spring*|!our*
+sex	sex	sex*|!six*
+här	army	army|armies|!here
+stam	tribe	tribe*
+ljus	candle	candle*
+lever	liver	liver*
+svamp	sponge	sponge*
+regel	bolt	bolt*
+fast	stuck, firm	stuck|fixed|firm*|caught|catch*|trapped|tight*|fasten*|solid|steady|hold on|welded|!though|!although|!but
+kurs	rate	rate|rates
+dom	verdict	verdict*|judg*|convict*
+dom	cathedral	cathedral*
+en	juniper	juniper*
+lock	curl	curl*
