@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "store": "npm run build && node scripts/store-graphics.mjs"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.3.0",
@@ -20,6 +21,7 @@
     "@capacitor/cli": "^8.6.2",
     "@tailwindcss/vite": "^4.1.6",
     "jsdom": "^29.1.1",
+    "playwright": "^1.63.0",
     "tailwindcss": "^4.1.6",
     "vite": "^6.3.5"
   }
