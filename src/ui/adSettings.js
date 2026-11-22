@@ -10,7 +10,7 @@ export function adSettingsHtml() {
         <input data-role="ads-enabled" type="checkbox" ${ads.adsEnabled ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
         Show ads
       </label>
-      <p class="text-xs text-slate-500">Ads help keep this app free and maintained. You can turn them off anytime, for free.</p>
+      <p class="text-xs text-slate-500">A small banner at the bottom of the home screen only, never while you listen. Ads help keep this app free and maintained. You can turn them off anytime, for free.</p>
       <button data-role="privacy-choices" class="hidden text-sm text-slate-400 underline hover:text-slate-200">Privacy choices</button>
     </div>
   `;
