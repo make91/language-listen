@@ -18,6 +18,7 @@ The repo only ever contains Google's **test** AdMob IDs. Policies change often, 
 | 9 | app-ads.txt | ⬜ undecided where (see §9) |
 | 10 | UMP consent message | ⬜ |
 | 11 | Phone test of the release APK | ⬜ |
+| 11a | Deck catalogue, built and tested (see DECK-CATALOGUE.md) | ⬜ |
 | 12 | Release | ⬜ |
 
 ## 0. Play developer account
