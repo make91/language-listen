@@ -5,9 +5,9 @@
 # it is revalidated on every load. FileETag None because mod_deflate's "-gzip" ETag suffix makes
 # If-None-Match always answer a full 200; without the ETag, If-Modified-Since answers 304 with no body.
 # See gotchas/apache_cache_headers_gotchas.md in the workspace.
-<Files "index.html">
+<FilesMatch "^(index|privacy)\.html$">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-cache"
   </IfModule>
   FileETag None
-</Files>
+</FilesMatch>
