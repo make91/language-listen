@@ -14,7 +14,7 @@ if [ ! -x "$here/.venv/bin/python" ]; then
 fi
 if [ ! -f data/sv_50k.txt ]; then
   mkdir -p data
-  curl -sSfL -o data/sv_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt
+  curl -sSfL -o data/sv_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/sv/sv_50k.txt
 fi
 shopt -s nullglob
 decks=(data/10000_Swedish_sentences_*.apkg)

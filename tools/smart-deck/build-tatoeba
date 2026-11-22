@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
-# Builds a deck straight from Tatoeba: target-language sentences with their English translations, ordered one
-# new word at a time, stopped at 10,000 sentences. The language is the first argument:
+# Builds a deck from Tatoeba: target-language sentences with their English translations, ordered one new word at a
+# time, stopped at 10,000 sentences. The language is the first argument:
 #
-#   tools/smart-deck/build-tatoeba ja   → build/smart-japanese.apkg         (+ .tsv, the order for reading)
-#   tools/smart-deck/build-tatoeba sv   → build/smart-swedish-tatoeba.apkg  (+ .tsv)
-#   tools/smart-deck/build-tatoeba el   → build/smart-greek.apkg            (+ .tsv)
-#   tools/smart-deck/build-tatoeba fi   → build/smart-finnish.apkg          (+ .tsv)
+#   tools/smart-deck/build-tatoeba ja   → build/smart-japanese.apkg
+#   tools/smart-deck/build-tatoeba sv   → build/smart-swedish-tatoeba.apkg
+#   tools/smart-deck/build-tatoeba el   → build/smart-greek.apkg
+#   tools/smart-deck/build-tatoeba fi   → build/smart-finnish.apkg
 #
-# Sets up the venv (genanki, fugashi, unidic-lite, cutlet, simplemma) and downloads Tatoeba's exports into data/tatoeba on first use;
-# both are gitignored, as is data/. Further arguments go to build_deck.py, e.g. --limit 5000.
+# The sentences come from the committed snapshot tools/smart-deck/pairs/<lang>.tsv, so a build gives the same deck
+# on any machine and on any day. The card order is written to tools/smart-deck/orders/<deck>.tsv, also committed:
+# after changing the builder or a meanings list, `git diff` there shows which cards moved.
+#
+#   tools/smart-deck/build-tatoeba ja --refresh
+#
+# downloads Tatoeba's exports again (into data/tatoeba, gitignored, ~145 MB with English), rewrites the snapshot
+# from them, and builds. Commit the snapshot and the order together; the diff shows what Tatoeba changed.
+#
+# Sets up the venv (genanki, fugashi, unidic-lite, cutlet, simplemma) on first use, and downloads the frequency
+# list a language ranks by into data/ (pinned to a FrequencyWords commit). Further arguments go to build_deck.py,
+# e.g. --limit 5000.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=tools/smart-deck
@@ -21,23 +31,37 @@ case "$lang" in
   el) code=ell; out=smart-greek; extra=(--freq data/el_50k.txt) ;;
   # Finnish ranks dictionary forms by the OpenSubtitles list, each form's count added to its dictionary form.
   fi) code=fin; out=smart-finnish; extra=(--freq data/fi_50k.txt) ;;
-  *) echo "usage: $0 ja|sv|el|fi [build_deck.py options]" >&2; exit 2 ;;
+  *) echo "usage: $0 ja|sv|el|fi [--refresh] [build_deck.py options]" >&2; exit 2 ;;
 esac
 shift
+refresh=false
+if [ "${1:-}" = --refresh ]; then refresh=true; shift; fi
+
 if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki, cutlet, simplemma' 2>/dev/null; then
   [ -x "$here/.venv/bin/python" ] || python3 -m venv "$here/.venv"
   "$here/.venv/bin/pip" install -q -r "$here/requirements.txt"
 fi
-mkdir -p data/tatoeba
-for f in "$code/${code}_sentences.tsv" "$code/${code}-eng_links.tsv" eng/eng_sentences.tsv; do
-  name=$(basename "$f")
-  if [ ! -f "data/tatoeba/$name" ]; then
-    curl -sSfL -o "data/tatoeba/$name.bz2" "https://downloads.tatoeba.org/exports/per_language/$f.bz2"
-    bunzip2 -f "data/tatoeba/$name.bz2"
-  fi
-done
-if [ "$lang" = sv ] || [ "$lang" = el ] || [ "$lang" = fi ]; then
-  [ -f "data/${lang}_50k.txt" ] || curl -sSfL -o "data/${lang}_50k.txt" "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$lang/${lang}_50k.txt"
+
+pairs="$here/pairs/$lang.tsv"
+if $refresh || [ ! -f "$pairs" ]; then
+  mkdir -p data/tatoeba
+  for f in "$code/${code}_sentences.tsv" "$code/${code}-eng_links.tsv" eng/eng_sentences.tsv; do
+    name=$(basename "$f")
+    # A refresh fetches everything again; English too, since its translations are what the pairs link to.
+    if $refresh || [ ! -f "data/tatoeba/$name" ]; then
+      curl -sSfL -o "data/tatoeba/$name.bz2" "https://downloads.tatoeba.org/exports/per_language/$f.bz2"
+      bunzip2 -f "data/tatoeba/$name.bz2"
+    fi
+  done
+  "$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --write-pairs data/tatoeba --pairs "$pairs"
 fi
-"$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --tatoeba data/tatoeba --limit 10000 \
-  --out "build/$out.apkg" --report "build/$out.tsv" "${extra[@]}" "$@"
+
+# FrequencyWords' 2018 lists, from a fixed commit so the ranking can't change under a build.
+freqwords=525f9b560de45753a5ea01069454e72e9aa541c6
+if [ "$lang" = sv ] || [ "$lang" = el ] || [ "$lang" = fi ]; then
+  [ -f "data/${lang}_50k.txt" ] || curl -sSfL -o "data/${lang}_50k.txt" "https://raw.githubusercontent.com/hermitdave/FrequencyWords/$freqwords/content/2018/$lang/${lang}_50k.txt"
+fi
+
+mkdir -p "$here/orders"
+"$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --pairs "$pairs" --limit 10000 \
+  --out "build/$out.apkg" --report "$here/orders/$out.tsv" "${extra[@]}" "$@"

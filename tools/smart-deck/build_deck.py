@@ -37,7 +37,8 @@ Languages (--lang):
 The output is text only (Sentence, English): the app reads it with text-to-speech.
 
 Usage: build_deck.py --freq data/sv_50k.txt --out build/smart-swedish.apkg data/*.apkg
-       build_deck.py --lang ja --tatoeba data/tatoeba --limit 10000 --out build/smart-japanese.apkg
+       build_deck.py --lang ja --pairs tools/smart-deck/pairs/ja.tsv --limit 10000 --out build/smart-japanese.apkg
+       build_deck.py --lang ja --write-pairs data/tatoeba --pairs tools/smart-deck/pairs/ja.tsv   (snapshot only)
 """
 import argparse
 import collections
@@ -160,9 +161,10 @@ def read_pairs(path):
 TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell", "fi": "fin"}
 
 
-def read_tatoeba(folder, lang):
-    """Yields (target, english) for each target-language sentence with an English translation, in Tatoeba id
-    order. A sentence with several translations gets its first link's."""
+def tatoeba_raw(folder, lang):
+    """Yields (id, sentence, English id, English) as Tatoeba's exports in [folder] have them, for each
+    target-language sentence with an English translation, in id order. A sentence with several translations gets
+    its first link's."""
     code = TATOEBA_CODES[lang]
     english_for = {}
     with open(os.path.join(folder, f"{code}-eng_links.tsv"), encoding="utf-8") as f:
@@ -180,12 +182,66 @@ def read_tatoeba(folder, lang):
         rows = [line.rstrip("\n").split("\t", 2) for line in f]
     rows.sort(key=lambda r: int(r[0]))
     for sid, _, text in rows:
-        en = english.get(english_for.get(sid, ""))
-        target = re.sub(r"\s+", " ", text).strip()
-        if lang in ("sv", "el", "fi"):
-            target = expand_abbreviations(target, lang)
-        if target and en:
-            yield target, expand_abbreviations(re.sub(r"\s+", " ", en).strip(), "en")
+        eid = english_for.get(sid, "")
+        if eid in english:
+            yield sid, text, eid, english[eid]
+
+
+def clean_pair(lang, target, en):
+    """(target, english) tidied for text-to-speech, or None when a side is empty."""
+    target = re.sub(r"\s+", " ", target).strip()
+    if lang in ("sv", "el", "fi"):
+        target = expand_abbreviations(target, lang)
+    en = re.sub(r"\s+", " ", en).strip()
+    if target and en:
+        return target, expand_abbreviations(en, "en")
+    return None
+
+
+def read_tatoeba(folder, lang):
+    """Yields (target, english) straight from Tatoeba's exports in [folder]."""
+    for _, text, _, en in tatoeba_raw(folder, lang):
+        pair = clean_pair(lang, text, en)
+        if pair:
+            yield pair
+
+
+# The snapshot of Tatoeba pairs a deck is built from, committed in pairs/<lang>.tsv: Tatoeba's exports change every
+# day, so building straight from them gives a different deck each month and needs 145 MB of downloads.
+SNAPSHOT_HEADER = """# {label}–English sentence pairs from Tatoeba (https://tatoeba.org), licensed CC BY 2.0 FR
+# (https://creativecommons.org/licenses/by/2.0/fr/). Snapshot of the exports downloaded {date}; refresh with
+# tools/smart-deck/build-tatoeba {lang} --refresh. Columns: sentence id, sentence, English id, English, as Tatoeba
+# has them (tidying for text-to-speech happens at build time, see clean_pair in build_deck.py).
+"""
+
+
+def write_snapshot(folder, lang, path):
+    import datetime
+
+    code = TATOEBA_CODES[lang]
+    mtime = os.path.getmtime(os.path.join(folder, f"{code}_sentences.tsv"))
+    date = datetime.date.fromtimestamp(mtime).isoformat()
+    n = 0
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(SNAPSHOT_HEADER.format(label=LANGUAGES[lang]["label"], date=date, lang=lang))
+        for row in tatoeba_raw(folder, lang):
+            # A tab or newline inside a sentence would break the columns; Tatoeba's own TSV can't hold one either.
+            f.write("\t".join(row) + "\n")
+            n += 1
+    return n
+
+
+def read_snapshot(path, lang):
+    """Yields (target, english) from a pairs/<lang>.tsv snapshot."""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or not line.strip():
+                continue
+            _, text, _, en = line.rstrip("\n").split("\t", 3)
+            pair = clean_pair(lang, text, en)
+            if pair:
+                yield pair
 
 
 def expand_abbreviations(text, lang="sv"):
@@ -475,7 +531,10 @@ def japanese_reader():
 def pool_ranks(analysed):
     """Ranks by how often each word occurs in the sentence pool: for a language without an outside list."""
     counts = collections.Counter(w for a in analysed for w in a["content"])
-    return {w: i for i, (w, _) in enumerate(counts.most_common())}
+    # Ties broken by the word itself: most_common() keeps them in the order they were counted, which comes from
+    # iterating sets of words, and Python orders those differently in every run, so the deck came out different
+    # each time.
+    return {w: i for i, (w, _) in enumerate(sorted(counts.items(), key=lambda wc: (-wc[1], wc[0])))}
 
 
 def load_ranks(path):
@@ -647,10 +706,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("decks", nargs="*", help="source .apkg files (Swedish sentence decks)")
     ap.add_argument("--lang", choices=sorted(LANGUAGES), default="sv", help="the target language (default sv)")
-    ap.add_argument("--tatoeba", metavar="DIR", help="also read pairs from a Tatoeba export in DIR")
+    ap.add_argument("--pairs", metavar="FILE", help="also read pairs from a Tatoeba snapshot (pairs/<lang>.tsv)")
+    ap.add_argument("--write-pairs", metavar="DIR", help="write the --pairs snapshot from Tatoeba's exports in DIR, and stop")
     ap.add_argument("--freq", help="frequency list, one 'word count' per line, most common first; "
                                    "without it, words are ranked by how often they occur in the pool")
-    ap.add_argument("--out", required=True, help="output .apkg")
+    ap.add_argument("--out", help="output .apkg (required unless --write-pairs)")
     ap.add_argument("--report", help="also write the order as TSV here")
     ap.add_argument("--limit", type=int, help="stop after this many sentences")
     ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
@@ -664,8 +724,16 @@ def main():
     language = LANGUAGES[args.lang]
     max_words = args.max_words or language["max_words"]
     name = args.name or f"{language['label']} sentences: one new word at a time"
-    if not args.decks and not args.tatoeba:
-        ap.error("give .apkg files, --tatoeba DIR, or both")
+    if args.write_pairs:
+        if not args.pairs:
+            ap.error("--write-pairs needs --pairs FILE to write")
+        n = write_snapshot(args.write_pairs, args.lang, args.pairs)
+        print(f"wrote {n} pairs to {args.pairs}")
+        return
+    if not args.out:
+        ap.error("--out is required")
+    if not args.decks and not args.pairs:
+        ap.error("give .apkg files, --pairs FILE, or both")
 
     min_words = {}
     for item in args.min_words_from:
@@ -682,8 +750,8 @@ def main():
             got = kept
         per_source[os.path.basename(path)] = len(got)
         pairs.extend(got)
-    if args.tatoeba:
-        got = list(read_tatoeba(args.tatoeba, args.lang))
+    if args.pairs:
+        got = list(read_snapshot(args.pairs, args.lang))
         per_source["Tatoeba"] = len(got)
         pairs.extend(got)
 
@@ -745,7 +813,7 @@ def main():
         )
     # The first Swedish deck keeps the id it was first published with; every other deck gets one from its name,
     # so two decks never share an id (Anki would merge them on import).
-    first_swedish = args.lang == "sv" and not args.name and not args.tatoeba
+    first_swedish = args.lang == "sv" and not args.name and not args.pairs
     deck_id = 1_731_492_002 if first_swedish else int(hashlib.sha1(name.encode()).hexdigest()[:8], 16)
     deck = genanki.Deck(deck_id, name)
     for i, new_words in order:
