@@ -55,6 +55,7 @@ function showPlayer(deck, settings, inspection) {
       : new SessionManager(deck.cards, settings, deck.media, inspection.deckHash);
   renderPlayer(app, {
     session,
+    credit: deck.description,
     onExit: () => showSettings(deck, inspection),
   });
   session.start();

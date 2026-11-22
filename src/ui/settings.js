@@ -2,7 +2,8 @@ import { getAvailableLanguages, onLanguagesChanged } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { loadResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
-import { isNative } from '../native/playback.js';
+import { App } from '@capacitor/app';
+import { isNative, NativePlayback } from '../native/playback.js';
 
 const UNSPECIFIED = { code: '', label: 'None / unspecified' };
 
@@ -215,13 +216,21 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           <input data-role="deck-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.deckAudioRate}" class="w-full" />
         </div>
 
+        <div data-role="target-lang-missing" class="hidden rounded-lg border border-amber-800 px-3 py-2">
+          <p data-role="target-lang-missing-text" class="text-sm text-amber-300"></p>
+          ${
+            isNative
+              ? '<button data-role="add-voice" class="mt-2 text-sm rounded-lg border border-amber-700 px-3 py-1.5 text-amber-200 hover:border-amber-500">Add the voice</button>'
+              : ''
+          }
+        </div>
+
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label class="block text-sm text-slate-300 mb-1">Target language (TTS)</label>
             <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
               <option value="">Loading voices…</option>
             </select>
-            <p data-role="target-lang-missing" class="mt-2 hidden text-sm text-amber-400"></p>
             <div data-role="target-voice-wrap" class="mt-2 hidden">
               <label class="block text-xs text-slate-400 mb-1">Voice</label>
               <select data-role="target-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
@@ -281,6 +290,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   // short or empty; this re-runs as more voices arrive (see
   // onLanguagesChanged) so the pickers fill in without a page reload.
   // `keep` carries the user's current choices across such a refresh.
+  // Whether the deck's language had no voice at the last refresh.
+  let targetMissing = false;
   const applyLanguages = (languages, keep = null) => {
     // Prefer inferring the target language from this specific deck (an
     // explicit language field, or a match in the deck's own name) over a
@@ -291,14 +302,17 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     // Only while voices are still arriving would this be premature, so it can
     // also go away again on a refresh that brings the missing language.
     const missing = container.querySelector('[data-role="target-lang-missing"]');
-    if (languageHint && !inferTargetLangCode(languages, [languageHint])) {
+    const missingText = container.querySelector('[data-role="target-lang-missing-text"]');
+    targetMissing = Boolean(languageHint && !inferTargetLangCode(languages, [languageHint]));
+    if (targetMissing) {
       const name = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i.test(languageHint.trim()) ? bareLanguageName(languageHint.trim()) : languageHint.trim();
-      missing.textContent = isNative
-        ? `This deck is in ${name}, but the phone has no ${name} voice. Install one in the phone's Settings → Text-to-speech output → Google speech services → Install voice data, then open the deck again.`
+      // On the phone the button opens the voice download screen, and coming back re-checks (see the resume listener).
+      missingText.textContent = isNative
+        ? `This deck is in ${name}, but the phone has no ${name} voice yet. Tap Add the voice, download ${name} there, then come back.`
         : `This deck is in ${name}, but this browser has no ${name} voice.`;
       missing.classList.remove('hidden');
     } else {
-      missing.textContent = '';
+      missingText.textContent = '';
       missing.classList.add('hidden');
     }
 
@@ -361,15 +375,41 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         unsubscribe();
         return;
       }
-      latest = updated;
-      applyLanguages(updated, {
-        target: targetLangSelect.value,
-        native: nativeLangSelect.value,
-        targetVoice: targetVoiceSelect.value,
-        nativeVoice: nativeVoiceSelect.value,
-      });
+      refreshLanguages(updated);
     });
   });
+
+  // Keeps the user's current choices, except a target picked while the deck's
+  // own language had no voice: that was only a stand-in, so a newly arrived
+  // voice for the deck's language replaces it.
+  function refreshLanguages(updated) {
+    latest = updated;
+    applyLanguages(updated, {
+      target: targetMissing ? null : targetLangSelect.value,
+      native: nativeLangSelect.value,
+      targetVoice: targetMissing ? '' : targetVoiceSelect.value,
+      nativeVoice: nativeVoiceSelect.value,
+    });
+  }
+
+  if (isNative) {
+    container.querySelector('[data-role="add-voice"]').addEventListener('click', () =>
+      NativePlayback.installVoice().catch(() => {
+        container.querySelector('[data-role="target-lang-missing-text"]').textContent +=
+          " Open Android's Settings and search for Text-to-speech to add it.";
+      })
+    );
+    // Back from the voice settings: the new voice shows up without reopening the deck.
+    const resumed = App.addListener('resume', () => {
+      if (!container.isConnected) {
+        resumed.then((handle) => handle.remove());
+        return;
+      }
+      getAvailableLanguages().then((languages) => {
+        if (container.isConnected) refreshLanguages(languages);
+      });
+    });
+  }
 
   if (hasResumePoint) {
     const orderSelect = container.querySelector('[data-role="order"]');

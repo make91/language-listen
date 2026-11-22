@@ -22,15 +22,37 @@ OUT = ROOT / "build/packs"
 FORMAT = 1  # src/catalogue/catalogue.js INDEX_FORMAT
 
 
-def repack(source: Path) -> bytes:
-    """The deck as a deflate-compressed zip with fixed timestamps (genanki stores it uncompressed)."""
+def with_credit(collection: bytes, credit: str) -> bytes:
+    """The collection with [credit] as its decks' description, which the player shows (CC BY asks for credit
+    wherever the sentences are used). SQLite rewrites the same bytes for the same input, so it stays deterministic."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "collection"
+        path.write_bytes(collection)
+        con = sqlite3.connect(path)
+        try:
+            decks = json.loads(con.execute("SELECT decks FROM col").fetchone()[0])
+            for deck in decks.values():
+                if deck.get("name") != "Default":
+                    deck["desc"] = credit
+            con.execute("UPDATE col SET decks = ?", (json.dumps(decks, ensure_ascii=False),))
+            con.commit()
+        finally:
+            con.close()
+        return path.read_bytes()
+
+
+def repack(source: Path, credit: str) -> bytes:
+    """The deck as a deflate-compressed zip with fixed timestamps (genanki stores it uncompressed), credit added."""
     out = tempfile.SpooledTemporaryFile()
     with zipfile.ZipFile(source) as src, zipfile.ZipFile(out, "w") as dst:
         for name in sorted(src.namelist()):
+            data = src.read(name)
+            if name in ("collection.anki2", "collection.anki21"):
+                data = with_credit(data, credit)
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            dst.writestr(info, src.read(name), compresslevel=9)
+            dst.writestr(info, data, compresslevel=9)
     out.seek(0)
     return out.read()
 
@@ -60,7 +82,7 @@ def main() -> int:
         if not source.is_file():
             print(f"missing {entry['source']}: run tools/smart-deck/build first", file=sys.stderr)
             return 1
-        data = repack(source)
+        data = repack(source, catalogue["attribution"])
         sha = hashlib.sha256(data).hexdigest()
         filename = f"{entry['id']}-{sha[:12]}.apkg"
         (OUT / filename).write_bytes(data)

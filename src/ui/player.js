@@ -1,8 +1,10 @@
 import { renderBrowse } from './browse.js';
 import { readingLine, readingVisible } from './reading.js';
 import { setBackHandler } from './backButton.js';
+import { escapeHtml } from './escapeHtml.js';
 
-function renderMainView(container, { session, onExit, onBrowse }) {
+// credit: the deck's description (a catalogue deck's Tatoeba licence credit), shown small at the bottom.
+function renderMainView(container, { session, onExit, onBrowse, credit = '' }) {
   container.innerHTML = `
     <div class="space-y-6">
       <div>
@@ -35,6 +37,7 @@ function renderMainView(container, { session, onExit, onBrowse }) {
       <button data-role="browse" class="w-full rounded-lg border border-dashed border-slate-700 py-3 text-sm text-slate-400 hover:border-slate-500 hover:text-slate-300">
         Browse all cards · jump to any point
       </button>
+      ${credit ? `<p class="text-xs text-slate-500">${escapeHtml(credit)}</p>` : ''}
     </div>
   `;
 
@@ -105,14 +108,14 @@ function renderMainView(container, { session, onExit, onBrowse }) {
   return () => session.removeEventListener('progress', onProgress);
 }
 
-export function renderPlayer(container, { session, onExit }) {
+export function renderPlayer(container, { session, onExit, credit = '' }) {
   let teardown = () => {};
 
   function showMain() {
     teardown();
     // Back must not stop a session that is meant to run hands-free: it sends the app to the background.
     setBackHandler(null);
-    teardown = renderMainView(container, { session, onExit, onBrowse: showBrowse });
+    teardown = renderMainView(container, { session, onExit, onBrowse: showBrowse, credit });
   }
 
   function showBrowse() {

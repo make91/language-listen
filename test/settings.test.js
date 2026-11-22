@@ -167,3 +167,21 @@ test('a language with no voice at all is reported', async () => {
   assert.equal(missing.classList.contains('hidden'), false);
   assert.match(missing.textContent, /Swedish/);
 });
+
+test('a voice that arrives for the deck language replaces the stand-in and clears the warning', async () => {
+  // The deck is Swedish, but only English and Finnish can speak at first, so the
+  // picker holds some other language. Once Swedish arrives (the user added the
+  // voice), that stand-in must not be "kept" as if the user had chosen it.
+  const ui = await render({
+    initial: [voice('en-US', 'Alex'), voice('fi-FI', 'Satu')],
+    prefs: { targetLang: 'fi-FI', nativeLang: 'en-US', targetVoiceURI: '', nativeVoiceURI: '' },
+  });
+  assert.equal(ui.targetLang(), 'fi-FI');
+  const missing = ui.app.querySelector('[data-role="target-lang-missing"]');
+  assert.equal(missing.classList.contains('hidden'), false);
+
+  ui.engine.addVoices(voice('sv-SE', 'Alva'));
+  await settle();
+  assert.equal(ui.targetLang(), 'sv-SE');
+  assert.equal(missing.classList.contains('hidden'), true);
+});

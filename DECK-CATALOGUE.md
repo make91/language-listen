@@ -11,8 +11,6 @@ Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-
 **Not built yet:**
 
 - The interstitial before a download (needs an interstitial ad unit; Google's test unit until then).
-- Starting a session in a language without a voice: the settings screen doesn't yet show the "Add the voice" help; only the catalogue does.
-- Tatoeba credit in the player (it is under the catalogue list only).
 
 **Next:** `scripts/build-packs`, `scripts/publish-packs test`, then a debug APK built with `VITE_PACKS_INDEX_URL=https://marcuskivi.com/language-listen/packs/index-test.json scripts/build-apk` and the phone checks in §5. Then `scripts/publish-packs public` and `scripts/deploy public` (for the privacy page). Publishing needs asking each time.
 

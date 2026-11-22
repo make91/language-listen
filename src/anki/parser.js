@@ -162,6 +162,7 @@ export async function inspectApkg(arrayBuffer) {
   const db = new SQL.Database(essentials[collectionKey]);
 
   let deckName = 'Imported Deck';
+  let deckDescription = '';
   const modelsById = new Map();
 
   const colRow = db.exec('SELECT decks, models FROM col LIMIT 1')[0]?.values?.[0];
@@ -171,6 +172,12 @@ export async function inspectApkg(arrayBuffer) {
       .map((deck) => deck.name)
       .filter((name) => name && name !== 'Default');
     if (names.length) deckName = names.join(', ');
+    // A deck's description, as plain text: the catalogue decks carry their Tatoeba credit there (scripts/build-packs).
+    deckDescription = Object.values(decks)
+      .filter((deck) => deck.name && deck.name !== 'Default')
+      .map((deck) => stripHtml(deck.desc ?? '').trim())
+      .filter(Boolean)
+      .join(' ');
 
     const models = JSON.parse(colRow[1]);
     for (const model of Object.values(models)) {
@@ -228,7 +235,7 @@ export async function inspectApkg(arrayBuffer) {
   // First explicit language hint found across this deck's note types, if any.
   const languageHint = models.map((model) => model.languageHint).find(Boolean) ?? null;
 
-  return { deckName, models, notesByModel, zipBytes, filenameToIndex, languageHint, deckHash };
+  return { deckName, deckDescription, models, notesByModel, zipBytes, filenameToIndex, languageHint, deckHash };
 }
 
 // A field showing how the target side is pronounced (romaji for Japanese,
@@ -251,7 +258,7 @@ export function shownFields(mapping) {
 
 // Builds the final flat card list using the user-confirmed (or guessed)
 // front/back/audio/shown field mapping per note model.
-export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameToIndex }, overrides = new Map()) {
+export function buildDeck({ deckName, deckDescription = '', models, notesByModel, zipBytes, filenameToIndex }, overrides = new Map()) {
   const cards = [];
   for (const model of models) {
     const mapping = overrides.get(model.id) ?? {
@@ -286,7 +293,7 @@ export function buildDeck({ deckName, models, notesByModel, zipBytes, filenameTo
     }
   }
 
-  return { name: deckName, cards, media: createMediaResolver(zipBytes, filenameToIndex) };
+  return { name: deckName, description: deckDescription, cards, media: createMediaResolver(zipBytes, filenameToIndex) };
 }
 
 // Decompresses one media file the first time it's actually needed for
