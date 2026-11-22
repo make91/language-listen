@@ -815,6 +815,9 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
     return order
 
 
+# Any fixed moment works (2026-11-13, the first smart deck); what matters is that it never changes.
+BUILD_TIMESTAMP = 1_763_020_800
+
 LANGUAGES = {
     "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
     "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
@@ -952,7 +955,9 @@ def main():
             guid=genanki.guid_for(s["text"]),
         ))
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-    genanki.Package(deck).write_to_file(args.out)
+    # A fixed timestamp: genanki otherwise derives every note and card id from the clock, so two builds of the same
+    # deck would differ, and the catalogue (scripts/build-packs) would offer an unchanged deck as an update.
+    genanki.Package(deck).write_to_file(args.out, timestamp=BUILD_TIMESTAMP)
 
     if args.report:
         with open(args.report, "w", encoding="utf-8") as f:

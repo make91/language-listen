@@ -63,5 +63,9 @@ if [ "$lang" = sv ] || [ "$lang" = el ] || [ "$lang" = fi ]; then
 fi
 
 mkdir -p "$here/orders"
+# Spaced hearings (decided 2026-11-19): a quick repeat 2 cards after a new word, then about 10, 30, 100 and 300 cards
+# after it, with three review cards per new word so the repeats keep up. Before that, a new word's next two sentences
+# came straight after it and later hearings were left to chance.
 "$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --pairs "$pairs" --limit 10000 \
+  --spacing 2,8,20,70,200 --reinforce 3 \
   --out "build/$out.apkg" --report "$here/orders/$out.tsv" "${extra[@]}" "$@"

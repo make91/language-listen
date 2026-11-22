@@ -122,6 +122,10 @@ That makes 20. Each language will probably need its own fixes in `build_deck.py`
 - Slovak, Vietnamese, Indonesian (22k–24k): smaller decks.
 - Ruled out: no FrequencyWords list (Berber, Kabyle, Marathi, Latin) or constructed languages (Toki Pona, Klingon, Lingua Franca Nova).
 
+## Later: advanced decks
+
+Each deck is 10,000 sentences built for someone starting from zero (since 2026-11-19 with spaced hearings: about 2,500–3,750 new words each). Advanced decks would continue from where a deck ends: build with the first deck's words counted as already known, so the second deck starts at its first unknown word, and list it as its own pack ("Swedish 2"). Not designed further yet.
+
 ## 5. Tests
 
 - Website-side logic (index parsing, skipping bad entries, ordering by voice availability, update detection) as `node --test` tests in `test/`, like the existing voice tests.
