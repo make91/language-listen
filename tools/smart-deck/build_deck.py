@@ -51,7 +51,6 @@ import zipfile
 import genanki
 
 WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
-SENTENCE_END = re.compile(r"[.!?]\s*$")
 UNRANKED = 1_000_000
 # Stands for any name or number in a duplicate key.
 NAME = "\x00"
@@ -89,6 +88,10 @@ ABBREVIATION_EL = abbreviation_pattern(ABBREVIATIONS_EL)
 INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖΑ-Ω]\.){2,})")
 # English titles once written out: never count them as words to learn.
 TITLE_WORDS = {"mister", "missis", "miss", "mount"}
+# Names that only ever start a sentence in the source decks, so the name rule (capitalised mid-sentence) never sees
+# them; "kr" is from "f.Kr.". Check the names printout after adding a source: a frequency list can't catch these,
+# since subtitles say "Charles" more often than "lagom".
+SENTENCE_START_NAMES = {"charles", "fitzgerald", "josef", "kristi", "kr"}
 
 # (Swedish field, English field) by lower-cased field names, per note type layout seen in the source decks.
 # The 6786-note deck labels its fields the other way round: "sentence" is the English, "translation" the Swedish.
@@ -197,25 +200,26 @@ def expand_abbreviations(text, lang="sv"):
 
 
 def tokens(text):
-    """[(word, capitalised_mid_sentence)] for the words of [text]; numbers are not words here."""
+    """[(word, capitalised_mid_sentence)] for the words of [text]; numbers are not words here. A sentence starts at
+    the start of the text and after ". ! ? ; : …" anywhere in it, past spaces, quotes and dashes ("Hej. Vad heter
+    du?", "Γεια. Πόσοι είστε;"): otherwise the first word of a second sentence counts as a name."""
     out = []
-    sentence_start = True
     for m in WORD.finditer(text):
         word = m.group(0)
-        out.append((word.lower(), word[0].isupper() and not sentence_start))
-        # A new sentence starts after . ! ? between this word and the next.
-        sentence_start = bool(SENTENCE_END.search(text[m.end() : m.end() + 3]))
+        before = text[: m.start()].rstrip(" \t«»“”\"'()—–-")
+        start = not before or before[-1] in ".!?;:…"
+        out.append((word.lower(), word[0].isupper() and not start))
     return out
 
 
-def analyse_swedish(pairs, tokenise=tokens, questions="?!", not_names=frozenset()):
+def analyse_swedish(pairs, questions="?!", not_names=frozenset()):
     """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
     analyse_greek: both split on letters and find names by their capitals. [not_names] are words that look like
     names by that rule but are ordinary words."""
     cap_mid, lower = collections.Counter(), collections.Counter()
     tokenised = []
     for sv, _ in pairs:
-        toks = tokenise(sv)
+        toks = tokens(sv)
         tokenised.append(toks)
         for word, cap in toks:
             if cap:
@@ -224,7 +228,7 @@ def analyse_swedish(pairs, tokenise=tokens, questions="?!", not_names=frozenset(
             if m.group(0).islower():
                 lower[m.group(0).lower()] += 1
     # Names: capitalised mid-sentence somewhere, and never seen in lower case.
-    names = ({w for w in cap_mid if lower[w] == 0} - not_names) | TITLE_WORDS
+    names = ({w for w in cap_mid if lower[w] == 0} - not_names) | TITLE_WORDS | SENTENCE_START_NAMES
     out = []
     for (sv, _), toks in zip(pairs, tokenised):
         words = [w for w, _ in toks]
@@ -263,21 +267,8 @@ EL_NOT_NAMES = frozenset("""
 """.split())
 
 
-def tokens_greek(text):
-    """Like tokens(), but a word also starts a sentence after ". ! ? ; : …" anywhere in the text, past spaces,
-    quotes and dashes ("Γεια. Πόσοι είστε;"): tokens() only knows the start of the text, which made Πόσοι a name.
-    Swedish keeps tokens() so its decks don't change."""
-    out = []
-    for m in WORD.finditer(text):
-        word = m.group(0)
-        before = text[: m.start()].rstrip(" \t«»“”\"'()—–-")
-        start = not before or before[-1] in ".!?;:…"
-        out.append((word.lower(), word[0].isupper() and not start))
-    return out
-
-
 def analyse_greek(pairs):
-    analysed, display, names = analyse_swedish(pairs, tokens_greek, "?!;", EL_NOT_NAMES)
+    analysed, display, names = analyse_swedish(pairs, "?!;", EL_NOT_NAMES)
     # A capitalised word shows capitalised in "New words" (Σάββατο, Καναδός); a language name stays lower case.
     display = {w: w[:1].upper() + w[1:] for w in EL_NOT_NAMES if not w.endswith(("ικά", "ικα"))}
     return analysed, display, names
