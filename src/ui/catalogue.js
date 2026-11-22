@@ -55,7 +55,8 @@ function voiceNote(pack) {
     </div>`;
 }
 
-function packRow(pack, busyId) {
+// error: a message for this row only, shown under it, where the tap was.
+function packRow(pack, busyId, error) {
   return `
     <div data-pack-id="${escapeHtml(pack.id)}" class="rounded-lg bg-slate-900 border border-slate-800 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
@@ -68,6 +69,7 @@ function packRow(pack, busyId) {
         <div class="flex gap-2 shrink-0">${buttons(pack, busyId)}</div>
       </div>
       ${voiceNote(pack)}
+      ${error ? `<p data-role="pack-error" class="mt-2 text-sm text-red-300">${escapeHtml(error)}</p>` : ''}
     </div>`;
 }
 
@@ -90,7 +92,8 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
   let voicesKnown = false;
   let fetchState = 'loading'; // 'loading' | 'ok' | 'failed'
   let busyId = null;
-  let message = '';
+  // The list can be long, so an error goes in the row it belongs to: {packId, text}.
+  let error = null;
   const decks = localDecks.map((d) => ({ deckId: d.deckHash, packId: d.packId ?? null }));
 
   function render() {
@@ -106,8 +109,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       <div class="space-y-2">
         <p class="text-sm text-slate-400">Ready-made decks</p>
         ${note ? `<p class="text-sm text-slate-500">${note}</p>` : ''}
-        ${shown.map((pack) => packRow(pack, busyId)).join('')}
-        ${message ? `<p class="text-sm text-amber-300">${escapeHtml(message)}</p>` : ''}
+        ${shown.map((pack) => packRow(pack, busyId, error?.packId === pack.id ? error.text : '')).join('')}
         ${index?.attribution && packs.length ? `<p class="text-xs text-slate-500">${escapeHtml(index.attribution)}</p>` : ''}
       </div>`;
     bind(packs);
@@ -121,7 +123,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       row.querySelector('[data-role="pack-update"]')?.addEventListener('click', () => download(pack, pack.localDeckId));
       row.querySelector('[data-role="pack-open"]')?.addEventListener('click', () => open(pack));
       row.querySelector('[data-role="pack-open-old"]')?.addEventListener('click', () => openNative(pack.localDeckId, { packId: pack.id }));
-      row.querySelector('[data-role="pack-voice"]')?.addEventListener('click', addVoice);
+      row.querySelector('[data-role="pack-voice"]')?.addEventListener('click', () => addVoice(pack));
     });
   }
 
@@ -133,7 +135,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
     // The website keeps no copy: it fetches the deck each time, and the
     // browser's cache usually answers (the file name carries the hash).
     busyId = pack.id;
-    message = '';
+    error = null;
     render();
     try {
       const response = await fetch(pack.url);
@@ -144,7 +146,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       openBytes(blob);
     } catch {
       busyId = null;
-      message = `Could not download ${pack.name}. Check the connection and try again.`;
+      error = { packId: pack.id, text: `Could not download ${pack.name}. Check the connection and try again.` };
       render();
     }
   }
@@ -152,14 +154,14 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
   // replaces: the deck id of the older version, for an update.
   async function download(pack, replaces = null) {
     busyId = pack.id;
-    message = '';
+    error = null;
     render();
     let deckId;
     try {
       ({ deckId } = await NativePlayback.downloadPack({ url: pack.url, sha256: pack.sha256 }));
     } catch {
       busyId = null;
-      message = `Could not download ${pack.name}. Check the connection and try again.`;
+      error = { packId: pack.id, text: `Could not download ${pack.name}. Check the connection and try again.` };
       render();
       return;
     }
@@ -180,11 +182,11 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
     });
   }
 
-  async function addVoice() {
+  async function addVoice(pack) {
     try {
       await NativePlayback.installVoice();
     } catch {
-      message = "Open Android's Settings and search for Text-to-speech to add a voice.";
+      error = { packId: pack.id, text: "Open Android's Settings and search for Text-to-speech to add a voice." };
       render();
     }
   }
