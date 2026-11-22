@@ -55,7 +55,9 @@ import zipfile
 
 import genanki
 
-WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
+# A colon joins too: Finnish and Swedish put endings on abbreviations after one ("TV:tä", "FN:s"), and split
+# there the endings were words of their own (n, ta, ssa). An ending on a number ("kello 10:n") goes with it.
+WORD = re.compile(r"(?<!\d:)(?<![^\W\d_])[^\W\d_]+(?:[-'’´:][^\W\d_]+)*")
 UNRANKED = 1_000_000
 # Stands for any name or number in a duplicate key.
 NAME = "\x00"
@@ -102,7 +104,7 @@ TITLE_WORDS = {"mister", "missis", "miss", "mount"}
 # Names that only ever start a sentence in the source decks, so the name rule (capitalised mid-sentence) never sees
 # them; "kr" is from "f.Kr.". Check the names printout after adding a source: a frequency list can't catch these,
 # since subtitles say "Charles" more often than "lagom".
-SENTENCE_START_NAMES = {"charles", "fitzgerald", "josef", "kristi", "kr"}
+SENTENCE_START_NAMES = {"charles", "fitzgerald", "josef", "kristi", "kr", "rob", "lincoln"}
 
 # (Swedish field, English field) by lower-cased field names, per note type layout seen in the source decks.
 # The 6786-note deck labels its fields the other way round: "sentence" is the English, "translation" the Swedish.
@@ -294,16 +296,22 @@ def analyse_swedish(pairs, questions="?!", not_names=frozenset()):
         for m in WORD.finditer(sv):
             if m.group(0).islower():
                 lower[m.group(0).lower()] += 1
-    # Names: capitalised mid-sentence somewhere, and never seen in lower case.
-    names = ({w for w in cap_mid if lower[w] == 0} - not_names) | TITLE_WORDS | SENTENCE_START_NAMES
+    # Names: capitalised mid-sentence, and (nearly) never seen in lower case.
+    # A name may be typed in lower case now and then ("μαίρη" once, against 688 "Μαίρη"), so it is capitalised
+    # mid-sentence at least 20 times as often as it is seen in lower case, not "never in lower case".
+    names = ({w for w in cap_mid if lower[w] * 20 <= cap_mid[w]} - not_names) | TITLE_WORDS | SENTENCE_START_NAMES
     out = []
     for (sv, _), toks in zip(pairs, tokenised):
         words = [w for w, _ in toks]
+        # Which occurrence is the name goes by its own capital: "Tom" is the name and "tom" (empty) a word, which
+        # Swedish writes in lower case 16 times against 6,008 "Tom". A lower-case form seen fewer than 3 times in
+        # the whole pool is a typo for the name ("μαίρη" once) and stays a name.
+        is_name = [w in names and not (m.group(0).islower() and lower[w] >= 3) for w, m in zip(words, WORD.finditer(sv))]
         # Names and numbers go into the key as one placeholder, so "Jag är Lin." and "Jag är Maria." are the same
         # sentence: otherwise a big pool offers one per name, and they make perfect practice sentences.
-        template = [NAME if w in names else w for w in words]
+        template = [NAME if name else w for w, name in zip(words, is_name)]
         key = " ".join(template) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in questions else "")
-        out.append({"words": words, "content": {w for w in words if w not in names}, "key": key})
+        out.append({"words": words, "content": {w for w, name in zip(words, is_name) if not name}, "key": key})
     return out, {}, names
 
 
@@ -456,6 +464,8 @@ def finnish_lemmatiser():
     def lemma(word):
         if word in FI_OWN_WORDS:
             return word
+        if ":" in word:
+            return word.split(":", 1)[0]  # TV:tä, TV:n, TV:ssä: all the abbreviation
         # Some of simplemma's entries end in a period ("paras.", "ne."): drop it.
         return FI_PRONOUNS.get(word) or simplemma.lemmatize(word, lang="fi").lower().rstrip(".") or word
 
@@ -467,8 +477,16 @@ def analyse_finnish(pairs):
     key keeps the forms as written, so "Menen kotiin." and "Menin kotiin." are both kept."""
     analysed, _, names = analyse_swedish(pairs)
     lemma = finnish_lemmatiser()
-    for a in analysed:
-        a["words"] = [w if w in names else lemma(w) for w in a["words"]]
+    # A name starting a sentence in a form never seen mid-sentence ("Robertista tuli pappi.") isn't in [names],
+    # which holds forms as written; but its dictionary form is a name's. Such a capitalised word is a name too,
+    # unless that dictionary form is also written in lower case somewhere (tuuli, wind, beside the name Tuuli).
+    lower_lemmas = {lemma(m.group(0).lower()) for text, _ in pairs for m in WORD.finditer(text) if m.group(0).islower()}
+    name_lemmas = {lemma(n) for n in names} - lower_lemmas
+    for (text, _), a in zip(pairs, analysed):
+        for w, m in zip(list(a["words"]), WORD.finditer(text)):
+            if w in a["content"] and not m.group(0).islower() and lemma(w) in name_lemmas:
+                a["content"].discard(w)
+        a["words"] = [lemma(w) if w in a["content"] else w for w in a["words"]]
         a["content"] = {lemma(w) for w in a["content"]}
     return analysed, {}, names
 
