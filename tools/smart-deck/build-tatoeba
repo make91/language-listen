@@ -5,8 +5,9 @@
 #   tools/smart-deck/build-tatoeba ja   → build/smart-japanese.apkg         (+ .tsv, the order for reading)
 #   tools/smart-deck/build-tatoeba sv   → build/smart-swedish-tatoeba.apkg  (+ .tsv)
 #   tools/smart-deck/build-tatoeba el   → build/smart-greek.apkg            (+ .tsv)
+#   tools/smart-deck/build-tatoeba fi   → build/smart-finnish.apkg          (+ .tsv)
 #
-# Sets up the venv (genanki, fugashi, unidic-lite) and downloads Tatoeba's exports into data/tatoeba on first use;
+# Sets up the venv (genanki, fugashi, unidic-lite, cutlet, simplemma) and downloads Tatoeba's exports into data/tatoeba on first use;
 # both are gitignored, as is data/. Further arguments go to build_deck.py, e.g. --limit 5000.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -18,10 +19,12 @@ case "$lang" in
   sv) code=swe; out=smart-swedish-tatoeba; extra=(--freq data/sv_50k.txt --name "Swedish sentences (Tatoeba): one new word at a time") ;;
   # Greek likewise ranks words by the OpenSubtitles list for Greek.
   el) code=ell; out=smart-greek; extra=(--freq data/el_50k.txt) ;;
-  *) echo "usage: $0 ja|sv|el [build_deck.py options]" >&2; exit 2 ;;
+  # Finnish ranks dictionary forms by the OpenSubtitles list, each form's count added to its dictionary form.
+  fi) code=fin; out=smart-finnish; extra=(--freq data/fi_50k.txt) ;;
+  *) echo "usage: $0 ja|sv|el|fi [build_deck.py options]" >&2; exit 2 ;;
 esac
 shift
-if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki, cutlet' 2>/dev/null; then
+if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki, cutlet, simplemma' 2>/dev/null; then
   [ -x "$here/.venv/bin/python" ] || python3 -m venv "$here/.venv"
   "$here/.venv/bin/pip" install -q -r "$here/requirements.txt"
 fi
@@ -33,7 +36,7 @@ for f in "$code/${code}_sentences.tsv" "$code/${code}-eng_links.tsv" eng/eng_sen
     bunzip2 -f "data/tatoeba/$name.bz2"
   fi
 done
-if [ "$lang" = sv ] || [ "$lang" = el ]; then
+if [ "$lang" = sv ] || [ "$lang" = el ] || [ "$lang" = fi ]; then
   [ -f "data/${lang}_50k.txt" ] || curl -sSfL -o "data/${lang}_50k.txt" "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$lang/${lang}_50k.txt"
 fi
 "$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --tatoeba data/tatoeba --limit 10000 \

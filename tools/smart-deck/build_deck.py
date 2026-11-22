@@ -26,6 +26,10 @@ Languages (--lang):
 - el: split on letters like Swedish, with the Greek question mark (;) as a sentence end; ranked by the OpenSubtitles
   list for Greek (--freq data/el_50k.txt). Adds a Reading field in Latin letters as Greek is pronounced, with the
   stress marked (Καλημέρα → Kaliméra; see greek_reader), shown by the app but never spoken.
+- fi: split on letters like Swedish, but a word is its dictionary form (simplemma), since Finnish inflects so much
+  that talo, talon, talossa, taloon would otherwise be four new words. Ranked by the OpenSubtitles list for Finnish
+  with each entry's count added to its dictionary form (--freq data/fi_50k.txt). Names stay as written: each
+  inflected form of a name (Tomin, Tomille) is its own name.
 - ja: adds a Reading field with Hepburn romaji (cutlet), shown by the app but never spoken. No spaces, so words come
   from the fugashi morphological analyzer with the UniDic dictionary, one word per
   base form (住んで and 住む are the same word); names (固有名詞) and numbers (数詞) by part of speech.
@@ -69,6 +73,11 @@ ABBREVIATIONS_SV = {
 ABBREVIATIONS_EL = {
     "κ": "κύριος", "π.χ": "για παράδειγμα", "κτλ": "και τα λοιπά", "κλπ": "και λοιπά", "δηλ": "δηλαδή",
 }
+# Finnish: Tatoeba's Finnish sentences use few ("mm." five times).
+ABBREVIATIONS_FI = {
+    "mm": "muun muassa", "esim": "esimerkiksi", "jne": "ja niin edelleen", "ns": "niin sanottu",
+    "yms": "ynnä muuta sellaista", "tms": "tai muuta sellaista", "ym": "ynnä muuta",
+}
 # "St." is left out of the English table: Saint or Street, and a wrong guess is worse than a pause.
 ABBREVIATIONS_EN = {
     "mr": "Mister", "mrs": "Missus", "ms": "Miz", "dr": "Doctor", "mt": "Mount", "prof": "Professor",
@@ -84,6 +93,7 @@ def abbreviation_pattern(table):
 ABBREVIATION_SV = abbreviation_pattern(ABBREVIATIONS_SV)
 ABBREVIATION_EN = abbreviation_pattern(ABBREVIATIONS_EN)
 ABBREVIATION_EL = abbreviation_pattern(ABBREVIATIONS_EL)
+ABBREVIATION_FI = abbreviation_pattern(ABBREVIATIONS_FI)
 # Dotted initialisms ("U.S.A.", "D.C."): without the periods the voice still spells them, without stopping.
 INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖΑ-Ω]\.){2,})")
 # English titles once written out: never count them as words to learn.
@@ -147,7 +157,7 @@ def read_pairs(path):
 
 # Tatoeba's per-language exports (downloads.tatoeba.org/exports/per_language/<code>/): <code>_sentences.tsv,
 # <code>-eng_links.tsv, and eng/eng_sentences.tsv, all bunzipped into one folder.
-TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell"}
+TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell", "fi": "fin"}
 
 
 def read_tatoeba(folder, lang):
@@ -172,7 +182,7 @@ def read_tatoeba(folder, lang):
     for sid, _, text in rows:
         en = english.get(english_for.get(sid, ""))
         target = re.sub(r"\s+", " ", text).strip()
-        if lang in ("sv", "el"):
+        if lang in ("sv", "el", "fi"):
             target = expand_abbreviations(target, lang)
         if target and en:
             yield target, expand_abbreviations(re.sub(r"\s+", " ", en).strip(), "en")
@@ -182,6 +192,7 @@ def expand_abbreviations(text, lang="sv"):
     table, pattern = {
         "en": (ABBREVIATIONS_EN, ABBREVIATION_EN),
         "el": (ABBREVIATIONS_EL, ABBREVIATION_EL),
+        "fi": (ABBREVIATIONS_FI, ABBREVIATION_FI),
     }.get(lang, (ABBREVIATIONS_SV, ABBREVIATION_SV))
 
     def write_out(m):
@@ -369,6 +380,56 @@ def greek_reader():
     return read
 
 
+# simplemma folds the plural pronouns into the singular ones (meidän → minä, heitä → hän); a learner needs me, te
+# and he as words of their own.
+FI_PRONOUNS = {
+    f"{stem}{ending}": base
+    for base, stem in (("me", "mei"), ("te", "tei"), ("he", "hei"))
+    for ending in ("dän", "dät", "tä", "lle", "llä", "ltä", "stä", "hin", "ssä")
+} | {"me": "me", "te": "te", "he": "he"}
+# Question words simplemma files under mikä (missä is its "in what"); a learner meets them as words of their own.
+FI_OWN_WORDS = {"missä", "mistä", "mihin", "miksi"}
+
+
+def finnish_lemmatiser():
+    import functools
+
+    import simplemma  # only the Finnish build needs it
+
+    @functools.lru_cache(maxsize=None)
+    def lemma(word):
+        if word in FI_OWN_WORDS:
+            return word
+        # Some of simplemma's entries end in a period ("paras.", "ne."): drop it.
+        return FI_PRONOUNS.get(word) or simplemma.lemmatize(word, lang="fi").lower().rstrip(".") or word
+
+    return lemma
+
+
+def analyse_finnish(pairs):
+    """analyse_swedish's split and names, with each word but a name replaced by its dictionary form. The duplicate
+    key keeps the forms as written, so "Menen kotiin." and "Menin kotiin." are both kept."""
+    analysed, _, names = analyse_swedish(pairs)
+    lemma = finnish_lemmatiser()
+    for a in analysed:
+        a["words"] = [w if w in names else lemma(w) for w in a["words"]]
+        a["content"] = {lemma(w) for w in a["content"]}
+    return analysed, {}, names
+
+
+def lemma_ranks(path):
+    """Finnish ranks: each frequency-list entry's count goes to its dictionary form, so olla ranks by on, oli, olen,
+    olisi… together."""
+    lemma = finnish_lemmatiser()
+    counts = collections.Counter()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            word, _, count = line.strip().partition(" ")
+            if word and count.isdigit():
+                counts[lemma(word.lower())] += int(count)
+    return {w: i for i, (w, _) in enumerate(counts.most_common())}
+
+
 JA_SKIP = {"補助記号", "空白", "記号"}  # punctuation, spaces, symbols: not words
 
 
@@ -517,6 +578,7 @@ LANGUAGES = {
     "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
     "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
     "el": {"analyse": analyse_greek, "max_words": 14, "label": "Greek", "reader": greek_reader},
+    "fi": {"analyse": analyse_finnish, "max_words": 12, "label": "Finnish", "ranks": lemma_ranks},
 }
 
 
@@ -533,7 +595,7 @@ def main():
     ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
     ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
     ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
-    ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv and el, 20 ja)")
+    ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv and el, 12 fi, 20 ja)")
     ap.add_argument("--min-words-from", action="append", default=[], metavar="DECK:N",
                     help="drop sentences shorter than N words from the .apkg named DECK (repeatable)")
     ap.add_argument("--name", help="deck name (default: '<Language> sentences: one new word at a time')")
@@ -565,7 +627,7 @@ def main():
         pairs.extend(got)
 
     analysed, display, names = language["analyse"](pairs)
-    ranks = load_ranks(args.freq) if args.freq else pool_ranks(analysed)
+    ranks = language.get("ranks", load_ranks)(args.freq) if args.freq else pool_ranks(analysed)
 
     seen, sentences = set(), []
     duplicates = too_long = no_words = 0

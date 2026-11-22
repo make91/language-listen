@@ -4,3 +4,5 @@ fugashi==1.5.2
 unidic-lite==1.0.8
 # Japanese only: romaji for the Reading field
 cutlet==0.5.2
+# Finnish only (build-tatoeba fi): dictionary forms
+simplemma==2.0.0
