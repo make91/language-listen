@@ -106,7 +106,8 @@ google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
 ## 11. Phone test of the release APK
 ⬜ Build with `scripts/build-release --test-ads` (or the real build once §7 is done), uninstall any debug build, and install it from the host:
 ```
-adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0.apk
+adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0-test-ads.apk   # --test-ads build
+adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0.apk            # real build
 ```
 Things to check (they can't be tested in the container). The release build is shrunk by R8, which can break things the debug build doesn't, so this is about more than ads:
 - **Icon:** the emerald speech bubble with sound bars, not the Capacitor default, and not cut off by your launcher's shape.
