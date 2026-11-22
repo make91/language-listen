@@ -15,6 +15,7 @@ orders them greedily:
 - Sentences that would bring in more than --max-new words at once are left out.
 - Sentences that differ only in names or numbers are duplicates ("Jag är Lin." / "Jag är Maria."): only the first
   is kept.
+- Sentences with the same English are one: only the easiest is kept (see one_per_english).
 - --min-words-from DECK:N drops that deck's sentences shorter than N words: Swedish_Sentences.apkg is a pattern drill
   whose two-word entries are mostly fragments ("Du med.", "Min fru."), while the other decks' short sentences are
   real ("Skjut inte!", "Hej då.").
@@ -631,6 +632,24 @@ def rank_senses(ranks, analysed, got):
         ranks[tagged] = base if base == UNRANKED else int(base * max(1.0, plain[word] / n))
 
 
+def one_per_english(sentences, ranks):
+    """Keeps one sentence per English translation, and returns (kept, how many were dropped).
+
+    Tatoeba often has several translations of one English sentence ("Det där är en av mina." / "Den där är en av
+    mina.", "Jag behöver dig." / "Jag behöver er."). Heard without the screen they are one English line and two
+    target sentences a word apart, with nothing to say why, and the reinforcement step put the twin straight after
+    the first, since it repeats every recent word. The one kept is the easiest: its rarest word the most common,
+    then the fewest words, then the first in the pool. The others keep their places relative to each other."""
+    best = {}
+    for i, s in enumerate(sentences):
+        key = " ".join(s["en"].casefold().split())
+        score = (max((ranks.get(w, UNRANKED) for w in s["words"]), default=0), s["length"], i)
+        if key not in best or score < best[key][0]:
+            best[key] = (score, i)
+    keep = sorted(i for _, i in best.values())
+    return [sentences[i] for i in keep], len(sentences) - len(keep)
+
+
 def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20):
     """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set), 'length' and
     'names' (how many of its words are names or numbers)."""
@@ -799,6 +818,7 @@ def main():
             continue
         names_in = sum(1 for w in a["words"] if w not in a["content"])
         sentences.append({"text": target, "en": en, "words": a["content"], "length": len(a["words"]), "names": names_in})
+    sentences, same_english = one_per_english(sentences, ranks)
 
     order = build_order(sentences, ranks, args.exposures, args.reinforce, args.max_new)
     trimmed = len(sentences) - len(order)
@@ -862,7 +882,7 @@ def main():
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
     print(f"read: {sum(per_source.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_source.items()))
-    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers")
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers, {same_english} with the same English as another")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
     print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
           + (f"; cut at --limit {args.limit}" if args.limit else ""))
