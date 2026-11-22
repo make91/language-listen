@@ -4,6 +4,7 @@
 #
 #   tools/smart-deck/build-tatoeba ja   → build/smart-japanese.apkg         (+ .tsv, the order for reading)
 #   tools/smart-deck/build-tatoeba sv   → build/smart-swedish-tatoeba.apkg  (+ .tsv)
+#   tools/smart-deck/build-tatoeba el   → build/smart-greek.apkg            (+ .tsv)
 #
 # Sets up the venv (genanki, fugashi, unidic-lite) and downloads Tatoeba's exports into data/tatoeba on first use;
 # both are gitignored, as is data/. Further arguments go to build_deck.py, e.g. --limit 5000.
@@ -15,7 +16,9 @@ case "$lang" in
   ja) code=jpn; out=smart-japanese; extra=() ;;
   # Swedish ranks words by the OpenSubtitles list, like the AnkiWeb-based deck (tools/smart-deck/build).
   sv) code=swe; out=smart-swedish-tatoeba; extra=(--freq data/sv_50k.txt --name "Swedish sentences (Tatoeba): one new word at a time") ;;
-  *) echo "usage: $0 ja|sv [build_deck.py options]" >&2; exit 2 ;;
+  # Greek likewise ranks words by the OpenSubtitles list for Greek.
+  el) code=ell; out=smart-greek; extra=(--freq data/el_50k.txt) ;;
+  *) echo "usage: $0 ja|sv|el [build_deck.py options]" >&2; exit 2 ;;
 esac
 shift
 if [ ! -x "$here/.venv/bin/python" ] || ! "$here/.venv/bin/python" -c 'import fugashi, unidic_lite, genanki, cutlet' 2>/dev/null; then
@@ -30,8 +33,8 @@ for f in "$code/${code}_sentences.tsv" "$code/${code}-eng_links.tsv" eng/eng_sen
     bunzip2 -f "data/tatoeba/$name.bz2"
   fi
 done
-if [ "$lang" = sv ] && [ ! -f data/sv_50k.txt ]; then
-  curl -sSfL -o data/sv_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/sv/sv_50k.txt
+if [ "$lang" = sv ] || [ "$lang" = el ]; then
+  [ -f "data/${lang}_50k.txt" ] || curl -sSfL -o "data/${lang}_50k.txt" "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$lang/${lang}_50k.txt"
 fi
 "$here/.venv/bin/python" -I "$here/build_deck.py" --lang "$lang" --tatoeba data/tatoeba --limit 10000 \
   --out "build/$out.apkg" --report "build/$out.tsv" "${extra[@]}" "$@"

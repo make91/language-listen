@@ -23,6 +23,9 @@ orders them greedily:
 Languages (--lang):
 - sv: words split on letters; names are words capitalised mid-sentence and never seen in lower case;
   abbreviations written out (see ABBREVIATIONS_SV).
+- el: split on letters like Swedish, with the Greek question mark (;) as a sentence end; ranked by the OpenSubtitles
+  list for Greek (--freq data/el_50k.txt). Adds a Reading field in Latin letters as Greek is pronounced, with the
+  stress marked (Καλημέρα → Kaliméra; see greek_reader), shown by the app but never spoken.
 - ja: adds a Reading field with Hepburn romaji (cutlet), shown by the app but never spoken. No spaces, so words come
   from the fugashi morphological analyzer with the UniDic dictionary, one word per
   base form (住んで and 住む are the same word); names (固有名詞) and numbers (数詞) by part of speech.
@@ -63,6 +66,10 @@ ABBREVIATIONS_SV = {
     "s.k": "så kallad", "f.d": "före detta", "p.g.a": "på grund av", "t.o.m": "till och med",
     "fr.o.m": "från och med",
 }
+# Greek: Tatoeba's Greek sentences hardly use any ("κ." three times); κ. is read as κύριος, the usual case.
+ABBREVIATIONS_EL = {
+    "κ": "κύριος", "π.χ": "για παράδειγμα", "κτλ": "και τα λοιπά", "κλπ": "και λοιπά", "δηλ": "δηλαδή",
+}
 # "St." is left out of the English table: Saint or Street, and a wrong guess is worse than a pause.
 ABBREVIATIONS_EN = {
     "mr": "Mister", "mrs": "Missus", "ms": "Miz", "dr": "Doctor", "mt": "Mount", "prof": "Professor",
@@ -77,8 +84,9 @@ def abbreviation_pattern(table):
 
 ABBREVIATION_SV = abbreviation_pattern(ABBREVIATIONS_SV)
 ABBREVIATION_EN = abbreviation_pattern(ABBREVIATIONS_EN)
+ABBREVIATION_EL = abbreviation_pattern(ABBREVIATIONS_EL)
 # Dotted initialisms ("U.S.A.", "D.C."): without the periods the voice still spells them, without stopping.
-INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖ]\.){2,})")
+INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖΑ-Ω]\.){2,})")
 # English titles once written out: never count them as words to learn.
 TITLE_WORDS = {"mister", "missis", "miss", "mount"}
 
@@ -136,7 +144,7 @@ def read_pairs(path):
 
 # Tatoeba's per-language exports (downloads.tatoeba.org/exports/per_language/<code>/): <code>_sentences.tsv,
 # <code>-eng_links.tsv, and eng/eng_sentences.tsv, all bunzipped into one folder.
-TATOEBA_CODES = {"ja": "jpn", "sv": "swe"}
+TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell"}
 
 
 def read_tatoeba(folder, lang):
@@ -161,14 +169,17 @@ def read_tatoeba(folder, lang):
     for sid, _, text in rows:
         en = english.get(english_for.get(sid, ""))
         target = re.sub(r"\s+", " ", text).strip()
-        if lang == "sv":
-            target = expand_abbreviations(target)
+        if lang in ("sv", "el"):
+            target = expand_abbreviations(target, lang)
         if target and en:
             yield target, expand_abbreviations(re.sub(r"\s+", " ", en).strip(), "en")
 
 
 def expand_abbreviations(text, lang="sv"):
-    table, pattern = (ABBREVIATIONS_EN, ABBREVIATION_EN) if lang == "en" else (ABBREVIATIONS_SV, ABBREVIATION_SV)
+    table, pattern = {
+        "en": (ABBREVIATIONS_EN, ABBREVIATION_EN),
+        "el": (ABBREVIATIONS_EL, ABBREVIATION_EL),
+    }.get(lang, (ABBREVIATIONS_SV, ABBREVIATION_SV))
 
     def write_out(m):
         full = table[m.group(1).lower()]
@@ -185,7 +196,7 @@ def expand_abbreviations(text, lang="sv"):
     return pattern.sub(write_out, text)
 
 
-def tokens(text):
+def tokens(text, sentence_end=SENTENCE_END):
     """[(word, capitalised_mid_sentence)] for the words of [text]; numbers are not words here."""
     out = []
     sentence_start = True
@@ -193,16 +204,17 @@ def tokens(text):
         word = m.group(0)
         out.append((word.lower(), word[0].isupper() and not sentence_start))
         # A new sentence starts after . ! ? between this word and the next.
-        sentence_start = bool(SENTENCE_END.search(text[m.end() : m.end() + 3]))
+        sentence_start = bool(sentence_end.search(text[m.end() : m.end() + 3]))
     return out
 
 
-def analyse_swedish(pairs):
-    """Per pair: {words, content, key}; plus each word's display form and the names found."""
+def analyse_swedish(pairs, sentence_end=SENTENCE_END, questions="?!"):
+    """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
+    analyse_greek: both split on letters and find names by their capitals."""
     cap_mid, lower = collections.Counter(), collections.Counter()
     tokenised = []
     for sv, _ in pairs:
-        toks = tokens(sv)
+        toks = tokens(sv, sentence_end)
         tokenised.append(toks)
         for word, cap in toks:
             if cap:
@@ -218,9 +230,112 @@ def analyse_swedish(pairs):
         # Names and numbers go into the key as one placeholder, so "Jag är Lin." and "Jag är Maria." are the same
         # sentence: otherwise a big pool offers one per name, and they make perfect practice sentences.
         template = [NAME if w in names else w for w in words]
-        key = " ".join(template) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in "?!" else "")
+        key = " ".join(template) + (sv.rstrip()[-1:] if sv.rstrip()[-1:] in questions else "")
         out.append({"words": words, "content": {w for w in words if w not in names}, "key": key})
     return out, {}, names
+
+
+# Greek ends a question with ";" (U+037E, which NFC turns into a plain semicolon); "·" is its semicolon.
+SENTENCE_END_EL = re.compile(r"[.!?;]\s*$")
+
+
+def analyse_greek(pairs):
+    return analyse_swedish(pairs, SENTENCE_END_EL, "?!;")
+
+
+# Greek → Latin letters as pronounced in Modern Greek, for learners who can't read the script yet: η, ι, υ, ει, οι
+# are all "i"; αι is "e"; αυ/ευ are "av/ev", or "af/ef" before a voiceless sound; μπ, ντ, γκ are "b, d, g" at the
+# start of a word and "mb, nd, ng" inside it; γ before an e or i sound is "y"; δ is "dh" (the "th" of "this"), θ is
+# "th" (of "think") and χ "h". The stress accent stays on its vowel (ά → á).
+EL_VOWEL = {"α": "a", "ε": "e", "η": "i", "ι": "i", "ο": "o", "υ": "i", "ω": "o"}
+EL_CONSONANT = {
+    "β": "v", "γ": "g", "δ": "dh", "ζ": "z", "θ": "th", "κ": "k", "λ": "l", "μ": "m", "ν": "n", "ξ": "x", "π": "p",
+    "ρ": "r", "σ": "s", "ς": "s", "τ": "t", "φ": "f", "χ": "h", "ψ": "ps",
+}
+EL_VOICELESS = set("θκξπσςτφχψ")
+EL_STRESS = {"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú"}
+EL_WORD = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]+")
+
+
+def greek_word(word):
+    import unicodedata
+
+    # Letters as (base, stressed, diaeresis): ά is α + stress, ϊ is ι + diaeresis, ΐ both.
+    letters = []
+    for ch in unicodedata.normalize("NFD", word.lower()):
+        if ch == "\u0301":
+            letters[-1][1] = True
+        elif ch == "\u0308":
+            letters[-1][2] = True
+        elif letters or ch.strip():
+            letters.append([ch, False, False])
+    out, i, n = [], 0, len(letters)
+    base = lambda k: letters[k][0] if k < n else ""
+    plain = lambda k: k < n and not letters[k][2]  # no diaeresis: may join the letter before it
+
+    def front(k):  # an e or i sound starts at k
+        return base(k) in ("ε", "η", "ι", "υ") or (base(k) in ("α", "ε", "ο") and base(k + 1) == "ι" and plain(k + 1))
+
+    def vowel(sound, stressed):
+        if not stressed:
+            return sound
+        return sound[:-1] + EL_STRESS[sound[-1]] if sound[-1] in EL_STRESS else sound
+
+    while i < n:
+        c, stressed, _ = letters[i]
+        nxt = base(i + 1)
+        # A digraph's stress is on its second letter; one on the first splits it (τσάι → tsái).
+        if c in "αεο" and nxt == "ι" and plain(i + 1) and not stressed:
+            out.append(vowel("e" if c == "α" else "i", letters[i + 1][1] or stressed)); i += 2
+        elif c == "υ" and nxt == "ι" and plain(i + 1) and not stressed:
+            out.append(vowel("i", letters[i + 1][1] or stressed)); i += 2
+        elif c == "ο" and nxt == "υ" and plain(i + 1) and not stressed:
+            out.append(vowel("ou", letters[i + 1][1] or stressed)); i += 2
+        elif c in "αεη" and nxt == "υ" and plain(i + 1) and not stressed:
+            after = base(i + 2)
+            out.append(vowel(EL_VOWEL[c] if c != "α" else "a", letters[i + 1][1] or stressed))
+            out.append("f" if (after == "" or after in EL_VOICELESS) else "v"); i += 2
+        elif c in EL_VOWEL:
+            out.append(vowel(EL_VOWEL[c], stressed)); i += 1
+        elif c == "μ" and nxt == "π":
+            out.append("b" if i == 0 else "mb"); i += 2
+        elif c == "ν" and nxt == "τ":
+            out.append("d" if i == 0 else "nd"); i += 2
+        elif c == "γ" and nxt == "κ":
+            out.append("g" if i == 0 else "ng"); i += 2
+        elif c == "γ" and nxt == "γ":
+            out.append("ng"); i += 2
+        elif c == "γ" and nxt in ("χ", "ξ"):
+            out.append("n"); i += 1
+        elif c == "τ" and nxt == "σ":
+            out.append("ts"); i += 2
+        elif c == "τ" and nxt == "ζ":
+            out.append("dz"); i += 2
+        elif c == "γ" and front(i + 1):
+            out.append("y"); i += 1
+            # γι, γυ and γει before another vowel are one sound: για, γεια → ya, γυαλιά → yaliá.
+            if base(i) in ("ι", "υ") and plain(i) and not letters[i][1] and base(i + 1) in EL_VOWEL:
+                i += 1
+            elif base(i) == "ε" and base(i + 1) == "ι" and plain(i + 1) and not (letters[i][1] or letters[i + 1][1]) and base(i + 2) in EL_VOWEL:
+                i += 2
+        else:
+            out.append(EL_CONSONANT.get(c, c)); i += 1
+    text = "".join(out)
+    if word[:1].isupper():
+        text = text[:1].upper() + text[1:]
+    return text
+
+
+def greek_reader():
+    """The Reading field for a Greek sentence: each Greek word through greek_word, everything else as it is, with
+    the Greek question mark and semicolon as their Latin forms."""
+    import unicodedata
+
+    def read(text):
+        text = unicodedata.normalize("NFC", text).replace(";", "?").replace("\u00b7", ";")
+        return EL_WORD.sub(lambda m: greek_word(m.group(0)), text)
+
+    return read
 
 
 JA_SKIP = {"補助記号", "空白", "記号"}  # punctuation, spaces, symbols: not words
@@ -370,6 +485,7 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
 LANGUAGES = {
     "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
     "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
+    "el": {"analyse": analyse_greek, "max_words": 14, "label": "Greek", "reader": greek_reader},
 }
 
 
@@ -386,7 +502,7 @@ def main():
     ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
     ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
     ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
-    ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv, 20 ja)")
+    ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv and el, 20 ja)")
     ap.add_argument("--min-words-from", action="append", default=[], metavar="DECK:N",
                     help="drop sentences shorter than N words from the .apkg named DECK (repeatable)")
     ap.add_argument("--name", help="deck name (default: '<Language> sentences: one new word at a time')")
