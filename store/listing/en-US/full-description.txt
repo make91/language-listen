@@ -29,7 +29,7 @@ LISTEN THE WAY YOU LEARN
 • Browse every card, jump to any point, and keep the translations ahead hidden until they are spoken.
 
 ADS YOU CAN SWITCH OFF FOR FREE
-Language Listen shows a small banner at the bottom of the screen. The "Show ads" switch in Settings turns ads off, for free, anytime. Ads help keep the app free and maintained.
+Language Listen shows a small banner at the bottom of the home screen, never while you listen. The "Show ads" switch in Settings turns ads off, for free, anytime. Ads help keep the app free and maintained.
 
 PRIVATE BY DESIGN
 • No account, no sign-up.

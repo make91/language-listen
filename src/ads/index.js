@@ -9,6 +9,7 @@ import { AdMobProvider } from './admob.js';
 import { resolveAdsConfig } from './config.js';
 import { AdMobConsentPlatform, ConsentManager, NoopConsentPlatform } from './consent.js';
 import { AdsController } from './controller.js';
+import { placeBanner } from './placement.js';
 
 const isNative = Capacitor.isNativePlatform();
 const mode = import.meta.env.MODE;
@@ -51,10 +52,15 @@ export function setAdsEnabled(value) {
 // 64 px is about a fingertip and a half.
 export const BANNER_GAP = 64;
 
+// The banner itself is asked for by the screens (showScreenAds): only Home has one.
 export function startAds() {
   ads.onBannerChange((height) => {
     document.body.style.paddingBottom = height > 0 ? `${height + BANNER_GAP}px` : '';
   });
-  ads.showBanner();
   askConsentIfAdsOn();
+}
+
+// Called on every screen change; see placement.js.
+export function showScreenAds(screen) {
+  placeBanner(ads, screen);
 }

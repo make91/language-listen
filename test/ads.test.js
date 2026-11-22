@@ -7,6 +7,8 @@ import { AdMobProvider, BANNER_FAILED_TO_LOAD, BANNER_SIZE_CHANGED, ESTIMATED_BA
 import { resolveAdsConfig, TEST_BANNER_ID } from '../src/ads/config.js';
 import { ConsentManager } from '../src/ads/consent.js';
 import { AdsController, shouldUseRealAds } from '../src/ads/controller.js';
+import { BANNER_SCREENS, placeBanner } from '../src/ads/placement.js';
+import { readFileSync } from 'node:fs';
 
 // A stand-in for the AdMob plugin that records every call.
 function fakePlugin() {
@@ -153,4 +155,39 @@ test('a failed consent flow never lets ads load', async () => {
   const state = await manager.gather();
   assert.equal(state.phase, 'error');
   assert.deepEqual(verdicts, [false]);
+});
+
+test('the banner shows on Home only; leaving hides it and coming back resumes the same one', async () => {
+  assert.deepEqual([...BANNER_SCREENS], ['home']);
+  const { ads, plugin } = controller();
+  await ads.setCanRequestAds(true);
+  await placeBanner(ads, 'home');
+  assert.deepEqual(plugin.names(), ['initialize', 'showBanner']);
+  assert.equal(ads.bannerHeight, ESTIMATED_BANNER_HEIGHT);
+  for (const screen of ['sessionSettings', 'player', 'appSettings', 'fieldMapping']) {
+    await placeBanner(ads, screen);
+    assert.equal(ads.bannerHeight, 0, `${screen} has no banner`);
+  }
+  await placeBanner(ads, 'home');
+  // One hide (the first screen away), then a resume: never a second ad request.
+  assert.deepEqual(plugin.names(), ['initialize', 'showBanner', 'hideBanner', 'resumeBanner']);
+  assert.equal(ads.bannerHeight, ESTIMATED_BANNER_HEIGHT);
+});
+
+test('consent arriving while the player is open shows no banner there', async () => {
+  const { ads, plugin } = controller();
+  await placeBanner(ads, 'home');
+  await placeBanner(ads, 'player');
+  await ads.setCanRequestAds(true);
+  assert.deepEqual(plugin.names(), ['initialize']);
+  assert.equal(ads.bannerHeight, 0);
+});
+
+test('every screen in main.js says which it is, and only Home asks for the banner', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const screens = [...main.matchAll(/^function (show\w+)\([^)]*\) \{\n  showScreenAds\('(\w+)'\);/gm)].map((m) => [m[1], m[2]]);
+  const functions = [...main.matchAll(/^function (show\w+)\(/gm)].map((m) => m[1]);
+  assert.deepEqual(screens.map(([f]) => f), functions, 'each show… function starts with showScreenAds');
+  assert.deepEqual(screens.filter(([, s]) => BANNER_SCREENS.has(s)).map(([f]) => f), ['showUpload']);
+  assert.doesNotMatch(main, /ads\.showBanner|showBanner\(/, 'nothing else asks for the banner');
 });

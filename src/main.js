@@ -8,12 +8,13 @@ import { buildDeck } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
 import { NativeSessionManager } from './session/nativeManager.js';
 import { isNative, syncResumePositions } from './native/playback.js';
-import { startAds } from './ads/index.js';
+import { showScreenAds, startAds } from './ads/index.js';
 import { setBackHandler, startBackButton } from './ui/backButton.js';
 
 const app = document.getElementById('app');
 
 function showUpload() {
+  showScreenAds('home');
   setBackHandler(null);
   renderUpload(app, {
     onDeckInspected: (inspection) => showFieldMapping(inspection),
@@ -22,11 +23,13 @@ function showUpload() {
 }
 
 function showAppSettings() {
+  showScreenAds('appSettings');
   setBackHandler(showUpload);
   renderAppSettings(app, { onBack: showUpload });
 }
 
 function showFieldMapping(inspection) {
+  showScreenAds('fieldMapping');
   setBackHandler(showUpload);
   renderFieldMapping(app, {
     inspection,
@@ -36,6 +39,7 @@ function showFieldMapping(inspection) {
 }
 
 function showSettings(deck, inspection) {
+  showScreenAds('sessionSettings');
   setBackHandler(() => showFieldMapping(inspection));
   renderSettings(app, {
     deck,
@@ -47,6 +51,7 @@ function showSettings(deck, inspection) {
 }
 
 function showPlayer(deck, settings, inspection) {
+  showScreenAds('player');
   // In the Android app the native player runs the session (it keeps going
   // with the screen off); in a browser, the page's own run loop does.
   const session =

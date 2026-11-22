@@ -118,7 +118,7 @@ Things to check (they can't be tested in the container). The release build is sh
 - **Interruptions:** a phone call pauses it and it carries on after; unplugging headphones (or a Bluetooth disconnect) pauses it; another app's music pauses it.
 - **Resume:** stop mid-deck, close the app, reopen the deck: it offers to continue from the same card.
 - **Audio:** a deck with its own recorded audio plays that; "Always use text-to-speech" switches to TTS; the voice, speed and pitch settings take effect.
-- **Banner:** with ads on, the banner ("Test Ad" in a test build) sits at the bottom and no button is under it; in the EU the consent form comes first. "Show ads" off removes it at once and leaves no gap; on again brings it back. In airplane mode no empty strip stays behind.
+- **Banner:** with ads on, the banner ("Test Ad" in a test build) sits at the bottom of the home screen only, and no button is under it; open a deck's setup, Settings or the player and it goes, back on the home screen it returns at once (the same banner, not a new load); in the EU the consent form comes first. "Show ads" off removes it at once and leaves no gap; on again brings it back. In airplane mode no empty strip stays behind.
 - **Privacy choices:** shows in the EU and reopens Google's form.
 - **Back button / gesture:** goes back a screen; on the home screen it leaves the app.
 
