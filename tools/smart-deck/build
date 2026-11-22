@@ -19,5 +19,7 @@ fi
 shopt -s nullglob
 decks=(data/10000_Swedish_sentences_*.apkg)
 [ ${#decks[@]} -gt 0 ] || { echo "No 10000_Swedish_sentences_*.apkg in data/" >&2; exit 1; }
-"$here/.venv/bin/python" -I "$here/build_deck.py" --freq data/sv_50k.txt \
+# Spaced hearings, as in build-tatoeba (decided 2026-11-19): a quick repeat 2 cards after a new word, then about 10,
+# 30, 100 and 300 cards after it, with three review cards per new word.
+"$here/.venv/bin/python" -I "$here/build_deck.py" --freq data/sv_50k.txt --spacing 2,8,20,70,200 --reinforce 3 \
   --out build/smart-swedish.apkg --report build/smart-swedish.tsv "$@" "${decks[@]}"
