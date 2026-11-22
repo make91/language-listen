@@ -650,9 +650,16 @@ def one_per_english(sentences, ranks):
     return [sentences[i] for i in keep], len(sentences) - len(keep)
 
 
-def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20):
+def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_window=20, spacing=None):
     """Returns [(index, new_words)] in teaching order. [sentences] items: dict with 'words' (set), 'length' and
-    'names' (how many of its words are names or numbers)."""
+    'names' (how many of its words are names or numbers).
+
+    [spacing]: gaps in cards between a word's hearings (each counted from the hearing before), e.g. [2, 8, 20, 70,
+    200] for hearings 2, 10, 30, 100 and 300 cards after the first. With it, a word's further hearings come when
+    they are due, most overdue first, instead of the newest word getting the next few sentences; and a word needs
+    len(spacing) + 1 hearings in all."""
+    if spacing:
+        exposures_target = len(spacing) + 1
     n = len(sentences)
     by_word = collections.defaultdict(list)
     for i, s in enumerate(sentences):
@@ -705,6 +712,75 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
                 return best[1]
         return None
 
+    due = {}  # word -> (stage, card position its next hearing is due at), spacing only; stage = hearings - 1
+    stages = [[] for _ in spacing or []]  # one heap per stage: within a stage every gap is the same length
+    last = {}  # word -> the card position it was last heard at
+
+    def schedule(w, pos):
+        k = heard[w] - 1
+        if k < len(spacing):
+            due[w] = (k, pos + spacing[k])
+            heapq.heappush(stages[k], (pos + spacing[k], w))
+        else:
+            due.pop(w, None)
+
+    def top(k):
+        heap = stages[k]
+        while heap and due.get(heap[0][1]) != (k, heap[0][0]):
+            heapq.heappop(heap)  # stale
+        return heap[0] if heap else None
+
+    def pick_spaced(pos, only_due=True, look=300):
+        """A sentence of known words for the word most overdue relative to its gap (2 cards late on a 2-card gap
+        outranks 20 cards late on a 200-card gap), so a new word's quick repeat isn't starved by a backlog of old
+        ones; among its sentences, the one covering the most other due words. With only_due False (nothing is due,
+        but the pace calls for a review card), the word closest to due, skipping any heard in the last few cards.
+        A word with no sentence of known words yet is tried again RETRY cards later, so it never blocks the queue."""
+        RETRY, MIN_GAP = 25, 3
+        skipped = []
+        result = None
+        for _ in range(look):
+            best_stage, best_score = None, None
+            for k in range(len(stages)):
+                t = top(k)
+                if t is None:
+                    continue
+                score = (pos - t[0]) / spacing[k]
+                if k == 0 and score >= 0:
+                    score = float("inf")  # the quick repeat, which catches the new word's meaning, goes first
+                if best_score is None or score > best_score:
+                    best_stage, best_score = k, score
+            if best_stage is None or (only_due and best_score < 0):
+                break
+            d, w = heapq.heappop(stages[best_stage])
+            if not only_due and pos - last.get(w, -MIN_GAP) < MIN_GAP:
+                skipped.append((best_stage, d, w))
+                continue
+            best = None
+            for i in by_word[w]:
+                if chosen[i] or unknown[i]:
+                    continue
+                covered = sum(1 for x in sentences[i]["words"] if x in due and due[x][1] <= pos)
+                key = (covered, -sentences[i]["names"], -sentences[i]["length"])
+                if best is None or key > best[0]:
+                    best = (key, i)
+            if best:
+                skipped.append((best_stage, d, w))
+                result = best[1]
+                break
+            due[w] = (best_stage, max(d, pos) + RETRY)
+            heapq.heappush(stages[best_stage], (due[w][1], w))
+        for k, d, w in skipped:
+            heapq.heappush(stages[k], (d, w))
+        return result
+
+    if spacing:
+        # Keeps today's pace (reinforce review cards per new word): what is due first, else what is due soonest.
+        pick_reinforcement = lambda: pick_spaced(len(order)) or pick_spaced(len(order), only_due=False)  # noqa: E731
+        fallback = lambda: pick_spaced(len(order), only_due=False)  # noqa: E731
+    else:
+        fallback = pick_reinforcement
+
     order = []
     run = 0
     while True:
@@ -716,7 +792,7 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
             if pick is not None:
                 run = 0
             else:
-                pick = pick_reinforcement()
+                pick = fallback()
                 if pick is None:
                     break
         chosen[pick] = True
@@ -724,6 +800,9 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
         order.append((pick, new_words))
         for w in sentences[pick]["words"]:
             heard[w] += 1
+            if spacing:
+                last[w] = len(order) - 1
+                schedule(w, len(order) - 1)
         for w in new_words:
             known.add(w)
             introduced.append(w)
@@ -757,6 +836,7 @@ def main():
     ap.add_argument("--limit", type=int, help="stop after this many sentences")
     ap.add_argument("--exposures", type=int, default=5, help="hearings each word should get (default 5)")
     ap.add_argument("--reinforce", type=int, default=2, help="known-word sentences allowed after each new word (default 2)")
+    ap.add_argument("--spacing", help="gaps in cards between a word's hearings, e.g. 2,8,20,70,200 (replaces --exposures)")
     ap.add_argument("--max-new", type=int, default=3, help="leave out sentences bringing in more new words (default 3)")
     ap.add_argument("--max-words", type=int, help="drop sentences longer than this (default: 14 sv and el, 12 fi, 20 ja)")
     ap.add_argument("--min-words-from", action="append", default=[], metavar="DECK:N",
@@ -820,7 +900,8 @@ def main():
         sentences.append({"text": target, "en": en, "words": a["content"], "length": len(a["words"]), "names": names_in})
     sentences, same_english = one_per_english(sentences, ranks)
 
-    order = build_order(sentences, ranks, args.exposures, args.reinforce, args.max_new)
+    spacing = [int(n) for n in args.spacing.split(",")] if args.spacing else None
+    order = build_order(sentences, ranks, args.exposures, args.reinforce, args.max_new, spacing=spacing)
     trimmed = len(sentences) - len(order)
     if args.limit:
         order = order[: args.limit]
