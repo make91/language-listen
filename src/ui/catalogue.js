@@ -197,26 +197,48 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
     render();
   }
 
+  // A failed fetch (no connection at the moment) is retried a few times, and
+  // again whenever the app comes back to the front or the browser goes online,
+  // so turning the network on is enough to see the current list.
+  let retry = null;
+  let attempts = 0;
+  function loadIndex() {
+    clearTimeout(retry);
+    fetchIndex()
+      .then((fresh) => {
+        index = fresh;
+        fetchState = 'ok';
+      })
+      .catch((err) => {
+        console.warn('Language Listen: could not fetch the deck list.', err);
+        if (fetchState !== 'ok') fetchState = 'failed';
+        if (alive && ++attempts < 4) retry = setTimeout(loadIndex, 5000 * attempts);
+      })
+      .finally(render);
+  }
+  stops.push(() => clearTimeout(retry));
+
   render();
   refreshVoices();
-  fetchIndex()
-    .then((fresh) => {
-      index = fresh;
-      fetchState = 'ok';
-    })
-    .catch((err) => {
-      console.warn('Language Listen: could not fetch the deck list.', err);
-      fetchState = 'failed';
-    })
-    .finally(render);
+  loadIndex();
 
+  const onOnline = () => {
+    attempts = 0;
+    loadIndex();
+  };
   if (isNative) {
     // Back from the voice settings: the new voice should show without a restart.
-    const handle = App.addListener('resume', refreshVoices);
+    // Back from anywhere: the network may be on now, and the list may have changed.
+    const handle = App.addListener('resume', () => {
+      refreshVoices();
+      onOnline();
+    });
     stops.push(() => handle.then((h) => h.remove()));
   } else {
     stops.push(onLanguagesChanged(() => refreshVoices()));
   }
+  window.addEventListener('online', onOnline);
+  stops.push(() => window.removeEventListener('online', onOnline));
 }
 
 // Called when the first screen is left, so its listeners don't outlive it.
