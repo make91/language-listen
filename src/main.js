@@ -9,10 +9,12 @@ import { SessionManager } from './session/manager.js';
 import { NativeSessionManager } from './session/nativeManager.js';
 import { isNative, syncResumePositions } from './native/playback.js';
 import { startAds } from './ads/index.js';
+import { setBackHandler, startBackButton } from './ui/backButton.js';
 
 const app = document.getElementById('app');
 
 function showUpload() {
+  setBackHandler(null);
   renderUpload(app, {
     onDeckInspected: (inspection) => showFieldMapping(inspection),
     onOpenSettings: showAppSettings,
@@ -20,10 +22,12 @@ function showUpload() {
 }
 
 function showAppSettings() {
+  setBackHandler(showUpload);
   renderAppSettings(app, { onBack: showUpload });
 }
 
 function showFieldMapping(inspection) {
+  setBackHandler(showUpload);
   renderFieldMapping(app, {
     inspection,
     onBack: showUpload,
@@ -32,6 +36,7 @@ function showFieldMapping(inspection) {
 }
 
 function showSettings(deck, inspection) {
+  setBackHandler(() => showFieldMapping(inspection));
   renderSettings(app, {
     deck,
     languageHint: inspection.languageHint,
@@ -58,3 +63,4 @@ function showPlayer(deck, settings, inspection) {
 if (isNative) syncResumePositions().finally(showUpload);
 else showUpload();
 startAds();
+startBackButton();

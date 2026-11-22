@@ -43,10 +43,17 @@ export function setAdsEnabled(value) {
 }
 
 // The native banner floats over the bottom of the WebView, so while it is up
-// the page ends in that much empty space, keeping the last buttons clear of it.
+// the page ends in that much empty space plus BANNER_GAP. Without the gap, a
+// screen scrolled to its end put its last button ("Start session", the one
+// tapped most) right on top of the banner, and AdMob counts a control next to
+// a banner as an invitation to accidental clicks
+// (https://support.google.com/admob/answer/6275345). It names no distance;
+// 64 px is about a fingertip and a half.
+export const BANNER_GAP = 64;
+
 export function startAds() {
   ads.onBannerChange((height) => {
-    document.body.style.paddingBottom = height > 0 ? `${height}px` : '';
+    document.body.style.paddingBottom = height > 0 ? `${height + BANNER_GAP}px` : '';
   });
   ads.showBanner();
   askConsentIfAdsOn();

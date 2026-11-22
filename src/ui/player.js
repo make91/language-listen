@@ -1,5 +1,6 @@
 import { renderBrowse } from './browse.js';
 import { readingLine, readingVisible } from './reading.js';
+import { setBackHandler } from './backButton.js';
 
 function renderMainView(container, { session, onExit, onBrowse }) {
   container.innerHTML = `
@@ -109,11 +110,14 @@ export function renderPlayer(container, { session, onExit }) {
 
   function showMain() {
     teardown();
+    // Back must not stop a session that is meant to run hands-free: it sends the app to the background.
+    setBackHandler(null);
     teardown = renderMainView(container, { session, onExit, onBrowse: showBrowse });
   }
 
   function showBrowse() {
     teardown();
+    setBackHandler(showMain);
     teardown = renderBrowse(container, { session, onBack: showMain, onExit });
   }
 
