@@ -196,7 +196,7 @@ def expand_abbreviations(text, lang="sv"):
     return pattern.sub(write_out, text)
 
 
-def tokens(text, sentence_end=SENTENCE_END):
+def tokens(text):
     """[(word, capitalised_mid_sentence)] for the words of [text]; numbers are not words here."""
     out = []
     sentence_start = True
@@ -204,17 +204,18 @@ def tokens(text, sentence_end=SENTENCE_END):
         word = m.group(0)
         out.append((word.lower(), word[0].isupper() and not sentence_start))
         # A new sentence starts after . ! ? between this word and the next.
-        sentence_start = bool(sentence_end.search(text[m.end() : m.end() + 3]))
+        sentence_start = bool(SENTENCE_END.search(text[m.end() : m.end() + 3]))
     return out
 
 
-def analyse_swedish(pairs, sentence_end=SENTENCE_END, questions="?!"):
+def analyse_swedish(pairs, tokenise=tokens, questions="?!", not_names=frozenset()):
     """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
-    analyse_greek: both split on letters and find names by their capitals."""
+    analyse_greek: both split on letters and find names by their capitals. [not_names] are words that look like
+    names by that rule but are ordinary words."""
     cap_mid, lower = collections.Counter(), collections.Counter()
     tokenised = []
     for sv, _ in pairs:
-        toks = tokens(sv, sentence_end)
+        toks = tokenise(sv)
         tokenised.append(toks)
         for word, cap in toks:
             if cap:
@@ -223,7 +224,7 @@ def analyse_swedish(pairs, sentence_end=SENTENCE_END, questions="?!"):
             if m.group(0).islower():
                 lower[m.group(0).lower()] += 1
     # Names: capitalised mid-sentence somewhere, and never seen in lower case.
-    names = {w for w in cap_mid if lower[w] == 0} | TITLE_WORDS
+    names = ({w for w in cap_mid if lower[w] == 0} - not_names) | TITLE_WORDS
     out = []
     for (sv, _), toks in zip(pairs, tokenised):
         words = [w for w, _ in toks]
@@ -235,12 +236,51 @@ def analyse_swedish(pairs, sentence_end=SENTENCE_END, questions="?!"):
     return out, {}, names
 
 
-# Greek ends a question with ";" (U+037E, which NFC turns into a plain semicolon); "·" is its semicolon.
-SENTENCE_END_EL = re.compile(r"[.!?;]\s*$")
+# Words Greek writes with a capital that are not names: nationalities, days, months, holidays, in the forms
+# Tatoeba's sentences use. Without this list the name rule makes them free words that are never taught. Also
+# language names (ουγγρικά), which Greek writes in lower case but some contributors capitalise.
+EL_NOT_NAMES = frozenset("""
+    δευτέρα δευτέρας δευτέρες τρίτη τρίτης τρίτες τετάρτη τετάρτης τετάρτες πέμπτη πέμπτης πέμπτες
+    παρασκευή παρασκευής παρασκευές σάββατο σαββάτου σάββατα σαββάτων σαββάτο κυριακή κυριακής κυριακές
+    ιανουάριος ιανουάριο ιανουαρίου γενάρης γενάρη φεβρουάριος φεβρουάριο φεβρουαρίου φλεβάρης φλεβάρη
+    μάρτιος μάρτιο μαρτίου μάρτης μάρτη απρίλιος απρίλιο απριλίου απρίλης απρίλη μάιος μάιο μαΐου μάϊο μάης μάη
+    ιούνιος ιούνιο ιουνίου ιούλιος ιούλιο ιουλίου αύγουστος αύγουστο αυγούστου
+    σεπτέμβριος σεπτέμβριο σεπτεμβρίου σεπτέμβρη οκτώβριος οκτώβριο οκτωβρίου οκτώβρη
+    νοέμβριος νοέμβριο νοεμβρίου νοέμβρη δεκέμβριος δεκέμβριο δεκεμβρίου δεκέμβρη
+    χριστούγεννα χριστουγέννων πάσχα πάσχας ραμαζάνι
+    καναδός καναδή καναδοί καναδές καναδούς καναδό καναδέζος καναδέζα καναδέζοι καναδέζες καναδέζους καναδέζο
+    έλληνας έλληνα έλληνες ελλήνων ελληνίδα ελληνίδες
+    ιάπωνας ιάπωνα ιάπωνες γιαπωνέζος γιαπωνέζα γιαπωνέζοι γιαπωνέζες γιαπωνέζο
+    αμερικανός αμερικανίδα αμερικανοί αμερικάνος αμερικάνο αμερικάνοι αμερικάνων
+    γάλλος γάλλο γάλλοι γαλλίδα γερμανός γερμανό γερμανοί γερμανίδα ιταλός ιταλό ιταλοί ιταλίδα
+    ισπανός ισπανοί ισπανίδα άγγλος άγγλοι αγγλίδα εγγλέζος εγγλέζα εγγλέζοι ρώσος ρώσο ρώσοι ρωσίδα
+    κινέζος κινέζα κινέζοι βρετανός βρετανοί αυστραλός αυστραλή αυστραλοί βραζιλιάνος βραζιλιάνα βραζιλιάνο
+    αλγερινός αλγερινή αλγερινοί αραβας άραβας άραβες άραβοι αρμένιος αρμένιοι αρμενίων ουκρανός ουκρανή
+    τούρκος τουρκάλα τούρκοι πολωνός πολωνέζα πέρσες ρωμαίος ρωμαίοι κορεάτης κορεάτες βιετναμέζα
+    αργεντίνος εβραίος εβραίοι ινδός ινδή ασιάτης ασιάτες ευρωπαίος ευρωπαίοι αφρικανός
+    ιταλικά αγγλικά γαλλικά γερμανικά ισπανικά ρωσικά κινέζικα ιαπωνικά γιαπωνέζικα ελληνικά τουρκικά τούρκικα
+    βερβέρικα ουγγρικά εβραϊκά περσικά ισλανδικά ουαλικά ιρλανδικά ινδονησιακά λιθουανικά
+""".split())
+
+
+def tokens_greek(text):
+    """Like tokens(), but a word also starts a sentence after ". ! ? ; : …" anywhere in the text, past spaces,
+    quotes and dashes ("Γεια. Πόσοι είστε;"): tokens() only knows the start of the text, which made Πόσοι a name.
+    Swedish keeps tokens() so its decks don't change."""
+    out = []
+    for m in WORD.finditer(text):
+        word = m.group(0)
+        before = text[: m.start()].rstrip(" \t«»“”\"'()—–-")
+        start = not before or before[-1] in ".!?;:…"
+        out.append((word.lower(), word[0].isupper() and not start))
+    return out
 
 
 def analyse_greek(pairs):
-    return analyse_swedish(pairs, SENTENCE_END_EL, "?!;")
+    analysed, display, names = analyse_swedish(pairs, tokens_greek, "?!;", EL_NOT_NAMES)
+    # A capitalised word shows capitalised in "New words" (Σάββατο, Καναδός); a language name stays lower case.
+    display = {w: w[:1].upper() + w[1:] for w in EL_NOT_NAMES if not w.endswith(("ικά", "ικα"))}
+    return analysed, display, names
 
 
 # Greek → Latin letters as pronounced in Modern Greek, for learners who can't read the script yet: η, ι, υ, ει, οι
