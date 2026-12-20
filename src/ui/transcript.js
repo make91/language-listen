@@ -77,7 +77,7 @@ function renderTranscript(container, { session, close }) {
         <button data-role="hide-toggle" class="chip" aria-pressed="${hideUpcoming}">${icon('eye', 'w-4 h-4')}Translations ahead: ${hideUpcoming ? 'hidden' : 'shown'}</button>
       </div>
       <div data-role="list" class="ion-content-scroll-host mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1"></div>
-      <button data-role="jump-to-current" class="hidden self-center -mt-14 mb-2 btn btn-sm shadow-lg">↓ Back to now</button>
+      <button data-role="jump-to-current" class="hidden relative z-10 self-center -mt-14 mb-2 btn btn-sm shadow-lg">↓ Back to now</button>
       <div class="flex items-center gap-3 border-t border-line pt-3">
         <p data-role="where" class="flex-1 text-sm font-semibold"></p>
         <button data-role="replay" class="icon-btn" aria-label="Replay">${icon('replay', 'w-6 h-6')}</button>

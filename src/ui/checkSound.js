@@ -6,14 +6,8 @@
 import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
-import { loadFieldMapping, saveFieldMapping } from '../anki/fieldMappingStore.js';
-import { shownFields, previewText } from '../anki/parser.js';
-
-function initialMapping(deckHash, model) {
-  const saved = loadFieldMapping(deckHash, model.id);
-  if (saved) return { front: saved.front, back: saved.back, audioOnly: [...(saved.audioOnly ?? [])], shown: [...shownFields(saved)] };
-  return { front: model.guessFront, back: model.guessBack, audioOnly: [...model.guessAudioOnly], shown: model.guessReading >= 0 ? [model.guessReading] : [] };
-}
+import { initialMapping, saveFieldMapping } from '../anki/fieldMappingStore.js';
+import { previewText } from '../anki/parser.js';
 
 // Audio-bearing fields not already covered by front/back (those carry their own [sound:] tags).
 function audioCandidates(model, mapping) {

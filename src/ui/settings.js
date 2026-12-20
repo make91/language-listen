@@ -244,12 +244,17 @@ function shortName(code, fallback) {
 // adjust: the rhythm of one card. Languages and voices are one level down.
 //
 // current: this deck's settings when it has been played before (they win over
-// the remembered defaults). onStart(settings) on Done. onCheckSound: opens the
-// field layout (own decks). doneLabel: the Done button's text.
-export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack, current = null, onCheckSound = null, doneLabel = 'Start' }) {
+// the remembered defaults). onStart(settings, change) on Done; change is
+// {shown: [field names]} when the shown lines were changed, else undefined.
+// onCheckSound: opens the field layout (own decks). doneLabel: the Done
+// button's text. shownLines: {fields: [{name, on}]}, the deck's fields that can
+// be shown under a card without being spoken (New words, Romaji…), so they can
+// be switched on here; without it, only where the deck's shown lines go.
+export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack, current = null, onCheckSound = null, doneLabel = 'Start', shownLines = null }) {
   const prefs = loadPreferences();
   // Only a deck with a shown field (romaji, pinyin, New words…) gets the setting for when they show.
   const hasReadings = deck.cards.some((card) => card.reading);
+  const shownFieldChoices = shownLines?.fields ?? [];
   const base = current ?? baseSettings(prefs);
   const defaults = {
     direction: base.direction ?? 'target-to-native',
@@ -313,12 +318,22 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       </section>
 
       ${
-        hasReadings
+        shownFieldChoices.length
           ? `<section class="space-y-2">
-              <h3 class="label">Shown lines (romanization, new words…)</h3>
-              ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation'], ['off', 'Off']], defaults.readingDisplay)}
+              <h3 class="label">Shown lines, not spoken</h3>
+              <div class="flex flex-wrap gap-2" data-role="shown-fields">
+                ${shownFieldChoices.map((f) => `<button type="button" class="chip" data-field="${escapeHtml(f.name)}" aria-pressed="${f.on && defaults.readingDisplay !== 'off'}">${escapeHtml(f.name)}</button>`).join('')}
+              </div>
+              <div data-role="reading-where" class="${shownFieldChoices.some((f) => f.on) && defaults.readingDisplay !== 'off' ? '' : 'hidden'}">
+                ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation']], defaults.readingDisplay === 'off' ? 'with-sentence' : defaults.readingDisplay)}
+              </div>
             </section>`
-          : ''
+          : hasReadings
+            ? `<section class="space-y-2">
+                <h3 class="label">Shown lines (romanization, new words…)</h3>
+                ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation'], ['off', 'Off']], defaults.readingDisplay)}
+              </section>`
+            : ''
       }
 
       <section class="space-y-2">
@@ -437,6 +452,16 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       drawTimeline();
     });
   });
+
+  // Shown lines: each field on or off; where they go only once one is on.
+  const shownFieldChips = [...container.querySelectorAll('[data-field]')];
+  const pressedFields = () => shownFieldChips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.field);
+  for (const chip of shownFieldChips) {
+    chip.addEventListener('click', () => {
+      chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+      $('reading-where').classList.toggle('hidden', pressedFields().length === 0);
+    });
+  }
 
   // Chips: one pressed per group; the hidden input carries the value.
   container.querySelectorAll('[data-chips]').forEach((group) => {
@@ -606,7 +631,16 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const repeatTarget = repeatTargetCheckbox.checked;
     const repeatDelaySeconds = Math.max(0, Number(value('repeat-delay')) || 0);
     const forceTts = forceTtsCheckbox.checked;
-    const readingDisplay = hasReadings ? value('reading-display') : defaults.readingDisplay;
+    const shownNow = pressedFields();
+    const readingDisplay = shownFieldChips.length
+      ? shownNow.length
+        ? value('reading-display')
+        : defaults.readingDisplay
+      : hasReadings
+        ? value('reading-display')
+        : defaults.readingDisplay;
+    const shownBefore = shownFieldChoices.filter((f) => f.on).map((f) => f.name);
+    const shownChanged = shownNow.length !== shownBefore.length || shownNow.some((name) => !shownBefore.includes(name));
     const nativeLang = value('native-lang') || undefined;
     const targetLang = value('target-lang') || undefined;
     const targetVoiceURI = value('target-voice') || undefined;
@@ -675,6 +709,6 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     if (order === 'random' && shuffleSeed && !reshuffle) settings.shuffleSeed = shuffleSeed;
     if (order === 'random' && reshuffle) settings.startIndex = 0;
     if (startOver) settings.startIndex = 0;
-    onStart(settings);
+    onStart(settings, shownChanged ? { shown: shownNow } : undefined);
   });
 }

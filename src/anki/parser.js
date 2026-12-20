@@ -1,6 +1,9 @@
 import { unzipSync } from 'fflate';
 import initSqlJs from 'sql.js';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { shownFields } from './fieldMappingStore.js';
+
+export { shownFields };
 
 let sqlJsPromise;
 function loadSqlJs() {
@@ -248,13 +251,6 @@ function pickReadingIndex(fieldNames, frontIndex, backIndex) {
   return names.findIndex((n, index) => index !== frontIndex && index !== backIndex && READING_FIELD_NAMES.includes(n));
 }
 
-// The fields shown under the sentence but never spoken, as field indices. A
-// mapping saved before several could be shown has a single `reading` index
-// (-1 for none) instead of `shown`.
-export function shownFields(mapping) {
-  if (Array.isArray(mapping?.shown)) return mapping.shown;
-  return mapping?.reading >= 0 ? [mapping.reading] : [];
-}
 
 // Builds the final flat card list using the user-confirmed (or guessed)
 // front/back/audio/shown field mapping per note model.

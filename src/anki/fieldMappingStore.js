@@ -32,3 +32,19 @@ export function saveFieldMapping(deckHash, modelId, mapping) {
   all[deckHash] = { ...all[deckHash], [modelId]: mapping };
   saveAll(all);
 }
+
+// The fields shown under the sentence but never spoken, as field indices. A
+// mapping saved before several could be shown has a single `reading` index
+// (-1 for none) instead of `shown`.
+export function shownFields(mapping) {
+  if (Array.isArray(mapping?.shown)) return mapping.shown;
+  return mapping?.reading >= 0 ? [mapping.reading] : [];
+}
+
+// A model's mapping to start from: the one saved for this deck, else the
+// parser's guess (romaji and the like shown, nothing else).
+export function initialMapping(deckHash, model) {
+  const saved = loadFieldMapping(deckHash, model.id);
+  if (saved) return { front: saved.front, back: saved.back, audioOnly: [...(saved.audioOnly ?? [])], shown: [...shownFields(saved)] };
+  return { front: model.guessFront, back: model.guessBack, audioOnly: [...model.guessAudioOnly], shown: model.guessReading >= 0 ? [model.guessReading] : [] };
+}

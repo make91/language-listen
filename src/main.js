@@ -21,6 +21,8 @@ import { renderDecks, closeDecks } from './ui/decks.js';
 import { renderListen } from './ui/listen.js';
 import { renderSettings, defaultSettings } from './ui/settings.js';
 import { openCheckSound } from './ui/checkSound.js';
+import { shownLineChoices, withShownLines } from './ui/shownLines.js';
+import { saveFieldMapping } from './anki/fieldMappingStore.js';
 import { openAppSettings } from './ui/appSettings.js';
 import { openEndSummary } from './ui/endSummary.js';
 import { tileText } from './ui/tile.js';
@@ -162,6 +164,7 @@ function openTuning() {
         deckHash: inspection.deckHash,
         current: session.settings,
         doneLabel: 'Done',
+        shownLines: shownLineChoices(inspection, current.overrides),
         onBack: close,
         onCheckSound: known
           ? null
@@ -173,9 +176,16 @@ function openTuning() {
                   restart({ ...session.settings }, overrides);
                 },
               }),
-        onStart: (settings) => {
+        onStart: (settings, change) => {
           close();
-          restart(settings, current.overrides);
+          let overrides = current.overrides;
+          // Other shown lines: the deck is built again with them. Your own deck
+          // keeps the layout, as Check the sound does.
+          if (change?.shown) {
+            overrides = withShownLines(inspection, overrides, change.shown);
+            if (!known) for (const [modelId, mapping] of overrides) saveFieldMapping(inspection.deckHash, modelId, mapping);
+          }
+          restart(settings, overrides);
         },
       });
     },
