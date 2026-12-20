@@ -199,18 +199,31 @@ function englishName(code) {
   }
 }
 
-function stepper(role, value, label) {
+// − value +. Seconds by default (whole seconds, 0 to 60); speed and pitch
+// pass their own step, range and unit. Steppers rather than sliders, so that
+// scrolling the sheet can never move one.
+function stepper(role, value, label, { step = 1, min = 0, max = 60, unit = ' s' } = {}) {
   return `
     <div data-role="${role}-row" class="flex items-center justify-between gap-3">
       <span data-role="${role}-label" class="font-semibold">${label}</span>
       <div class="stepper">
         <button type="button" data-step="${role}" data-delta="-1" aria-label="${label}: less">−</button>
-        <output data-role="${role}-out">${value} s</output>
+        <output data-role="${role}-out">${formatStep(value, step)}${unit}</output>
         <button type="button" data-step="${role}" data-delta="1" aria-label="${label}: more">+</button>
-        <input type="hidden" data-role="${role}" value="${value}" />
+        <input type="hidden" data-role="${role}" value="${value}" data-inc="${step}" data-min="${min}" data-max="${max}" data-unit="${unit}" />
       </div>
     </div>`;
 }
+
+// 1.25, 1.3 or 1 for a step of 0.1; whole numbers for a step of 1.
+function formatStep(value, step) {
+  return step >= 1 ? String(value) : String(Number(Number(value).toFixed(2)));
+}
+
+// Speed (0.5× to 2×) and pitch (0 to 2) in tenths. A value from the old
+// sliders' 0.05 grid (1.25) moves onto the tenths with its first step.
+const SPEED = { step: 0.1, min: 0.5, max: 2, unit: '×' };
+const PITCH = { step: 0.1, min: 0, max: 2, unit: '' };
 
 function chips(role, options, selected) {
   return `
@@ -220,13 +233,6 @@ function chips(role, options, selected) {
     </div>`;
 }
 
-function slider(role, label, min, max, value, suffix) {
-  return `
-    <label class="block">
-      <span class="flex justify-between text-sm"><span>${label}</span><span data-role="${role}-label" class="font-semibold">${Number(value).toFixed(2)}${suffix}</span></span>
-      <input data-role="${role}" type="range" min="${min}" max="${max}" step="0.05" value="${value}" class="w-full accent-[var(--c-pet)]" />
-    </label>`;
-}
 
 // A language's short name for the direction chips: "SV" for Swedish.
 function shortName(code, fallback) {
@@ -306,6 +312,15 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         <p data-role="direction-note" class="text-sm muted"></p>
       </section>
 
+      ${
+        hasReadings
+          ? `<section class="space-y-2">
+              <h3 class="label">Shown lines (romanization, new words…)</h3>
+              ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation'], ['off', 'Off']], defaults.readingDisplay)}
+            </section>`
+          : ''
+      }
+
       <section class="space-y-2">
         <h3 class="label">Order</h3>
         <div class="flex flex-wrap items-center gap-2">
@@ -339,8 +354,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <span class="label">Voice</span>
             <select data-role="target-voice" class="field"></select>
           </label>
-          ${slider('target-tts-rate', 'Speed', 0.5, 2, defaults.targetTtsRate, '×')}
-          ${slider('target-pitch', 'Pitch', 0, 2, defaults.targetPitch, '')}
+          ${stepper('target-tts-rate', defaults.targetTtsRate, 'Speed', SPEED)}
+          ${stepper('target-pitch', defaults.targetPitch, 'Pitch', PITCH)}
         </div>
         <div class="rounded-xl border border-line p-3 space-y-3">
           <label class="block space-y-1">
@@ -351,8 +366,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <span class="label">Voice</span>
             <select data-role="native-voice" class="field"></select>
           </label>
-          ${slider('native-tts-rate', 'Speed', 0.5, 2, defaults.nativeTtsRate, '×')}
-          ${slider('native-pitch', 'Pitch', 0, 2, defaults.nativePitch, '')}
+          ${stepper('native-tts-rate', defaults.nativeTtsRate, 'Speed', SPEED)}
+          ${stepper('native-pitch', defaults.nativePitch, 'Pitch', PITCH)}
         </div>
         <div class="${hasDeckAudio ? '' : 'hidden'} rounded-xl border border-line p-3 space-y-3">
           <label class="flex items-center justify-between gap-3">
@@ -360,19 +375,11 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
             <input data-role="force-tts" type="checkbox" class="switch" ${defaults.forceTts ? 'checked' : ''} />
           </label>
           <div data-role="deck-rate-wrap" class="${defaults.forceTts ? 'hidden' : ''}">
-            ${slider('deck-rate', 'Recorded audio speed', 0.5, 2, defaults.deckAudioRate, '×')}
+            ${stepper('deck-rate', defaults.deckAudioRate, 'Recorded audio speed', SPEED)}
           </div>
         </div>
       </section>
 
-      ${
-        hasReadings
-          ? `<section class="space-y-2">
-              <h3 class="label">Shown lines (romanization, new words…)</h3>
-              ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation'], ['off', 'Off']], defaults.readingDisplay)}
-            </section>`
-          : ''
-      }
 
       ${
         onCheckSound
@@ -417,14 +424,16 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     note.textContent = $('direction').value === 'target-only' ? 'The translation shows as soon as the sentence ends, without being spoken.' : '';
   }
 
-  // − / + steppers, in whole seconds from 0 to 60.
+  // − / + steppers: each step lands on the step's grid, within its range.
   container.querySelectorAll('[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const role = btn.dataset.step;
       const input = $(role);
-      const value = Math.min(60, Math.max(0, Number(input.value) + Number(btn.dataset.delta)));
+      const inc = Number(input.dataset.inc);
+      const grid = Math.round(Number(input.value) / inc + Number(btn.dataset.delta) * 0.51);
+      const value = Math.min(Number(input.dataset.max), Math.max(Number(input.dataset.min), Number((grid * inc).toFixed(2))));
       input.value = String(value);
-      $(`${role}-out`).textContent = `${value} s`;
+      $(`${role}-out`).textContent = `${formatStep(value, inc)}${input.dataset.unit}`;
       drawTimeline();
     });
   });
@@ -578,22 +587,11 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     $('deck-rate-wrap').classList.toggle('hidden', forceTtsCheckbox.checked);
   });
 
-  // Each of these sliders shows a live "1.25×" (or, for pitch, plain "1.25")
-  // label while dragging — wired the same way regardless of which one it is.
-  function wireLiveSlider(role, suffix = '') {
-    const input = $(role);
-    const label = $(`${role}-label`);
-    input.addEventListener('input', () => {
-      label.textContent = `${Number(input.value).toFixed(2)}${suffix}`;
-    });
-    return input;
-  }
-
-  const deckRateInput = wireLiveSlider('deck-rate', '×');
-  const targetTtsRateInput = wireLiveSlider('target-tts-rate', '×');
-  const nativeTtsRateInput = wireLiveSlider('native-tts-rate', '×');
-  const targetPitchInput = wireLiveSlider('target-pitch');
-  const nativePitchInput = wireLiveSlider('native-pitch');
+  const deckRateInput = $('deck-rate');
+  const targetTtsRateInput = $('target-tts-rate');
+  const nativeTtsRateInput = $('native-tts-rate');
+  const targetPitchInput = $('target-pitch');
+  const nativePitchInput = $('native-pitch');
 
   $('back')?.addEventListener('click', onBack);
   $('check-sound')?.addEventListener('click', () => onCheckSound());
@@ -616,8 +614,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const deckAudioRate = Number(deckRateInput.value) || 1;
     const targetTtsRate = Number(targetTtsRateInput.value) || 1;
     const nativeTtsRate = Number(nativeTtsRateInput.value) || 1;
-    // 0 is a valid pitch, so no "|| 1" fallback here (range inputs always
-    // carry a valid numeric value anyway).
+    // 0 is a valid pitch, so no "|| 1" fallback here (a stepper always
+    // carries a number anyway).
     const targetPitch = Number(targetPitchInput.value);
     const nativePitch = Number(nativePitchInput.value);
 

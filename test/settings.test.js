@@ -201,3 +201,24 @@ test('SV only has one gap: no thinking time, which comes back for the other dire
   ui.start();
   assert.equal(ui.started[1].thinkingMs, 7000);
 });
+
+test('speed and pitch step in tenths within their range, from the old sliders’ grid too', async () => {
+  const ui = await render({ initial: SWEDISH_ENGINE, prefs: { targetTtsRate: 1.25, nativeTtsRate: 1.9, targetPitch: 0.1 } });
+  const doc = ui.app.ownerDocument;
+  const tap = (role, delta, times = 1) => {
+    for (let i = 0; i < times; i++) ui.app.querySelector(`[data-step="${role}"][data-delta="${delta}"]`).dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
+  };
+  const out = (role) => ui.app.querySelector(`[data-role="${role}-out"]`).textContent;
+  assert.equal(out('target-tts-rate'), '1.25×');
+  tap('target-tts-rate', 1);
+  assert.equal(out('target-tts-rate'), '1.3×', 'onto the tenths');
+  tap('native-tts-rate', 1, 3);
+  assert.equal(out('native-tts-rate'), '2×', 'no faster than 2×');
+  tap('target-pitch', -1, 3);
+  assert.equal(out('target-pitch'), '0', 'no lower than 0');
+  tap('native-pitch', -1, 3);
+  ui.start();
+  const s = ui.started[0];
+  assert.equal(s.targetTtsRate, 1.3);
+  assert.equal(JSON.parse(doc.defaultView.localStorage.getItem('language-listen:preferences')).nativePitch, 0.7);
+});

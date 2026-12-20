@@ -8,14 +8,17 @@ import { openSheet } from './sheet.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { readingLine, readingHidesWithTranslation, isRevealed } from './reading.js';
 
-// Rows built at once around the current card; the rest follow in batches of
-// BATCH_ROWS while the list is already usable. Building every row of a
-// 10,000-card deck in one go took over 8 s on a phone-speed CPU, nearly all of
-// it laying out rows nobody could see (.browse-row's content-visibility in
-// style.css now skips those).
-const ROWS_BEFORE = 30;
-const ROWS_AFTER = 120;
-const BATCH_ROWS = 400;
+// Only a window of rows is in the page: WINDOW_BEFORE and WINDOW_AFTER around
+// the current card when it opens, CHUNK more added as you scroll near either
+// end, and the far end dropped past MAX_ROWS. Every row of a 10,000-card deck
+// in the page made each frame of dragging the sheet cost the whole list: at
+// phone speed a drag down took over 7 s to play out and the app looked frozen.
+const WINDOW_BEFORE = 40;
+const WINDOW_AFTER = 120;
+const CHUNK = 80;
+const MAX_ROWS = 320;
+// How close to an end (in px) the scroll gets before more rows are added there.
+const EDGE_PX = 800;
 
 const PHASE_WORDS = { prompt: 'Sentence', think: 'Think', answer: 'Answer', rest: 'Pause' };
 
@@ -88,45 +91,64 @@ function renderTranscript(container, { session, close }) {
   const list = $('list');
   const jumpToCurrentBtn = $('jump-to-current');
 
-  // Builds the rows around the current card now, and the rest in batches
-  // afterwards (alternately below and above). Rows are rendered from the live
-  // state when their batch runs, so a card that advanced meanwhile still shows
-  // correctly. A newer call (or closing the sheet) stops an older one's batches.
-  let renderGeneration = 0;
-  function renderList() {
-    const generation = ++renderGeneration;
-    const rows = (from, to) => {
-      let html = '';
-      for (let i = from; i < to; i++) html += renderRow(session, session.queue[i], i, highlightedIndex, hideUpcoming, currentPhase);
-      return html;
-    };
-    let start = Math.max(0, highlightedIndex - ROWS_BEFORE);
-    let end = Math.min(total, highlightedIndex + ROWS_AFTER);
-    list.innerHTML = rows(start, end);
-
-    let below = true;
-    function nextBatch() {
-      if (generation !== renderGeneration || (start === 0 && end === total)) return;
-      if ((below && end < total) || start === 0) {
-        const to = Math.min(total, end + BATCH_ROWS);
-        list.insertAdjacentHTML('beforeend', rows(end, to));
-        end = to;
-      } else {
-        // Rows added above push the visible ones down; scroll by the same
-        // amount so the view stays put.
-        const from = Math.max(0, start - BATCH_ROWS);
-        const anchor = list.firstElementChild;
-        const topBefore = anchor.getBoundingClientRect().top;
-        list.insertAdjacentHTML('afterbegin', rows(from, start));
-        const shift = anchor.getBoundingClientRect().top - topBefore;
-        if (shift) list.scrollBy(0, shift);
-        start = from;
-      }
-      below = !below;
-      setTimeout(nextBatch, 0);
+  // The rows in the page are start..end-1. Rows are rendered from the live
+  // state when added, so a card that advanced meanwhile still shows correctly.
+  let start = 0;
+  let end = 0;
+  const rows = (from, to) => {
+    let html = '';
+    for (let i = from; i < to; i++) html += renderRow(session, session.queue[i], i, highlightedIndex, hideUpcoming, currentPhase);
+    return html;
+  };
+  // Rows added or removed above the visible ones would push them; scrolling
+  // by the same amount keeps the view still (a no-op where the browser's own
+  // scroll anchoring has already done it).
+  function keepingView(change) {
+    const anchor = [...list.children].find((row) => row.getBoundingClientRect().bottom > list.getBoundingClientRect().top) ?? list.lastElementChild;
+    const before = anchor?.getBoundingClientRect().top;
+    change();
+    if (anchor?.isConnected) {
+      const shift = anchor.getBoundingClientRect().top - before;
+      if (shift) list.scrollTop += shift;
     }
-    setTimeout(nextBatch, 0);
   }
+
+  // The window around the current card, from scratch.
+  function renderList() {
+    start = Math.max(0, highlightedIndex - WINDOW_BEFORE);
+    end = Math.min(total, highlightedIndex + WINDOW_AFTER);
+    list.innerHTML = rows(start, end);
+  }
+
+  function addBelow() {
+    const to = Math.min(total, end + CHUNK);
+    list.insertAdjacentHTML('beforeend', rows(end, to));
+    end = to;
+    if (end - start > MAX_ROWS) {
+      const drop = end - start - MAX_ROWS;
+      keepingView(() => {
+        for (let i = 0; i < drop; i++) list.firstElementChild.remove();
+      });
+      start += drop;
+    }
+  }
+
+  function addAbove() {
+    const from = Math.max(0, start - CHUNK);
+    keepingView(() => list.insertAdjacentHTML('afterbegin', rows(from, start)));
+    start = from;
+    if (end - start > MAX_ROWS) {
+      const drop = end - start - MAX_ROWS;
+      for (let i = 0; i < drop; i++) list.lastElementChild.remove();
+      end -= drop;
+    }
+  }
+
+  function growTowardsScroll() {
+    if (list.scrollHeight - list.scrollTop - list.clientHeight < EDGE_PX && end < total) addBelow();
+    else if (list.scrollTop < EDGE_PX && start > 0) addAbove();
+  }
+  list.addEventListener('scroll', growTowardsScroll, { passive: true });
 
   function renderControls({ status, phase }) {
     const paused = status === 'paused';
@@ -146,10 +168,11 @@ function renderTranscript(container, { session, close }) {
   renderList();
 
   function scrollToCurrentRow() {
+    if (highlightedIndex < start || highlightedIndex >= end) renderList();
     // Only the list scrolls: scrollIntoView would also scroll the sheet's own
     // wrapper (Ionic's), sliding the whole transcript up out of its sheet.
-    // Rows off screen take their real height only once drawn (content-visibility),
-    // so it centres again once the rows around it have theirs.
+    // Rows take their final height a moment after they are added (fonts, the
+    // wrapped lines), so it centres again once they have.
     const centre = () => {
       const row = list.querySelector(`[data-row-index="${highlightedIndex}"]`);
       if (!row) return;
@@ -157,8 +180,7 @@ function renderTranscript(container, { session, close }) {
       list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
     };
     centre();
-    // The rows drawn around it change their heights a frame or two later; a
-    // user who has scrolled away meanwhile keeps their place.
+    // A user who has scrolled away meanwhile keeps their place.
     const again = () => autoFollow && centre();
     requestAnimationFrame(() => requestAnimationFrame(again));
     setTimeout(again, 150);
@@ -250,6 +272,5 @@ function renderTranscript(container, { session, close }) {
 
   return () => {
     session.removeEventListener('progress', onProgress);
-    renderGeneration++; // stops any batches still to come
   };
 }
