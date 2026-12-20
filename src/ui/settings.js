@@ -172,14 +172,30 @@ function timeline(s) {
       <span class="max-w-full truncate text-xs font-bold">${word}</span>${seconds ? `<span class="text-[11px] font-semibold opacity-80">${seconds}</span>` : ''}
     </div>`;
   const gap = (sec) => Math.min(2.6, Math.max(1.4, sec / 4));
+  // Each spoken part by its language, in the order the direction plays them.
+  // The repeat is always the sentence in the language you're learning.
+  const target = block(s.targetName || 'Sentence', s.targetName ? 'sentence' : '', 3.2, 'bg-ink text-bg');
+  const native = block(s.nativeName || 'Translation', s.nativeName ? 'translation' : '', 3.2, 'bg-pet text-onpet');
+  const [first, second] =
+    s.direction === 'native-to-target' ? [native, target] : s.direction === 'target-only' ? [target, block('Shown', 'not spoken', 3, 'bg-sea text-ink')] : [target, native];
   const parts = [
-    block('Sentence', '', 3, 'bg-ink text-bg'),
+    first,
     s.thinkingS > 0 ? block('Think', `${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink', true) : '',
-    s.direction === 'target-only' ? block('Shown', '', 3, 'bg-sea text-ink') : block('Translation', '', 3.4, 'bg-pet text-onpet'),
+    second,
     s.repeat ? block('Again', s.repeatDelayS ? `+${s.repeatDelayS} s` : '', 2.4, 'bg-ink text-bg') : '',
     s.pauseS > 0 ? block('Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
   ];
   return `<div class="flex gap-1 h-12" aria-hidden="true">${parts.join('')}</div>`;
+}
+
+// "sv-SE" → "Swedish", for the rhythm row; '' when unknown.
+function englishName(code) {
+  if (!code) return '';
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code.split(/[-_]/)[0]) ?? '';
+  } catch {
+    return '';
+  }
 }
 
 function stepper(role, value, label) {
@@ -383,6 +399,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       repeat: repeatTargetCheckbox.checked,
       repeatDelayS: Number($('repeat-delay').value),
       direction: $('direction').value,
+      targetName: englishName(targetLangSelect?.value),
+      nativeName: englishName(nativeLangSelect?.value),
     });
     const note = $('direction-note');
     note.textContent = $('direction').value === 'target-only' ? 'The translation is shown, not spoken.' : '';
@@ -455,6 +473,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       languages,
       preferredURI: keep?.nativeVoice || defaults.nativeVoiceURI,
     });
+    drawTimeline();
   };
 
   // Changing the language picks a fresh default voice (whichever comes first)
@@ -462,12 +481,14 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   // language. Bound once, outside applyLanguages, so a refresh of the lists
   // doesn't stack duplicate listeners; `latest` keeps them on current data.
   let latest = [];
-  targetLangSelect.addEventListener('change', () =>
-    syncVoicePicker({ langSelect: targetLangSelect, voiceWrap: targetVoiceWrap, voiceSelect: targetVoiceSelect, languages: latest })
-  );
-  nativeLangSelect.addEventListener('change', () =>
-    syncVoicePicker({ langSelect: nativeLangSelect, voiceWrap: nativeVoiceWrap, voiceSelect: nativeVoiceSelect, languages: latest })
-  );
+  targetLangSelect.addEventListener('change', () => {
+    syncVoicePicker({ langSelect: targetLangSelect, voiceWrap: targetVoiceWrap, voiceSelect: targetVoiceSelect, languages: latest });
+    drawTimeline();
+  });
+  nativeLangSelect.addEventListener('change', () => {
+    syncVoicePicker({ langSelect: nativeLangSelect, voiceWrap: nativeVoiceWrap, voiceSelect: nativeVoiceSelect, languages: latest });
+    drawTimeline();
+  });
 
   getAvailableLanguages().then((languages) => {
     latest = languages;
