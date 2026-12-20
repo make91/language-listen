@@ -377,17 +377,22 @@ body::before {
   }
 }
 
-/* ui/busy.js: a deck opening, or the problem it ran into. Above the page and
-   its Now playing bar; spins on the compositor, so it keeps turning while the
+/* ui/busy.js: a deck opening, or the problem it ran into. Above everything,
+   Ionic's sheets included (their z-index starts at 20000): a deck read from a
+   sheet (Download, Update) shows its card over it, and a sheet still sliding
+   in takes no taps. Spins on the compositor, so it keeps turning while the
    deck is parsed. */
 .busy-layer {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 30000;
   display: grid;
   place-items: center;
   padding: 1.5rem;
   background: rgb(5 15 17 / 0.45);
+}
+.busy-layer.busy-clear {
+  background: transparent;
 }
 .busy-card {
   display: flex;

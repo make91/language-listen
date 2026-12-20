@@ -81,10 +81,8 @@ async function openDeck(inspection, { known }) {
     const settings = await defaultSettings({ languageHint: inspection.languageHint, deckName: inspection.deckName });
     startSession(inspection, overrides, settings);
   };
-  if (known || isKnown(inspection)) {
-    start(new Map());
-    return;
-  }
+  // Returned, so the decks screen holds taps until the session has started (busy.js).
+  if (known || isKnown(inspection)) return start(new Map());
   showDecks();
   openCheckSound(inspection, { onConfirm: start });
 }

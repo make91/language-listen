@@ -9,7 +9,7 @@ import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
-import { openSheet } from './sheet.js';
+import { openSheet, sheetsPresented } from './sheet.js';
 import { openCheckSound } from './checkSound.js';
 import { tileText, tileHtml, languageLabel } from './tile.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
@@ -18,7 +18,7 @@ import { loadDeckSessions, clearDeckSession, moveDeckSession } from '../session/
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
 import { resumeKey } from '../session/shuffle.js';
 import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
-import { showWorking, showProblem, hideBusy } from './busy.js';
+import { showWorking, showProblem, hideBusy, holdTaps } from './busy.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -246,6 +246,9 @@ export async function renderDecks(container, options) {
 
   // ---- opening decks ----
 
+  // How long taps stay held after what a deck opened into has appeared.
+  const TAP_GRACE_MS = 350;
+
   // nativeDeckId: the app's stored copy this buffer was read from (Android only).
   // packId: a catalogue deck's id, remembered with it so updates can be offered.
   // beforeOpen: runs once the deck has parsed fine, before it opens (an update
@@ -261,7 +264,7 @@ export async function renderDecks(container, options) {
         setStatus('No simple front/back cards were found in this deck.');
         return;
       }
-      setStatus('');
+      holdTaps();
       if (packUrl) inspection.packUrl = packUrl;
       if (packId) inspection.packId = packId;
       if (beforeOpen) {
@@ -281,7 +284,13 @@ export async function renderDecks(container, options) {
         );
       }
       teardown?.();
-      then(inspection);
+      await then(inspection);
+      // A sheet it opened takes taps only once it has slid in, and a moment
+      // longer: someone tapping away while the deck loaded would otherwise hit
+      // the sheet's own button where the page's was (Save over Resume).
+      await sheetsPresented();
+      await new Promise((resolve) => setTimeout(resolve, TAP_GRACE_MS));
+      hideBusy();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Failed to parse this deck.');
     }
@@ -472,7 +481,6 @@ export async function renderDecks(container, options) {
         body.querySelector('[data-role="layout"]')?.addEventListener('click', () => {
           close();
           openStored(deck, (inspection) => {
-            setStatus('');
             openCheckSound(inspection, { confirmLabel: 'Save', onConfirm: (overrides) => onLayout?.(inspection, overrides) });
           });
         });

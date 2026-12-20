@@ -27,6 +27,8 @@ const openSheets = new Set();
 // Sheets still on screen, closing ones included: the page behind stays still
 // until the last one has gone (html.sheet-open in style.css).
 const shown = new Set();
+// Sheets still sliding in: see sheetsPresented().
+const presenting = new Set();
 function lockPage() {
   document.documentElement.classList.toggle('sheet-open', shown.size > 0);
 }
@@ -66,6 +68,8 @@ export function openSheet(render, { full = false, label = '', onClose = null } =
   const popBack = pushBackHandler(() => close());
   openSheets.add(close);
   const presented = modal.present();
+  presenting.add(presented);
+  presented.finally(() => presenting.delete(presented));
 
   function close() {
     if (closed) return;
@@ -95,6 +99,13 @@ export function openSheet(render, { full = false, label = '', onClose = null } =
   });
   cleanup = render(body, close) ?? null;
   return close;
+}
+
+// Resolves once every sheet opened so far has finished sliding in (at once if
+// none is): until then its backdrop isn't there to take taps, and a tap meant
+// for something else lands on the page behind (busy.js holds them off until this).
+export function sheetsPresented() {
+  return Promise.allSettled([...presenting]);
 }
 
 // Closes every open sheet (leaving a screen).

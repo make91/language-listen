@@ -20,6 +20,7 @@ function ensure() {
 // text: what is happening now ("Reading the deck…").
 export function showWorking(text) {
   const layer = ensure();
+  layer.classList.remove('busy-clear');
   layer.innerHTML = `
     <div class="busy-card" role="status" aria-live="polite">
       <span class="busy-spinner" aria-hidden="true"></span>
@@ -29,6 +30,7 @@ export function showWorking(text) {
 
 export function showProblem(text) {
   const layer = ensure();
+  layer.classList.remove('busy-clear');
   layer.innerHTML = `
     <div class="busy-card busy-card-col" role="alert">
       <p class="font-semibold">${escapeHtml(text)}</p>
@@ -37,6 +39,14 @@ export function showProblem(text) {
   const ok = layer.querySelector('[data-role="busy-ok"]');
   ok.addEventListener('click', hideBusy);
   ok.focus({ preventScroll: true });
+}
+
+// Nothing to read any more, but taps still held off the page: the layer goes
+// clear while what comes next (a sheet sliding in) takes over the screen.
+export function holdTaps() {
+  const layer = ensure();
+  layer.innerHTML = '';
+  layer.classList.add('busy-clear');
 }
 
 export function hideBusy() {
