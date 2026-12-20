@@ -90,7 +90,8 @@ function rail(settings, phase, elapsed) {
         </div>`;
       }
       const line = current ? 'border-t-[5px] border-ink rail-speaking' : done ? 'border-t-4 border-ink2' : 'border-t-4 border-line';
-      const dotted = key === 'think' && !current ? 'border-dotted' : '';
+      // Dotted: a timed silence (Think, Pause); solid: something spoken.
+      const dotted = (key === 'think' || key === 'rest') && !current ? 'border-dotted' : '';
       return `<div class="flex-1 pt-2.5 ${line} ${dotted}">${labelHtml}</div>`;
     })
     .join('');
