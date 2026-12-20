@@ -186,20 +186,19 @@ test('a voice that arrives for the deck language replaces the stand-in and clear
   assert.equal(missing.classList.contains('hidden'), true);
 });
 
-test('SV only has one gap: no thinking time, which comes back for the other directions', async () => {
+test('SV only: the translation shows after its own delay, then the next sentence after the pause', async () => {
   const ui = await render({ initial: SWEDISH_ENGINE, prefs: { direction: 'target-only', thinkingSeconds: 7, pauseSeconds: 12 } });
   const doc = ui.app.ownerDocument;
-  assert.ok(ui.app.querySelector('[data-role="thinking-row"]').classList.contains('hidden'), 'no thinking time to set');
-  assert.equal(ui.app.querySelector('[data-role="pause-label"]').textContent, 'Gap between sentences');
+  assert.ok(!ui.app.querySelector('[data-role="thinking-row"]').classList.contains('hidden'));
+  assert.equal(ui.app.querySelector('[data-role="thinking-label"]').textContent, 'Translation shows after');
+  assert.equal(ui.app.querySelector('[data-role="pause-label"]').textContent, 'Next sentence after');
   ui.start();
-  assert.equal(ui.started[0].thinkingMs, 0, 'nothing plays between the sentence and its shown translation');
+  assert.equal(ui.started[0].thinkingMs, 7000, 'the translation stays hidden this long');
   assert.equal(ui.started[0].pauseMs, 12000);
-  assert.equal(JSON.parse(doc.defaultView.localStorage.getItem('language-listen:preferences')).thinkingSeconds, 7, 'the thinking time is kept');
 
   ui.app.querySelector('[data-chips="direction"] [data-value="target-to-native"]').dispatchEvent(new doc.defaultView.Event('click', { bubbles: true }));
-  assert.ok(!ui.app.querySelector('[data-role="thinking-row"]').classList.contains('hidden'));
-  ui.start();
-  assert.equal(ui.started[1].thinkingMs, 7000);
+  assert.equal(ui.app.querySelector('[data-role="thinking-label"]').textContent, 'Thinking time');
+  assert.equal(ui.app.querySelector('[data-role="pause-label"]').textContent, 'Pause after the answer');
 });
 
 test('speed and pitch step in tenths within their range, from the old sliders’ grid too', async () => {

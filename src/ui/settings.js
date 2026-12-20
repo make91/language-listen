@@ -133,8 +133,8 @@ function baseSettings(prefs) {
   return {
     direction: prefs.direction ?? 'target-to-native',
     order: prefs.order ?? 'sequential',
-    // SV only has one gap between sentences, the pause; the thinking time is kept for the other directions.
-    thinkingMs: prefs.direction === 'target-only' ? 0 : (prefs.thinkingSeconds ?? 5) * 1000,
+    // In SV only the thinking time is how long the translation stays hidden.
+    thinkingMs: (prefs.thinkingSeconds ?? 5) * 1000,
     pauseMs: (prefs.pauseSeconds ?? 10) * 1000,
     repeatTarget: prefs.repeatTarget ?? false,
     repeatDelayMs: (prefs.repeatDelaySeconds ?? 2) * 1000,
@@ -184,7 +184,7 @@ function timeline(s) {
     s.thinkingS > 0 ? block('Think', `${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink', true) : '',
     second,
     s.repeat ? block('Again', s.repeatDelayS ? `+${s.repeatDelayS} s` : '', 2.4, 'bg-ink text-bg') : '',
-    s.pauseS > 0 ? block(s.direction === 'target-only' ? 'Gap' : 'Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
+    s.pauseS > 0 ? block('Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
   ];
   return `<div class="flex gap-1 h-12" aria-hidden="true">${parts.join('')}</div>`;
 }
@@ -259,9 +259,9 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   const defaults = {
     direction: base.direction ?? 'target-to-native',
     order: base.order ?? 'sequential',
-    // In SV only the session's thinking time is 0; the remembered one comes back for the other directions.
+    // A session saved while SV only had no thinking time (0) gets the remembered one back.
     thinkingSeconds:
-      base.direction === 'target-only' ? (prefs.thinkingSeconds ?? 5) : Math.round((base.thinkingMs ?? 5000) / 1000),
+      base.direction === 'target-only' && !base.thinkingMs ? (prefs.thinkingSeconds ?? 5) : Math.round((base.thinkingMs ?? 5000) / 1000),
     pauseSeconds: Math.round((base.pauseMs ?? 10000) / 1000),
     repeatTarget: base.repeatTarget ?? false,
     repeatDelaySeconds: Math.round((base.repeatDelayMs ?? 2000) / 1000),
@@ -417,17 +417,20 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   const repeatTargetCheckbox = $('repeat-target');
   const forceTtsCheckbox = $('force-tts');
 
-  // SV only: one gap between sentences. The thinking time is hidden (and
-  // plays as 0) but kept, so it is back when another direction is chosen.
+  // SV only: the thinking time is how long the translation stays hidden
+  // after the sentence, and the pause how long until the next one; both are
+  // named for what they do there.
   function drawTimeline() {
     const only = $('direction').value === 'target-only';
-    $('thinking-row').classList.toggle('hidden', only);
-    const pauseLabel = only ? 'Gap between sentences' : 'Pause after the answer';
-    $('pause-label').textContent = pauseLabel;
-    $('pause-row').querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-label', `${pauseLabel}: ${b.dataset.delta === '1' ? 'more' : 'less'}`));
+    const label = (role, text) => {
+      $(`${role}-label`).textContent = text;
+      $(`${role}-row`).querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-label', `${text}: ${b.dataset.delta === '1' ? 'more' : 'less'}`));
+    };
+    label('thinking', only ? 'Translation shows after' : 'Thinking time');
+    label('pause', only ? 'Next sentence after' : 'Pause after the answer');
     $('repeat-label').textContent = only ? 'Say the sentence twice' : 'Say the sentence again after the translation';
     $('timeline').innerHTML = timeline({
-      thinkingS: only ? 0 : Number($('thinking').value),
+      thinkingS: Number($('thinking').value),
       pauseS: Number($('pause').value),
       repeat: repeatTargetCheckbox.checked,
       repeatDelayS: Number($('repeat-delay').value),
@@ -436,7 +439,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       nativeName: englishName(nativeLangSelect?.value),
     });
     const note = $('direction-note');
-    note.textContent = $('direction').value === 'target-only' ? 'The translation shows as soon as the sentence ends, without being spoken.' : '';
+    note.textContent = $('direction').value === 'target-only' ? 'The translation shows after that time, without being spoken.' : '';
   }
 
   // − / + steppers: each step lands on the step's grid, within its range.
@@ -689,7 +692,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const settings = {
       direction,
       order,
-      thinkingMs: direction === 'target-only' ? 0 : thinkingSeconds * 1000,
+      thinkingMs: thinkingSeconds * 1000,
       pauseMs: pauseSeconds * 1000,
       repeatTarget,
       repeatDelayMs: repeatDelaySeconds * 1000,
