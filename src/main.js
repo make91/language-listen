@@ -3,7 +3,7 @@
 // the sound, Tuning, Settings, the transcript and the end summary are sheets.
 //
 // A ready-made deck goes straight to Listen (its layout is known); your own
-// deck goes through Check the sound first, once. After that every deck
+// deck goes through Card layout first, once. After that every deck
 // starts in one tap with the settings it had last time. Tuning during a
 // session restarts it at the card playing, with the counts and the sleep timer
 // carried over.
@@ -43,7 +43,7 @@ function clearScreen() {
 
 const isLive = (session) => session.status === 'running' || session.status === 'paused' || session.status === 'idle';
 
-// A catalogue deck: its layout is known, so no Check the sound.
+// A catalogue deck: its layout is known, so no Card layout.
 const isKnown = (inspection) => Boolean(inspection.packId || inspection.packUrl);
 
 function showDecks() {
@@ -192,7 +192,7 @@ function openTuning() {
           }
           let overrides = current.overrides;
           // Other shown lines: the deck is built again with them. Your own deck
-          // keeps the layout, as Check the sound does.
+          // keeps the layout, as Card layout does.
           if (change?.shown) {
             overrides = withShownLines(inspection, overrides, change.shown);
             if (!known) for (const [modelId, mapping] of overrides) saveFieldMapping(inspection.deckHash, modelId, mapping);
@@ -234,7 +234,7 @@ function restart(settings, overrides) {
   });
 }
 
-// Your own deck's card layout, changed from its menu on Decks. Check the sound
+// Your own deck's card layout, changed from its menu on Decks. Card layout
 // has saved it for the deck; the saved session (what Resume plays) takes it
 // too, and the deck playing restarts with it at the card it was on.
 function layoutChanged(inspection, overrides) {

@@ -1,7 +1,7 @@
 // The lines a card can show without speaking them (New words, Romaji…), for
 // Tuning: which of the deck's fields can be one, which are on, and the field
 // layout with a new choice. Works the same for ready-made decks (whose layout
-// otherwise never changes) and your own (where Check the sound sets the rest).
+// otherwise never changes) and your own (where Card layout sets the rest).
 import { initialMapping } from '../anki/fieldMappingStore.js';
 
 // The mapping in use for each model: the session's, else the saved or guessed one.

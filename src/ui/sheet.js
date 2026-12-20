@@ -1,6 +1,6 @@
 // A sheet slides over the screen it belongs to and closing it returns you to
 // where you were: drag it down, tap outside, back, or its own close button.
-// One open on top of another is fine (Tuning → Check the sound); each closes
+// One open on top of another is fine (Tuning → Card layout); each closes
 // on its own.
 //
 // It is Ionic's ion-modal as a sheet, as in repos/turnback, for its drag and
@@ -37,7 +37,7 @@ function lockPage() {
 // The body is the sheet's scrolling part; a body with a list scrolling inside
 // it marks that list with the class ion-content-scroll-host, so dragging the
 // list scrolls it and the sheet only moves once it is at its top.
-// full: the sheet takes the whole height (Tuning, the transcript, Check the sound).
+// full: the sheet takes the whole height (Tuning, the transcript, Card layout).
 // label: the sheet's accessible name.
 export function openSheet(render, { full = false, label = '', onClose = null } = {}) {
   define();

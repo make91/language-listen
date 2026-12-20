@@ -45,11 +45,11 @@ function cardsText(n) {
 // options:
 //   active: {session, deck} while a session runs (Now playing), else null.
 //   onOpen(inspection, {known}): a deck to play for the first time; known: a
-//     catalogue deck, whose layout is known (no Check the sound).
+//     catalogue deck, whose layout is known (no Card layout).
 //   onResume(inspection, record): straight to Listen with the deck's own settings.
 //   onListen(): back to the running session.
 //   onLayout(inspection, overrides): your own deck's card layout, changed from
-//     its menu (Check the sound has saved it already).
+//     its menu (Card layout has saved it already).
 //   onSettings(): the Settings sheet.
 export async function renderDecks(container, options) {
   teardown?.();

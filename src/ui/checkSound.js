@@ -1,9 +1,9 @@
-// Check the sound: the field mapping for your own deck, shown as what you
+// Card layout (formerly "Check the sound", renamed 2026-12-18: you can't hear anything in it): the field mapping for your own deck, shown as what you
 // will see and hear. One real card as a sequence of slots: the first side and
 // the second, each with its text and its sound, then the lines shown but not
 // spoken; change a slot's field, step through cards to check. Text and sound
 // are apart because a deck may keep them in different fields (the Swedish _22
-// deck: the sentence's text in "translation", its recording in "Front"). Seen once per deck; afterwards Tuning → Card layout opens it.
+// deck: the sentence's text in "translation", its recording in "Front"). Seen once per deck; afterwards Tuning → Card layout and the deck menu open it.
 // Ready-made decks skip it: their layout is known.
 import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
@@ -31,8 +31,8 @@ function textOrEmpty(text) {
 }
 
 // inspection: from inspectApkg. onConfirm(overrides: Map<modelId, mapping>).
-// confirmLabel: "Sounds right, start" the first time; "Done" from Tuning.
-export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds right, start', onClose = null }) {
+// confirmLabel: "Start listening" the first time; "Done" from Tuning.
+export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start listening', onClose = null }) {
   const { deckName, models, deckHash, notesByModel } = inspection;
   const mappings = models.map((model) => initialMapping(deckHash, model));
   const cardCount = models.reduce((sum, m) => sum + m.noteCount, 0);
@@ -69,7 +69,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
         body.innerHTML = `
           <div class="space-y-4 pb-4">
             <div class="flex items-center justify-between gap-3">
-              <h2 class="font-display text-2xl">Check the sound</h2>
+              <h2 class="font-display text-2xl">Card layout</h2>
               <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
             </div>
             <p class="muted">${escapeHtml(deckName)} · ${cardCount.toLocaleString('en-US')} card${cardCount === 1 ? '' : 's'}. We guessed which field is which. Change a slot if it's wrong.</p>
@@ -177,6 +177,6 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
       }
       draw();
     },
-    { full: true, label: 'Check the sound', onClose }
+    { full: true, label: 'Card layout', onClose }
   );
 }

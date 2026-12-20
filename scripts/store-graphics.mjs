@@ -34,7 +34,7 @@ const SCENES = [
   { file: '2-decks.png', caption: 'Ready\u2011made decks: one new word at a time' },
   { file: '3-browse.png', caption: 'Follow along: romaji under every sentence, translations ahead hidden' },
   { file: '4-settings.png', caption: 'Your own thinking time, pauses, voices and speed' },
-  { file: '5-own-deck.png', caption: 'Or open your own .apkg flashcard decks and check how they sound' },
+  { file: '5-own-deck.png', caption: 'Or open your own .apkg flashcard decks and choose what you hear' },
 ];
 
 // The ready-made decks list comes from the local pack build (scripts/build-packs), not the live server, so the
@@ -78,13 +78,13 @@ async function captureScenes(browser) {
   await settle(p, 1000); // the voice check, so the rows settle
   shots['2-decks.png'] = await p.screenshot();
 
-  // Your own deck: Check the sound.
+  // Your own deck: Card layout.
   await p.setInputFiles('[data-role="file-input"]', DECK);
   await p.locator('.sheet [data-role="confirm"]').waitFor();
   await settle(p);
   shots['5-own-deck.png'] = await p.screenshot();
 
-  // Sounds right, start: Listen. Tuning over it.
+  // Start listening: Listen. Tuning over it.
   await p.click('.sheet [data-role="confirm"]');
   await p.locator('[data-role="pause-resume"]').waitFor();
   await p.click('[data-role="tuning"]');

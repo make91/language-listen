@@ -76,7 +76,7 @@ adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0.apk
 ```
 Things to check (they can't be tested in the container). The release build is shrunk by R8, which can break things the debug build doesn't:
 - **Icon:** a white flashcard with a yellow play button on petrol, not the Capacitor default, and not cut off by your launcher's shape. With themed icons on (Android 13+), the one-colour version: the card and the button apart, lines and triangle cut out.
-- **Opening decks:** open a deck from the file picker (a small one and the 10,000-card Japanese smart deck). Check the sound shows the right fields and "Sounds right, start" plays; the deck shows under Your decks after restarting the app.
+- **Opening decks:** open a deck from the file picker (a small one and the 10,000-card Japanese smart deck). Card layout shows the right fields and "Start listening" plays; the deck shows under Your decks after restarting the app.
 - **Ready-made decks:** the list shows, the language sheet says whether the voice is there and "Add the voice" opens Android's settings, a deck downloads, opens straight on Listen and plays offline.
 - **Screen off:** start a session, turn the screen off, pocket the phone for 10+ minutes. It keeps going without stalls.
 - **Controls:** Replay, pause/resume, next and End from the notification and the lock screen, in that order, with the language tile as artwork; play/pause and "previous" (replay) from headphones.
