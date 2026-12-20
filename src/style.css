@@ -367,3 +367,45 @@ body::before {
     flex-direction: column;
   }
 }
+
+/* Listen's rail: the current phase's progress, kept quiet. A timed silence
+   (Think, Pause) fills its bar; a spoken part breathes, slowly. Paused, the
+   fill holds and the breathing stops. */
+.rail-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--c-line);
+  overflow: hidden;
+}
+.rail-fill {
+  height: 100%;
+  background: var(--c-ink);
+  transform-origin: left;
+  animation-name: rail-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes rail-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.rail-speaking {
+  animation: rail-breathe 2.4s ease-in-out infinite;
+}
+@keyframes rail-breathe {
+  0%, 100% { border-top-color: var(--c-ink); }
+  50% { border-top-color: color-mix(in srgb, var(--c-ink) 45%, var(--c-line)); }
+}
+.rail-paused .rail-fill {
+  animation-play-state: paused;
+}
+.rail-paused .rail-speaking {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-speaking { animation: none; }
+}

@@ -44,18 +44,53 @@ function phases(settings) {
   return list;
 }
 
-function rail(settings, phase) {
+// Where the current phase stands, kept per session so a Listen opened again
+// (back from Decks) carries on rather than starting the fill over:
+// {key, startedAt, pausedAt, pausedMs}. Only this page's clock: a phase that
+// began before the app was reopened starts from its beginning.
+const phaseClocks = new WeakMap();
+
+function phaseClock(session, key, paused) {
+  const now = performance.now();
+  let clock = phaseClocks.get(session);
+  if (!clock || clock.key !== key) {
+    clock = { key, startedAt: now, pausedAt: paused ? now : null, pausedMs: 0 };
+    phaseClocks.set(session, clock);
+  } else if (paused && clock.pausedAt === null) {
+    clock.pausedAt = now;
+  } else if (!paused && clock.pausedAt !== null) {
+    clock.pausedMs += now - clock.pausedAt;
+    clock.pausedAt = null;
+  }
+  return clock;
+}
+
+function elapsedMs(clock) {
+  return (clock.pausedAt ?? performance.now()) - clock.startedAt - clock.pausedMs;
+}
+
+// The current phase's bar shows its progress, quietly: Think and Pause (timed
+// silences) fill over their length; Sentence and Answer, spoken for as long
+// as the voice takes, which isn't known beforehand, breathe instead.
+function rail(settings, phase, elapsed) {
   const list = phases(settings);
   const at = list.findIndex(([key]) => key === phase);
+  const timedMs = { think: settings.thinkingMs, rest: settings.pauseMs };
   return list
     .map(([key, label], i) => {
       const current = i === at;
       const done = at >= 0 && i < at;
-      const line = current ? 'border-t-[5px] border-ink' : done ? 'border-t-4 border-ink2' : 'border-t-4 border-line';
+      const labelHtml = `<span class="text-xs ${current ? 'font-bold text-ink' : 'font-semibold muted'}">${label}${current ? ' ●' : ''}</span>`;
+      if (current && timedMs[key] > 0) {
+        const ms = timedMs[key];
+        return `<div class="flex-1 pt-1.5 relative">
+          <div class="rail-track"><div class="rail-fill" style="animation-duration:${ms}ms;animation-delay:${-Math.min(elapsed, ms)}ms"></div></div>
+          ${labelHtml}
+        </div>`;
+      }
+      const line = current ? 'border-t-[5px] border-ink rail-speaking' : done ? 'border-t-4 border-ink2' : 'border-t-4 border-line';
       const dotted = key === 'think' && !current ? 'border-dotted' : '';
-      return `<div class="flex-1 pt-1.5 ${line} ${dotted}">
-        <span class="text-xs ${current ? 'font-bold text-ink' : 'font-semibold muted'}">${label}${current ? ' ●' : ''}</span>
-      </div>`;
+      return `<div class="flex-1 pt-1.5 ${line} ${dotted}">${labelHtml}</div>`;
     })
     .join('');
 }
@@ -116,7 +151,16 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     const stats = session.sessionStats();
     $('counts').textContent = sessionLine(stats);
     $('status').textContent = status === 'paused' ? 'Paused' : status === 'running' ? 'Playing' : status === 'idle' ? '' : 'Ended';
-    $('rail').innerHTML = rail(session.settings, phase);
+    // Redrawn only when the phase or the card changes, so pausing holds the fill where it is.
+    const { thinkingMs, pauseMs, direction } = session.settings;
+    const railKey = `${session.currentCardIndex}|${phase}|${thinkingMs}|${pauseMs}|${direction}`;
+    const clock = phaseClock(session, railKey, status !== 'running');
+    const railEl = $('rail');
+    if (railEl.dataset.key !== railKey) {
+      railEl.dataset.key = railKey;
+      railEl.innerHTML = rail(session.settings, phase, elapsedMs(clock));
+    }
+    railEl.classList.toggle('rail-paused', status !== 'running');
 
     $('card-text').textContent = card ? promptText || answerText || '(no text)' : '';
     const revealed = isRevealed(phase);
