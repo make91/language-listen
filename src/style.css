@@ -328,57 +328,43 @@ body::before {
     color: var(--c-ink2);
   }
 
-  /* Sheets slide over the screen they belong to; closing one returns you to where you were. */
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    background: rgb(5 15 17 / 0.45);
-    animation: fade-in 0.2s;
+  /* Sheets (ui/sheet.js): Ionic's ion-modal as a sheet, styled through its
+     variables and parts, since Ionic's global CSS is not loaded. A short sheet
+     is as tall as its content; a full one stops below the status bar. The body
+     is the part that scrolls. */
+  ion-modal.sheet-modal {
+    --background: var(--c-sf);
+    --border-radius: 18px;
+    --height: auto;
+    --max-height: calc(100% - var(--safe-top) - 12px);
+    --backdrop-opacity: 0.45;
+    --ion-backdrop-color: rgb(5 15 17);
+    color: var(--c-ink);
+  }
+  ion-modal.sheet-modal-full {
+    --height: calc(100% - var(--safe-top) - 12px);
+  }
+  /* The handle's own strip, which the body scrolls under rather than through. */
+  ion-modal.sheet-modal::part(content) {
+    box-sizing: border-box;
+    padding-top: 20px;
+  }
+  ion-modal.sheet-modal::part(handle) {
+    background: var(--c-line);
+    width: 40px;
+    top: 8px;
   }
   .sheet {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 41;
-    max-height: calc(100dvh - var(--safe-top) - 24px);
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--c-sf);
-    color: var(--c-ink);
-    border-radius: 18px 18px 0 0;
-    border-top: 1px solid var(--c-line);
-    box-shadow: 0 -10px 30px rgb(0 0 0 / 0.18);
-    padding: 0.5rem 1rem calc(1rem + var(--safe-bottom));
-    animation: sheet-in 0.2s ease-out;
+    padding: 0.25rem 1rem calc(1rem + var(--safe-bottom));
+    font-family: var(--font-sans);
   }
   .sheet-full {
-    top: calc(var(--safe-top) + 12px);
-  }
-  .grab {
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--c-line);
-    margin: 0.25rem auto 0.75rem;
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-}
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .scrim,
-  .sheet {
-    animation: none;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 }
 

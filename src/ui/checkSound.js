@@ -53,7 +53,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
         if (mapping.audioOnly.some((i) => !candidates.includes(i))) mapping.audioOnly = candidates.slice(0, 1);
 
         body.innerHTML = `
-          <div class="space-y-4 pb-28">
+          <div class="space-y-4 pb-4">
             <div class="flex items-center justify-between gap-3">
               <h2 class="font-display text-2xl">Check the sound</h2>
               <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
@@ -120,7 +120,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
               <button data-role="next" class="icon-btn" aria-label="Next card" ${noteAt >= notes.length - 1 ? 'disabled' : ''}>${icon('chevron', 'w-6 h-6')}</button>
             </div>
           </div>
-          <div class="fixed bottom-0 left-0 right-0 bg-sf border-t border-line p-4 pb-[calc(1rem+var(--safe-bottom))]">
+          <div class="sticky bottom-0 mt-auto -mx-4 bg-sf border-t border-line px-4 pt-3 pb-1">
             <button data-role="confirm" class="btn w-full max-w-lg mx-auto">${icon('play', 'w-5 h-5')}${escapeHtml(confirmLabel)}</button>
           </div>`;
 

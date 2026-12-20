@@ -61,7 +61,7 @@ function renderTranscript(container, { session, close }) {
   let currentPhase = session.currentProgress().phase;
 
   container.innerHTML = `
-    <div class="flex flex-col h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-6rem)]">
+    <div class="flex flex-col flex-1 min-h-0">
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-display text-2xl">Transcript</h2>
         <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
@@ -73,7 +73,7 @@ function renderTranscript(container, { session, close }) {
         </form>
         <button data-role="hide-toggle" class="chip" aria-pressed="${hideUpcoming}">${icon('eye', 'w-4 h-4')}Translations ahead: ${hideUpcoming ? 'hidden' : 'shown'}</button>
       </div>
-      <div data-role="list" class="mt-3 flex-1 overflow-y-auto overscroll-contain -mx-1 px-1"></div>
+      <div data-role="list" class="ion-content-scroll-host mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1"></div>
       <button data-role="jump-to-current" class="hidden self-center -mt-14 mb-2 btn btn-sm shadow-lg">↓ Back to now</button>
       <div class="flex items-center gap-3 border-t border-line pt-3">
         <p data-role="where" class="flex-1 text-sm font-semibold"></p>
@@ -146,7 +146,22 @@ function renderTranscript(container, { session, close }) {
   renderList();
 
   function scrollToCurrentRow() {
-    list.querySelector(`[data-row-index="${highlightedIndex}"]`)?.scrollIntoView({ block: 'center' });
+    // Only the list scrolls: scrollIntoView would also scroll the sheet's own
+    // wrapper (Ionic's), sliding the whole transcript up out of its sheet.
+    // Rows off screen take their real height only once drawn (content-visibility),
+    // so it centres again once the rows around it have theirs.
+    const centre = () => {
+      const row = list.querySelector(`[data-row-index="${highlightedIndex}"]`);
+      if (!row) return;
+      const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+    };
+    centre();
+    // The rows drawn around it change their heights a frame or two later; a
+    // user who has scrolled away meanwhile keeps their place.
+    const again = () => autoFollow && centre();
+    requestAnimationFrame(() => requestAnimationFrame(again));
+    setTimeout(again, 150);
   }
   scrollToCurrentRow();
 

@@ -112,6 +112,7 @@ async function captureScenes(browser) {
   // Back on the card, the moment the English is spoken.
   await p.click('.sheet [data-role="close"]');
   await p.waitForFunction(() => document.querySelector('[data-role="answer-text"]')?.classList.contains('border-ink'), null, { timeout: 15000 });
+  await p.evaluate(() => window.scrollTo(0, 0));
   await settle(p, 200);
   shots['1-player.png'] = await p.screenshot();
   await ctx.close();

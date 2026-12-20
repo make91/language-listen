@@ -1,53 +1,89 @@
 // A sheet slides over the screen it belongs to and closing it returns you to
-// where you were: tap outside, back, or its own close button. One open at a
-// time on top of another is fine (Tuning → Voices); each closes on its own.
+// where you were: drag it down, tap outside, back, or its own close button.
+// One open on top of another is fine (Tuning → Check the sound); each closes
+// on its own.
+//
+// It is Ionic's ion-modal as a sheet, as in repos/turnback, for its drag and
+// its animation. Only that one component is loaded, never Ionic's global CSS
+// (its body rules would stop the page scrolling); it is styled from style.css
+// through its CSS variables and parts. Every sheet is a fresh ion-modal,
+// removed once dismissed: Ionic can re-enable the drag gesture of a sheet it
+// has dismissed, and a reused element then throws at every touch (see
+// gotchas/turnback_gotchas.md).
+import { initialize } from '@ionic/core/components';
+import { defineCustomElement } from '@ionic/core/components/ion-modal.js';
 import { pushBackHandler } from './backButton.js';
+
+let defined = false;
+function define() {
+  if (defined) return;
+  // Back is ours (backButton.js), so Ionic's own hardware back handling stays off.
+  initialize({ mode: 'md', hardwareBackButton: false });
+  defineCustomElement();
+  defined = true;
+}
 
 const openSheets = new Set();
 
 // render(body, close): fills the sheet's body; may return a cleanup function.
+// The body is the sheet's scrolling part; a body with a list scrolling inside
+// it marks that list with the class ion-content-scroll-host, so dragging the
+// list scrolls it and the sheet only moves once it is at its top.
 // full: the sheet takes the whole height (Tuning, the transcript, Check the sound).
 // label: the sheet's accessible name.
 export function openSheet(render, { full = false, label = '', onClose = null } = {}) {
-  const scrim = document.createElement('div');
-  scrim.className = 'scrim';
-  const sheet = document.createElement('div');
-  sheet.className = `sheet${full ? ' sheet-full' : ''}`;
-  sheet.setAttribute('role', 'dialog');
-  sheet.setAttribute('aria-modal', 'true');
-  if (label) sheet.setAttribute('aria-label', label);
-  sheet.innerHTML = '<div class="grab" aria-hidden="true"></div><div data-role="sheet-body"></div>';
+  define();
+  const modal = document.createElement('ion-modal');
+  modal.className = `sheet-modal${full ? ' sheet-modal-full' : ''}`;
+  Object.assign(modal, {
+    // Open (1) or gone (0): the drag has no stop halfway.
+    breakpoints: [0, 1],
+    initialBreakpoint: 1,
+    handle: true,
+    showBackdrop: true,
+    backdropBreakpoint: 0,
+    backdropDismiss: true,
+    expandToScroll: false,
+    htmlAttributes: label ? { 'aria-label': label } : undefined,
+  });
+  const body = document.createElement('div');
+  body.className = `sheet ion-content-scroll-host${full ? ' sheet-full' : ''}`;
+  body.dataset.role = 'sheet-body';
+  modal.append(body);
+  document.body.append(modal);
   const lastFocus = document.activeElement;
-  document.body.append(scrim, sheet);
-  document.body.style.overflow = 'hidden';
 
   let closed = false;
   let cleanup = null;
   const popBack = pushBackHandler(() => close());
   openSheets.add(close);
+  const presented = modal.present();
+
   function close() {
     if (closed) return;
     closed = true;
     openSheets.delete(close);
     popBack();
+    presented.then(() => modal.dismiss());
+  }
+  // However it went (drag, backdrop, Escape, close()), it ends here.
+  modal.addEventListener('ionModalDidDismiss', () => {
+    closed = true;
+    openSheets.delete(close);
+    popBack();
     cleanup?.();
-    scrim.remove();
-    sheet.remove();
-    if (!document.querySelector('.sheet')) document.body.style.overflow = '';
+    // After Ionic has finished with it: removed in the event itself, it is put back.
+    setTimeout(() => modal.remove(), 0);
     lastFocus?.focus?.({ preventScroll: true });
     onClose?.();
-  }
-  scrim.addEventListener('click', close);
-  sheet.addEventListener('keydown', (event) => {
+  });
+  modal.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
       close();
     }
   });
-  const body = sheet.querySelector('[data-role="sheet-body"]');
   cleanup = render(body, close) ?? null;
-  sheet.setAttribute('tabindex', '-1');
-  sheet.focus({ preventScroll: true });
   return close;
 }
 

@@ -65,7 +65,7 @@ function rail(settings, phase) {
 // onEnded(session): the session is over (End, the deck's end, the sleep timer).
 export function renderListen(container, { session, deck, onDecks, onTuning, onEnded }) {
   container.innerHTML = `
-    <div class="flex flex-col min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] pb-44">
+    <div class="flex flex-col min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] pb-44">
       <div class="flex items-center gap-2 pt-1">
         <button data-role="to-decks" class="flex items-center gap-1 min-h-12 min-w-0 flex-1 text-left font-display text-xl" aria-label="Decks: ${escapeHtml(deck.name)}">
           <span class="truncate">${escapeHtml(deck.name)}</span>${icon('down', 'w-6 h-6 shrink-0')}
