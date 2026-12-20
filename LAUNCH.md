@@ -84,7 +84,7 @@ Things to check (they can't be tested in the container). The release build is sh
 - **Sleep timer:** set 15 min; it stops after the card playing once the time is up, fading out when Settings → Fade out the last card is on, and not when it is off. Paused time doesn't count.
 - **Resume:** End mid-deck, close the app, open it again: the docked Resume card continues from the same card in one tap, with that deck's own settings. A shuffled deck resumes in the same order. Removing a deck (⋯ on its row) takes its Resume away.
 - **Swiped away:** swipe the app away while it plays: listening carries on, and opening the app again shows Now playing with Pause, and Listen behind it.
-- **Tuning mid-session:** change the thinking time while playing: it carries on at the same card with the new rhythm, and the session's card count keeps counting.
+- **Tuning mid-session:** while a card plays, change the speed or the thinking time and tap Done: the card playing carries on without starting again, and the next card has the new speed and rhythm (also with the screen off after Done). Done with nothing changed changes nothing. Changing the order starts again at a card of the new order; the session's card count keeps counting either way.
 - **End summary:** End shows the cards, minutes and where next time starts; Keep going carries on.
 - **Theme:** Settings → Light, Dark and System; the status bar icons stay readable in each.
 - **Audio:** a deck with its own recorded audio plays that; "Always use text-to-speech" switches to TTS; the voice, speed and pitch settings take effect.
