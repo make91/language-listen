@@ -112,7 +112,7 @@ export async function renderDecks(container, options) {
         <button data-role="play-deck" class="row flex-1 min-w-0">
           ${tileHtml(tileText(lang, deck.name), playing)}
           <span class="min-w-0 flex-1">
-            <span class="block font-semibold truncate">${escapeHtml(deck.name)}</span>
+            <span class="block font-semibold break-words">${escapeHtml(deck.name)}</span>
             <span class="block text-sm muted truncate">${escapeHtml(playing ? 'Playing now' : sub)}${pack?.local === 'outdated' ? ' · <b class="text-ink">update ready</b>' : ''}</span>
           </span>
           ${icon('play', 'w-6 h-6 shrink-0')}
@@ -130,7 +130,7 @@ export async function renderDecks(container, options) {
       <button data-role="pack" data-pack="${escapeHtml(pack.id)}" class="row">
         ${tileHtml(tileText(pack.lang, pack.name))}
         <span class="min-w-0 flex-1">
-          <span class="block font-semibold truncate">${escapeHtml(own)}</span>
+          <span class="block font-semibold break-words">${escapeHtml(own)}</span>
           <span class="block text-sm muted truncate">${escapeHtml(parts.filter(Boolean).join(' · '))}</span>
         </span>
         ${icon('chevron', 'w-6 h-6 shrink-0')}
@@ -437,7 +437,7 @@ export async function renderDecks(container, options) {
         body.innerHTML = `
           <div class="space-y-3">
             <div class="flex items-center justify-between gap-3">
-              <h2 class="font-display text-xl truncate">${escapeHtml(deck.name)}</h2>
+              <h2 class="min-w-0 font-display text-xl break-words">${escapeHtml(deck.name)}</h2>
               <button data-role="close" class="icon-btn shrink-0" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
             </div>
             ${
