@@ -59,7 +59,7 @@ Google requires a closed test with 12 opted-in testers for 14 days only from **p
 - **App access:** everything works without an account; no login details needed.
 - **Advertising ID:** no, the app doesn't use it (the build checks that the `AD_ID` permission isn't there).
 - **Content rating (IARC questionnaire):** education/reference, no violence, no user-generated content shared with others, no purchases. Expect Everyone / PEGI 3. Decks are the user's own files and never shared.
-- **Target audience:** 13+ age groups (or 18+ only). Choosing any under-13 group brings in the Families policy; the privacy policy says the app is not directed at children under 13.
+- **Target audience:** the **13–15, 16–17 and 18+** groups (decided 2026-12-17). Kids can still install and use it, since the content rating is Everyone; leaving out the under-13 groups only keeps it out of the Families policy and its review. The privacy policy says the app is not directed at children under 13, which matches.
 - **Data safety:** **no data collected, no data shared**, as for Sleep Button.
   - Decks, resume positions and settings stay on the phone, with no account.
   - The deck catalogue is downloaded from marcuskivi.com, whose access log sees the IP address only to serve the request; that isn't collection in Play's sense.
