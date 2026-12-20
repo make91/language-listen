@@ -105,7 +105,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
         <button data-role="to-decks" class="flex items-center gap-1 min-h-12 min-w-0 flex-1 text-left font-display text-xl" aria-label="Decks: ${escapeHtml(deck.name)}">
           <span class="truncate">${escapeHtml(deck.name)}</span>${icon('down', 'w-6 h-6 shrink-0')}
         </button>
-        <button data-role="timer" class="icon-btn w-auto min-w-12 px-2 gap-1 font-bold" aria-label="Sleep timer">${icon('timer', 'w-6 h-6')}<span data-role="timer-min"></span></button>
+        <button data-role="timer" class="icon-btn flex items-center justify-center w-auto min-w-12 px-2 gap-1 font-bold" aria-label="Sleep timer">${icon('timer', 'w-6 h-6')}<span data-role="timer-min" class="empty:hidden"></span></button>
         <button data-role="end" class="btn btn-o btn-sm">End</button>
         <button data-role="tuning" class="icon-btn" aria-label="Tuning">${icon('tune', 'w-6 h-6')}</button>
       </div>
@@ -135,7 +135,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     <div class="fixed bottom-0 left-0 right-0 z-20 bg-bg/95 backdrop-blur border-t border-line pb-[var(--safe-bottom)]">
       <div class="mx-auto max-w-lg px-4 pt-4 pb-2 flex items-center justify-between gap-4">
         <button data-role="replay" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight">${icon('replay', 'w-7 h-7')}Replay</button>
-        <button data-role="pause-resume" class="grid place-items-center w-24 h-24 rounded-full bg-sig text-onsig text-xs font-bold shadow-[inset_0_-4px_0_rgba(0,0,0,0.15)]"></button>
+        <button data-role="pause-resume" class="flex flex-col items-center justify-center gap-0.5 w-24 h-24 rounded-full bg-sig text-onsig text-xs font-bold shadow-[inset_0_-4px_0_rgba(0,0,0,0.15)]"></button>
         <button data-role="next" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight disabled:opacity-40 disabled:border-dashed">${icon('next', 'w-7 h-7')}Next</button>
       </div>
       <button data-role="transcript" class="mx-auto mb-1 flex items-center gap-2 min-h-12 px-4 text-sm font-semibold">${icon('list', 'w-5 h-5')}Transcript</button>
