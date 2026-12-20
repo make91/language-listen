@@ -30,6 +30,21 @@ export function closeDecks() {
   teardown?.();
 }
 
+// Android may stop the app while the file picker is open, when the phone is
+// short of memory. The pick still lands: the app starts again, the native side
+// copies the deck, and the result comes as App's appRestoredResult event,
+// because the page whose importDeck() was waiting for it is gone. Kept here
+// until a Decks screen takes it (Capacitor holds the event until a listener).
+let restoredPick = null; // { deckId } or { error }
+let takeRestoredPick = null;
+if (isNative) {
+  App.addListener('appRestoredResult', (event) => {
+    if (event.pluginId !== 'NativePlayback' || event.methodName !== 'importDeck') return;
+    restoredPick = event.success ? { deckId: event.data?.deckId } : { error: event.error };
+    takeRestoredPick?.();
+  });
+}
+
 // Where a saved session continues: "card 241" in order, "shuffled · card 12" shuffled.
 function whereText(record, cardCount) {
   const key = resumeKey(record.deckKey, record.settings);
@@ -629,4 +644,17 @@ export async function renderDecks(container, options) {
   }
   window.addEventListener('online', onOnline);
   stops.push(() => window.removeEventListener('online', onOnline));
+
+  if (isNative) {
+    takeRestoredPick = () => {
+      const pick = restoredPick;
+      restoredPick = null;
+      if (pick?.deckId) readDeck(null, null, pick.deckId, { then: (inspection) => onOpen(inspection, { known: false }) });
+      else if (pick && pick.error?.code !== 'CANCELLED') setStatus('Could not read the chosen file.');
+    };
+    stops.push(() => {
+      takeRestoredPick = null;
+    });
+    takeRestoredPick();
+  }
 }
