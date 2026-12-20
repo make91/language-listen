@@ -1,3 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
-<defs></defs><g ><rect width="108" height="108" fill="#0F172A"/>
-<g transform="translate(54 54) scale(0.9) translate(-54 -54)"><path d="M40,30 H68 A12,12 0 0 1 80,42 V58 A12,12 0 0 1 68,70 H50 L36,81 L40,70 A12,12 0 0 1 28,58 V42 A12,12 0 0 1 40,30 Z" fill="#10B981"/><path d="M35.5,48.5 A2.5,2.5 0 0 1 40.5,48.5 V51.5 A2.5,2.5 0 0 1 35.5,51.5 Z M43.5,43.5 A2.5,2.5 0 0 1 48.5,43.5 V56.5 A2.5,2.5 0 0 1 43.5,56.5 Z M51.5,39.5 A2.5,2.5 0 0 1 56.5,39.5 V60.5 A2.5,2.5 0 0 1 51.5,60.5 Z M59.5,44.5 A2.5,2.5 0 0 1 64.5,44.5 V55.5 A2.5,2.5 0 0 1 59.5,55.5 Z M67.5,48.5 A2.5,2.5 0 0 1 72.5,48.5 V51.5 A2.5,2.5 0 0 1 67.5,51.5 Z" fill="#0F172A"/></g></g></svg>
+<!-- Language Listen: a flashcard with a play button, on the app's petrol. The 108 × 108 adaptive-icon canvas: launchers show the middle 72, the safe zone a circle of radius 33. The Android drawables (res/drawable/ic_launcher_*.xml) are the same shapes. -->
+<rect width="108" height="108" fill="#0E5A66"/>
+<g transform="translate(54 54) scale(0.8) translate(-54 -54)">
+  <g transform="rotate(-6 49 48)">
+    <path fill="#FFFFFF" d="M34,31 H64 A7,7 0 0 1 71,38 V58 A7,7 0 0 1 64,65 H34 A7,7 0 0 1 27,58 V38 A7,7 0 0 1 34,31 Z"/>
+    <path fill="#0F2A30" d="M36.5,39 H58.5 A2.5,2.5 0 0 1 58.5,44 H36.5 A2.5,2.5 0 0 1 36.5,39 Z"/>
+    <path fill="#7FD1CC" d="M36.5,49 H49.5 A2.5,2.5 0 0 1 49.5,54 H36.5 A2.5,2.5 0 0 1 36.5,49 Z"/>
+  </g>
+  <path fill="#F7C948" d="M52,67 A15,15 0 1 1 82,67 A15,15 0 1 1 52,67 Z"/>
+  <path fill="#0F2A30" stroke="#0F2A30" stroke-width="2.5" stroke-linejoin="round" d="M62.5,59.5 L75,67 L62.5,74.5 Z"/>
+</g>
+</svg>

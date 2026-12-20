@@ -137,7 +137,9 @@ h1{color:#fff;font-size:64px;line-height:1.2;font-weight:600;text-align:center;m
 }
 
 function featureGraphicHtml() {
-  const icon = readFileSync(join(ROOT, 'design/icon.svg'), 'utf8').replace('width="512" height="512"', 'width="230" height="230"');
+  const icon = readFileSync(join(ROOT, 'design/icon.svg'), 'utf8')
+    // The middle 72 of the 108 canvas, as a launcher shows it.
+    .replace('width="512" height="512" viewBox="0 0 108 108"', 'width="230" height="230" viewBox="18 18 72 72"');
   return `<!doctype html><html><head><meta charset="utf-8">${FONT_LINK}<style>
 html,body{margin:0;width:1024px;height:500px;overflow:hidden}
 body{background:${BG};font-family:${FONT};color:#fff;display:flex;align-items:center;justify-content:center;gap:48px}

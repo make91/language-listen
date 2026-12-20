@@ -5,7 +5,7 @@
 | `listing/en-US/title.txt` | App name (max 30 characters) |
 | `listing/en-US/short-description.txt` | Short description (max 80) |
 | `listing/en-US/full-description.txt` | Full description (max 4000) |
-| `icon-512.png` | Store icon, 512×512 (copy of `design/icon-512.png`) |
+| `icon-512.png` | Store icon, 512×512 (copy of `design/icon-512.png`: the middle 72 of `design/icon.svg`'s 108 canvas, as a launcher shows it) |
 | `feature-graphic.png` | Feature graphic, 1024×500, opaque |
 | `screenshots/*.png` | Phone screenshots, 1080×1920, upload in file-name order |
 
