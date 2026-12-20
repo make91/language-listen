@@ -186,15 +186,15 @@ export async function inspectApkg(arrayBuffer) {
     });
   } catch {
     // fflate's own words ("invalid zip data") mean nothing to someone picking a file.
-    throw new Error("This file can't be opened as an Anki deck. It may be damaged, or not an .apkg exported from Anki.");
+    throw new Error("This file can't be opened as an Anki deck. It may be damaged, or not an Anki deck file (.apkg).");
   }
 
   const collectionKey = COLLECTION_KEYS.find((key) => essentials[key]);
   if (!collectionKey) {
     if (hasNewerFormatOnly(zipBytes)) {
       throw new Error(
-        'This deck was exported with a newer Anki format that Language Listen cannot read yet. ' +
-          'Re-export from Anki with "Support older Anki versions" enabled.'
+        "This deck file uses a newer Anki format that Language Listen can't read yet. " +
+          'Whoever has the deck in Anki can export it again with "Support older Anki versions" turned on.'
       );
     }
     throw new Error('Could not find an Anki collection database inside this .apkg file.');

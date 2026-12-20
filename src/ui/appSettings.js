@@ -40,7 +40,7 @@ export function openAppSettings() {
               <h3 class="label">Credits</h3>
               <p class="text-sm">${escapeHtml(attribution)}</p>
               <p class="text-sm muted">Fonts: Fraunces and Instrument Sans, both under the SIL Open Font License. Sheets: Ionic, under the MIT License.</p>
-              <p class="text-sm muted">Opens decks exported from Anki. Language Listen is not affiliated with Anki or AnkiWeb.</p>
+              <p class="text-sm muted">Opens Anki deck files (.apkg). Language Listen is not affiliated with Anki or AnkiWeb.</p>
             </section>
 
             <section class="space-y-2">

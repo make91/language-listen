@@ -146,7 +146,7 @@ export async function renderDecks(container, options) {
       ${tileHtml('+')}
       <span class="min-w-0 flex-1">
         <span class="block font-semibold">Open a deck file</span>
-        <span class="block text-sm muted">An .apkg exported from Anki</span>
+        <span class="block text-sm muted">An Anki deck file (.apkg)</span>
       </span>`;
     if (isNative || isFileSystemAccessSupported) return `<button data-role="pick-file" class="row row-dashed">${inner}</button>`;
     return `<label class="row row-dashed cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>`;
