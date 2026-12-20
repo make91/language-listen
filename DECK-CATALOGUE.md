@@ -4,7 +4,7 @@ Plan agreed 2026-11-18. Built the same day, except the items under **Not built y
 
 ## Status (2026-11-18)
 
-Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-packs`, `scripts/publish-packs`), `packs/` protected in `scripts/deploy`, the catalogue logic (`src/catalogue/catalogue.js`, tested in `test/catalogue.test.js`) and screen (`src/ui/catalogue.js`), download, update and voice helpers in `DeckStore.kt` / `NativePlaybackPlugin.kt`, and the privacy policy section. The website gets the catalogue too, fetching each deck when opened. Checked in headless Chromium on the website; the APK builds.
+Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-packs`, `scripts/publish-packs`), `packs/` protected in `scripts/deploy`, the catalogue logic (`src/catalogue/catalogue.js`, tested in `test/catalogue.test.js`) and screen (`src/ui/catalogue.js`, since the 2026-12-17 redesign part of `src/ui/decks.js`: More languages and the language sheet), download, update and voice helpers in `DeckStore.kt` / `NativePlaybackPlugin.kt`, and the privacy policy section. The website gets the catalogue too, fetching each deck when opened. Checked in headless Chromium on the website; the APK builds.
 
 `scripts/build-packs` repacks each deck compressed: about 1 MB each instead of 3, and the same hash on every rebuild while the content is unchanged.
 

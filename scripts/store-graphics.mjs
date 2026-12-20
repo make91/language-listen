@@ -22,8 +22,8 @@ const OUT = join(ROOT, 'store');
 const PORT = 4183;
 const URL = `http://127.0.0.1:${PORT}/`;
 
-const BG = '#065F46'; // emerald-800, the icon's bubble darkened
-const BEZEL = '#0F172A'; // the icon's background
+const BG = '#0E5A66'; // the app's petrol accent
+const BEZEL = '#0F2A30'; // the app's ink
 // Inter from Google Fonts: the container's system-ui falls back to DejaVu.
 const FONT = `'Inter', system-ui, sans-serif`;
 const FONT_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">';
@@ -32,9 +32,9 @@ const FONT_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css
 const SCENES = [
   { file: '1-player.png', caption: 'Practise a language hands\u2011free, even with the screen off' },
   { file: '2-decks.png', caption: 'Ready\u2011made decks: one new word at a time' },
-  { file: '3-browse.png', caption: 'Romaji under every sentence, translations ahead hidden' },
+  { file: '3-browse.png', caption: 'Follow along: romaji under every sentence, translations ahead hidden' },
   { file: '4-settings.png', caption: 'Your own thinking time, pauses, voices and speed' },
-  { file: '5-own-deck.png', caption: 'Or open your own .apkg flashcard decks' },
+  { file: '5-own-deck.png', caption: 'Or open your own .apkg flashcard decks and check how they sound' },
 ];
 
 // The ready-made decks list comes from the local pack build (scripts/build-packs), not the live server, so the
@@ -64,56 +64,55 @@ function fakeSpeech() {
   delete window.showOpenFilePicker;
 }
 
+// The sheets slide in over 0.2 s; shots wait for them to settle.
+const settle = (p, ms = 500) => p.waitForTimeout(ms);
+
 async function captureScenes(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: 'en-US', colorScheme: 'light' });
   const p = await ctx.newPage();
   await p.addInitScript(fakeSpeech);
   await p.route(INDEX_URL, (route) => route.fulfill({ path: join(PACKS, 'index.json'), contentType: 'application/json' }));
   await p.goto(URL);
   const shots = {};
-  await p.locator('[data-pack-id]').first().waitFor();
-  await p.waitForTimeout(1000); // the voice check, so the rows settle
+  await p.locator('[data-role="pack"]').first().waitFor();
+  await settle(p, 1000); // the voice check, so the rows settle
   shots['2-decks.png'] = await p.screenshot();
 
+  // Your own deck: Check the sound.
   await p.setInputFiles('[data-role="file-input"]', DECK);
-  await p.getByText('Continue').waitFor();
+  await p.locator('.sheet [data-role="confirm"]').waitFor();
+  await settle(p);
   shots['5-own-deck.png'] = await p.screenshot();
 
-  await p.getByText('Continue').click();
-  await p.locator('[data-role="start"]').waitFor();
-  await p.waitForTimeout(1500); // the voice pickers fill in
-  // Start the shot at the "Thinking time" row, not halfway through the Order picker.
-  await p.evaluate(() => {
-    const row = document.querySelector('[data-role="thinking"]').parentElement;
-    window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - 14);
-  });
-  await p.waitForTimeout(300);
+  // Sounds right, start: Listen. Tuning over it.
+  await p.click('.sheet [data-role="confirm"]');
+  await p.locator('[data-role="pause-resume"]').waitFor();
+  await p.click('[data-role="tuning"]');
+  await p.locator('.sheet [data-role="start"]').waitFor();
+  await settle(p, 1500); // the voice pickers fill in
   shots['4-settings.png'] = await p.screenshot();
-  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.keyboard.press('Escape');
+  await settle(p, 300);
 
   // Card 259, 今日、何食べる？, past the first cards' one-word sentences.
-  await p.click('[data-role="start"]');
-  await p.click('[data-role="browse"]');
-  await p.fill('[data-role="jump-input"]', '259');
-  await p.click('[data-role="jump-go"]');
-  await p.getByText('Card 259 / 10000').waitFor();
-
-  // Browse while card 259 is still at its prompt: the cards after it, and its
-  // own translation, are blurred until they are spoken.
-  await p.click('[data-role="browse"]');
-  await p.locator('[data-row-index="256"]').waitFor();
+  await p.click('[data-role="transcript"]');
+  await p.fill('.sheet [data-role="jump-input"]', '259');
+  await p.press('.sheet [data-role="jump-input"]', 'Enter');
+  await p.waitForFunction(() => document.querySelector('.sheet [data-row-index="258"] [data-role="num"]')?.textContent === 'Now');
+  // The transcript while card 259 is still at its prompt: the cards after it,
+  // and its own translation, are blurred until they are spoken.
   await p.evaluate(() => {
-    const row = document.querySelector('[data-row-index="256"]');
-    const sticky = document.querySelector('[data-role="sticky-top"]');
-    window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - sticky.offsetHeight - 12);
+    const row = document.querySelector('.sheet [data-row-index="256"]');
+    const list = document.querySelector('.sheet [data-role="list"]');
+    list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
   });
-  await p.waitForTimeout(300);
+  await settle(p, 300);
   shots['3-browse.png'] = await p.screenshot();
 
   // Back on the card, the moment the English is spoken.
-  await p.click('[data-role="back-to-card"]');
-  await p.waitForFunction(() => document.querySelector('[data-role="answer-text"]')?.textContent.trim(), null, { timeout: 15000 });
-  await p.waitForTimeout(200);
+  await p.click('.sheet [data-role="close"]');
+  await p.waitForFunction(() => document.querySelector('[data-role="answer-text"]')?.classList.contains('border-ink'), null, { timeout: 15000 });
+  await settle(p, 200);
   shots['1-player.png'] = await p.screenshot();
   await ctx.close();
   return shots;

@@ -75,16 +75,21 @@ Google requires a closed test with 12 opted-in testers for 14 days only from **p
 adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0.apk
 ```
 Things to check (they can't be tested in the container). The release build is shrunk by R8, which can break things the debug build doesn't:
-- **Icon:** the emerald speech bubble with sound bars, not the Capacitor default, and not cut off by your launcher's shape.
-- **Opening decks:** open a deck from the file picker (a small one and the 10,000-card Japanese smart deck). Fields map correctly; the deck shows under Recent decks after restarting the app.
-- **Ready-made decks:** the list shows, a deck downloads and plays offline.
+- **Icon:** the emerald speech bubble with sound bars (a new icon in the app's colours is still to come), not the Capacitor default, and not cut off by your launcher's shape.
+- **Opening decks:** open a deck from the file picker (a small one and the 10,000-card Japanese smart deck). Check the sound shows the right fields and "Sounds right, start" plays; the deck shows under Your decks after restarting the app.
+- **Ready-made decks:** the list shows, the language sheet says whether the voice is there and "Add the voice" opens Android's settings, a deck downloads, opens straight on Listen and plays offline.
 - **Screen off:** start a session, turn the screen off, pocket the phone for 10+ minutes. It keeps going without stalls.
-- **Controls:** pause, resume, next card and stop from the notification and the lock screen; play/pause from headphones.
-- **Interruptions:** a phone call pauses it and it carries on after; unplugging headphones (or a Bluetooth disconnect) pauses it; another app's music pauses it.
-- **Resume:** stop mid-deck, close the app, reopen the deck: it offers to continue from the same card. The home screen's green Resume card does the same in one tap for the deck played last, with its last field mapping and settings and no setup screens in between; every other deck played before has a Resume button on its Recent decks row, with its own language and voice. Removing a deck from Recent decks takes its Resume away.
+- **Controls:** Replay, pause/resume, next and End from the notification and the lock screen, in that order, with the language tile as artwork; play/pause and "previous" (replay) from headphones.
+- **Interruptions:** a phone call pauses it and it carries on after; unplugging headphones (or a Bluetooth disconnect) pauses it and Listen says why; another app's music pauses it. Left paused for 10 minutes, it ends by itself and the notification goes.
+- **Sleep timer:** set 15 min; it stops after the card playing once the time is up, fading out when Settings → Fade out the last card is on, and not when it is off. Paused time doesn't count.
+- **Resume:** End mid-deck, close the app, open it again: the docked Resume card continues from the same card in one tap, with that deck's own settings. A shuffled deck resumes in the same order. Removing a deck (⋯ on its row) takes its Resume away.
+- **Swiped away:** swipe the app away while it plays: listening carries on, and opening the app again shows Now playing with Pause, and Listen behind it.
+- **Tuning mid-session:** change the thinking time while playing: it carries on at the same card with the new rhythm, and the session's card count keeps counting.
+- **End summary:** End shows the cards, minutes and where next time starts; Keep going carries on.
+- **Theme:** Settings → Light, Dark and System; the status bar icons stay readable in each.
 - **Audio:** a deck with its own recorded audio plays that; "Always use text-to-speech" switches to TTS; the voice, speed and pitch settings take effect.
-- **No ads:** no banner, no consent form, and no Settings link on the home screen.
-- **Back button / gesture:** goes back a screen; on the home screen it leaves the app.
+- **No ads:** no banner and no consent form.
+- **Back button / gesture:** closes the top sheet first; on Listen it goes to Decks with the session still playing; on Decks it leaves the app.
 
 ## 8. Release
 ⬜ Straight to production, without an internal test (§4):
