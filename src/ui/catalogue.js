@@ -10,6 +10,7 @@ import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback } from '../native/playback.js';
 import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
+import { moveDeckSession } from '../session/deckSessions.js';
 import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
 
 // Only one catalogue is on screen at a time; a new render drops the old one's listeners.
@@ -22,11 +23,16 @@ function details(pack) {
   return parts.join(' · ');
 }
 
-function buttons(pack, busyId) {
+// resumable: the pack has a saved session (website), so it offers Resume beside Open.
+function buttons(pack, busyId, resumable = false) {
   const primary = 'text-sm rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 font-medium disabled:opacity-50';
   const secondary = 'text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500 disabled:opacity-50';
   const busy = busyId !== null;
   if (busyId === pack.id) return `<button disabled class="${primary}">Downloading…</button>`;
+  if (!isNative && resumable) {
+    return `<button data-role="pack-resume" ${busy ? 'disabled' : ''} class="${primary}">Resume</button>
+      <button data-role="pack-open" ${busy ? 'disabled' : ''} class="${secondary}">Open</button>`;
+  }
   if (!isNative) return `<button data-role="pack-open" ${busy ? 'disabled' : ''} class="${primary}">Open</button>`;
   if (pack.local === 'current') return `<button data-role="pack-open" ${busy ? 'disabled' : ''} class="${primary}">Open</button>`;
   if (pack.local === 'outdated') {
@@ -56,7 +62,7 @@ function voiceNote(pack) {
 }
 
 // error: a message for this row only, shown under it, where the tap was.
-function packRow(pack, busyId, error) {
+function packRow(pack, busyId, error, resumable = false) {
   return `
     <div data-pack-id="${escapeHtml(pack.id)}" class="rounded-lg bg-slate-900 border border-slate-800 px-4 py-3">
       <div class="flex items-center justify-between gap-3">
@@ -66,7 +72,7 @@ function packRow(pack, busyId, error) {
           ${pack.description ? `<p class="mt-0.5 text-xs text-slate-400">${escapeHtml(pack.description)}</p>` : ''}
           ${pack.local === 'outdated' ? '<p class="mt-0.5 text-xs text-emerald-400">Update available</p>' : ''}
         </div>
-        <div class="flex gap-2 shrink-0">${buttons(pack, busyId)}</div>
+        <div class="flex gap-2 shrink-0">${buttons(pack, busyId, resumable)}</div>
       </div>
       ${voiceNote(pack)}
       ${error ? `<p data-role="pack-error" class="mt-2 text-sm text-red-300">${escapeHtml(error)}</p>` : ''}
@@ -77,7 +83,8 @@ function packRow(pack, busyId, error) {
 // openNative(deckId, {packId, beforeOpen}): parse and open a deck in the app's store.
 // openBytes(blob, url): parse and open a deck downloaded from url (website).
 // localDecks: [{deckHash, packId}] in the app's store (Android).
-export function renderCatalogue(container, { openNative, openBytes, localDecks = [] }) {
+// resumable: the hashes of packs with a saved session; resumePack(pack) resumes one (website).
+export function renderCatalogue(container, { openNative, openBytes, localDecks = [], resumable = new Set(), resumePack = () => {} }) {
   teardown?.();
   let alive = true;
   const stops = [];
@@ -109,7 +116,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       <div class="space-y-2">
         <p class="text-sm text-slate-400">Ready-made decks</p>
         ${note ? `<p class="text-sm text-slate-500">${note}</p>` : ''}
-        ${shown.map((pack) => packRow(pack, busyId, error?.packId === pack.id ? error.text : '')).join('')}
+        ${shown.map((pack) => packRow(pack, busyId, error?.packId === pack.id ? error.text : '', resumable.has(pack.sha256))).join('')}
         ${index?.attribution && packs.length ? `<p class="text-xs text-slate-500">${escapeHtml(index.attribution)}</p>` : ''}
       </div>`;
     bind(packs);
@@ -122,6 +129,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       row.querySelector('[data-role="pack-download"]')?.addEventListener('click', () => download(pack));
       row.querySelector('[data-role="pack-update"]')?.addEventListener('click', () => download(pack, pack.localDeckId));
       row.querySelector('[data-role="pack-open"]')?.addEventListener('click', () => open(pack));
+      row.querySelector('[data-role="pack-resume"]')?.addEventListener('click', () => resumePack(pack));
       row.querySelector('[data-role="pack-open-old"]')?.addEventListener('click', () => openNative(pack.localDeckId, { packId: pack.id }));
       row.querySelector('[data-role="pack-voice"]')?.addEventListener('click', () => addVoice(pack));
     });
@@ -175,6 +183,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
             const position = loadResumeCardIndex(replaces);
             if (position !== null) saveResumeCardIndex(deckId, position);
             clearResumeCardIndex(replaces);
+            moveDeckSession(replaces, deckId);
             await NativePlayback.moveResumePosition({ from: replaces, to: deckId });
             await NativePlayback.removeDeck({ deckId: replaces });
           }

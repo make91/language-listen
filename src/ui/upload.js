@@ -4,14 +4,15 @@ import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { adsAvailable } from '../ads/index.js';
 import { renderCatalogue, closeCatalogue } from './catalogue.js';
-import { loadLastSession, clearLastSession } from '../session/lastSession.js';
+import { loadDeckSession, loadDeckSessions, clearDeckSession } from '../session/deckSessions.js';
 import { loadResumeCardIndex } from '../session/progress.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
 };
 
-function recentDeckRow(deck) {
+// resumable: the deck has a saved session, so its row offers Resume beside Open.
+function recentDeckRow(deck, resumable) {
   return `
     <div data-deck-hash="${deck.deckHash}" class="flex items-center justify-between gap-3 rounded-lg bg-slate-900 border border-slate-800 px-4 py-3">
       <div class="min-w-0">
@@ -19,7 +20,12 @@ function recentDeckRow(deck) {
         <p class="text-xs text-slate-500">${deck.cardCount} card${deck.cardCount === 1 ? '' : 's'}</p>
       </div>
       <div class="flex gap-2 shrink-0">
-        <button data-role="open-recent" class="text-sm rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 font-medium">Open</button>
+        ${
+          resumable
+            ? `<button data-role="resume-recent" class="text-sm rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 font-medium">Resume</button>
+        <button data-role="open-recent" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">Open</button>`
+            : '<button data-role="open-recent" class="text-sm rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 font-medium">Open</button>'
+        }
         <button data-role="remove-recent" class="text-sm rounded-lg border border-slate-700 px-3 py-1.5 hover:border-slate-500">Remove</button>
       </div>
     </div>
@@ -36,7 +42,7 @@ function languageName(code) {
   }
 }
 
-// The last session's one-tap card: its deck, language and where it left off.
+// The most recent session's one-tap card: its deck, language and where it left off.
 function resumeCard(last, deck) {
   const cardCount = deck.cardCount ?? last.cardCount;
   const index = last.settings.order === 'sequential' ? loadResumeCardIndex(last.deckKey) : null;
@@ -79,13 +85,16 @@ export async function renderUpload(container, options) {
     console.warn('Language Listen: failed to read remembered decks.', err);
   }
   const hasPickerButton = isNative || isFileSystemAccessSupported;
-  // Offered only while its deck can still be opened without a picker: one of
-  // the Recent decks, or on the website a ready-made deck, fetched again from
-  // its address (the browser's cache usually answers). A browser file opened
-  // without a handle cannot be reopened.
-  const last = resumeDeck ? loadLastSession() : null;
-  const lastDeck =
-    last && (savedDecks.find((d) => d.deckHash === last.deckKey) ?? (!isNative && last.packUrl ? { name: last.deckName } : null));
+  // A session can be resumed only while its deck can still be opened without
+  // a picker: one of the Recent decks, or on the website a ready-made deck,
+  // fetched again from its address (the browser's cache usually answers). A
+  // browser file opened without a handle cannot be reopened.
+  const openable = (session) =>
+    savedDecks.find((d) => d.deckHash === session.deckKey) ?? (!isNative && session.packUrl ? { name: session.deckName } : null);
+  const sessions = resumeDeck ? loadDeckSessions().filter(openable) : [];
+  const last = sessions[0] ?? null;
+  const lastDeck = last && openable(last);
+  const resumableKeys = new Set(sessions.map((s) => s.deckKey));
 
   container.innerHTML = `
     <div class="space-y-6">
@@ -106,7 +115,7 @@ export async function renderUpload(container, options) {
 
       ${
         savedDecks.length
-          ? `<div class="space-y-2"><p class="text-sm text-slate-400">Recent decks</p>${savedDecks.map(recentDeckRow).join('')}</div>`
+          ? `<div class="space-y-2"><p class="text-sm text-slate-400">Recent decks</p>${savedDecks.map((d) => recentDeckRow(d, resumableKeys.has(d.deckHash))).join('')}</div>`
           : ''
       }
 
@@ -235,23 +244,37 @@ export async function renderUpload(container, options) {
     });
   });
 
-  container.querySelector('[data-role="resume-last"]')?.addEventListener('click', async () => {
+  // Straight to the player with the deck's own last mapping and settings.
+  // packUrl: a ready-made deck's current address on the website (the
+  // catalogue's, which beats the one saved with the session).
+  async function resume(deckKey, packUrl = null) {
+    const session = loadDeckSession(deckKey);
+    if (!session) return;
     const then = (inspection) => {
       closeCatalogue();
-      resumeDeck(inspection, last);
+      resumeDeck(inspection, session);
     };
-    if (lastDeck.deckHash) {
-      openRecent(lastDeck, then);
+    const deck = savedDecks.find((d) => d.deckHash === deckKey);
+    if (deck) {
+      openRecent(deck, then);
       return;
     }
+    const url = packUrl ?? session.packUrl;
+    if (isNative || !url) return;
     status.textContent = 'Opening…';
     try {
-      const response = await fetch(last.packUrl);
+      const response = await fetch(url);
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
-      await handleFile(await response.blob(), null, null, { packUrl: last.packUrl, then });
+      await handleFile(await response.blob(), null, null, { packUrl: url, then });
     } catch {
       status.textContent = 'Could not download this deck. Check the connection and try again.';
     }
+  }
+
+  container.querySelector('[data-role="resume-last"]')?.addEventListener('click', () => resume(last.deckKey));
+
+  container.querySelectorAll('[data-role="resume-recent"]').forEach((btn) => {
+    btn.addEventListener('click', () => resume(btn.closest('[data-deck-hash]').dataset.deckHash));
   });
 
   container.querySelectorAll('[data-role="remove-recent"]').forEach((btn) => {
@@ -259,7 +282,7 @@ export async function renderUpload(container, options) {
       const row = btn.closest('[data-deck-hash]');
       if (isNative) await NativePlayback.removeDeck({ deckId: row.dataset.deckHash });
       else await removeSavedDeck(row.dataset.deckHash);
-      clearLastSession(row.dataset.deckHash);
+      clearDeckSession(row.dataset.deckHash);
       // Drawn again, so a removed catalogue deck offers Download again.
       renderUpload(container, options);
     });
@@ -267,6 +290,9 @@ export async function renderUpload(container, options) {
 
   renderCatalogue(container.querySelector('[data-role="catalogue"]'), {
     localDecks: isNative ? savedDecks : [],
+    // On the website a ready-made deck is in no Recent list, so its own row offers Resume.
+    resumable: isNative ? new Set() : resumableKeys,
+    resumePack: (pack) => resume(pack.sha256, pack.url),
     openNative: (deckId, opts) => {
       status.textContent = 'Opening…';
       handleFile(null, null, deckId, opts);

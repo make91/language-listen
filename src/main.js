@@ -10,7 +10,7 @@ import { NativeSessionManager } from './session/nativeManager.js';
 import { isNative, syncResumePositions } from './native/playback.js';
 import { showScreenAds, startAds } from './ads/index.js';
 import { setBackHandler, startBackButton } from './ui/backButton.js';
-import { saveLastSession } from './session/lastSession.js';
+import { saveDeckSession } from './session/deckSessions.js';
 
 const app = document.getElementById('app');
 
@@ -50,7 +50,7 @@ function showSettings(deck, inspection, overrides) {
     deckHash: inspection.deckHash,
     onBack: () => showFieldMapping(inspection),
     onStart: (settings) => {
-      saveLastSession({
+      saveDeckSession({
         deckKey: inspection.deckId ?? inspection.deckHash,
         packUrl: inspection.packUrl,
         deckName: deck.name,
