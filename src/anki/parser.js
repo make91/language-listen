@@ -91,6 +91,45 @@ function pickFrontBackIndices(fieldNames) {
   };
 }
 
+// Common English words that are not also everyday words in the languages the
+// app is used for ("i" and "en" are Swedish, "man" too), to tell an English
+// field from a field in the language being learned.
+const ENGLISH_WORDS = new Set(
+  'the is are was were you your we they he she it its this that what where who why how my his her our their do does did don\'t not have has be been will would can could to of and with for on at from there here want like'.split(' ')
+);
+
+// Of a field's first notes: the share with any text, and the share of their words that are English.
+function fieldText(notes, index) {
+  const texts = notes.slice(0, 40).map((note) => previewText(note.fields[index] ?? '').toLowerCase());
+  const words = texts.flatMap((t) => t.match(/[\p{L}']+/gu) ?? []);
+  return {
+    text: texts.filter(Boolean).length / Math.max(1, texts.length),
+    english: words.filter((w) => ENGLISH_WORDS.has(w)).length / Math.max(1, words.length),
+  };
+}
+
+// The names alone can mislead (in one Swedish deck "sentence" holds the
+// English and "translation" the Swedish, and "Front" only a recording), so
+// the guess is checked against what the fields hold, for a deck in a language
+// other than English: a first field that is a recording without text takes
+// its text from the field that isn't English, and a first field in English
+// changes places with a second one that isn't.
+function correctByContent(front, back, fieldCount, notes) {
+  const info = Array.from({ length: fieldCount }, (_, i) => fieldText(notes, i));
+  const isEnglish = (i) => info[i].english >= 0.2;
+  const notEnglish = (i) => info[i].english < 0.08;
+  const hasText = (i) => info[i].text > 0.5;
+  if (!hasText(front)) {
+    const texts = info.map((_, i) => i).filter((i) => i !== front && hasText(i));
+    const target = texts.find(notEnglish);
+    const native = texts.find(isEnglish);
+    if (target !== undefined && native !== undefined) return { front: target, back: native };
+    return { front, back };
+  }
+  if (hasText(back) && isEnglish(front) && notEnglish(back)) return { front: back, back: front };
+  return { front, back };
+}
+
 // Whether a field actually carries [sound:] references is directly
 // checkable from note content, and far more reliable than guessing from the
 // field's name — the same field name ("sentence", "translation", ...) has
@@ -217,6 +256,14 @@ export async function inspectApkg(arrayBuffer) {
       const sampleFields = notes[0].fields;
       const fieldSamples = model.fieldNames.map((_, index) => previewText(sampleFields[index] ?? ''));
       const fieldHasAudio = detectFieldsWithAudio(model.fieldNames.length, notes);
+      const modelHint = findLanguageHint(model.fieldNames, fieldSamples);
+      const englishDeck = /\benglish\b/i.test(deckName) || /^en\b|english/i.test(modelHint ?? '');
+      if (!englishDeck) {
+        const { front, back } = correctByContent(model.guessFront, model.guessBack, model.fieldNames.length, notes);
+        if (front !== model.guessFront || back !== model.guessBack) {
+          model = { ...model, guessFront: front, guessBack: back, guessReading: pickReadingIndex(model.fieldNames, front, back) };
+        }
+      }
       // Suggest whichever audio-bearing fields aren't already covered by the
       // guessed front/back text fields (those pick up their own inline
       // [sound:] tags automatically — see extractField).
@@ -231,7 +278,7 @@ export async function inspectApkg(arrayBuffer) {
         guessAudioOnly,
         sampleFront: fieldSamples[model.guessFront] ?? '',
         sampleBack: fieldSamples[model.guessBack] ?? '',
-        languageHint: findLanguageHint(model.fieldNames, fieldSamples),
+        languageHint: modelHint,
       };
     });
 

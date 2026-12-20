@@ -162,7 +162,8 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     }
     railEl.classList.toggle('rail-paused', status !== 'running');
 
-    $('card-text').textContent = card ? promptText || answerText || '(no text)' : '';
+    // A sentence with only a recording has no text to show; the answer's text waits for its turn below.
+    $('card-text').textContent = card ? promptText || '(a recording, no text)' : '';
     const revealed = isRevealed(phase);
     const answer = $('answer-text');
     if (card && revealed) {
