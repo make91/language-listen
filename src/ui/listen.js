@@ -102,13 +102,15 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
   container.innerHTML = `
     <div class="flex flex-col min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] pb-44">
       <div class="flex items-center gap-2 pt-1">
-        <button data-role="to-decks" class="flex items-center gap-1 min-h-12 min-w-0 flex-1 text-left font-display text-xl" aria-label="Decks: ${escapeHtml(deck.name)}">
-          <span class="truncate">${escapeHtml(deck.name)}</span>${icon('down', 'w-6 h-6 shrink-0')}
+        <button data-role="to-decks" class="flex items-center gap-1 min-h-12 -ml-1 pr-2 mr-auto font-semibold">
+          ${icon('chevron', 'w-6 h-6 shrink-0 rotate-180')}Decks
         </button>
         <button data-role="timer" class="icon-btn flex items-center justify-center w-auto min-w-12 px-2 gap-1 font-bold" aria-label="Sleep timer">${icon('timer', 'w-6 h-6')}<span data-role="timer-min" class="empty:hidden"></span></button>
         <button data-role="end" class="btn btn-o btn-sm">End</button>
         <button data-role="tuning" class="icon-btn" aria-label="Tuning">${icon('tune', 'w-6 h-6')}</button>
       </div>
+      <!-- The deck's name gets a row of its own (2026-12-18), so a long one shows far more than beside the buttons; past the row it ends in "…". -->
+      <button data-role="deck-name" class="block w-full mt-1 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button>
 
       <div class="mt-3 flex items-baseline justify-between gap-3 text-sm">
         <p><span class="muted">This session:</span> <span data-role="counts" class="font-semibold"></span></p>
@@ -217,6 +219,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
   $('next').addEventListener('click', () => session.jumpToCard(session.currentCardIndex + 1));
   $('end').addEventListener('click', () => session.stop());
   $('to-decks').addEventListener('click', onDecks);
+  $('deck-name').addEventListener('click', onDecks);
   $('tuning').addEventListener('click', onTuning);
   $('timer').addEventListener('click', () => openSleepTimer(session));
   $('transcript').addEventListener('click', () => openTranscript(session));
