@@ -8,8 +8,8 @@
 // the Japanese smart deck (build/smart-japanese.apkg, made by tools/smart-deck)
 // with romaji on, then framed with a caption, the same layout as Dustwise's.
 // Headless Chromium has no voices, so a fake speechSynthesis lists Japanese and
-// English ones and "speaks" each line in 2.5 s. The web build shows no ad
-// banner; the Android app shows one at the bottom.
+// English ones and "speaks" each line in 2.5 s. The web build looks the
+// same as the Android app's.
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';

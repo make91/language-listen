@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
 # Builds Language Listen for Google Play, signed with the upload key:
 #
-#   scripts/build-release              build/language-listen-<version>.aab, to upload to Play,
-#                                      and build/language-listen-<version>.apk, the same build
-#                                      to install on the phone first
-#   scripts/build-release --test-ads   only the APK, with Google's test ads: tries the shrunk
-#                                      (R8) release build on the phone before the real IDs exist
+#   scripts/build-release   build/language-listen-<version>.aab, to upload to Play,
+#                           and build/language-listen-<version>.apk, the same build
+#                           to install on the phone first
 #
-# The upload key, its password and the real AdMob IDs live on the VPS in
-# ~/.config/language-listen (upload.keystore, keystore-pass, admob.env) and are
-# fetched into the same folder here on first use; none of them is in git.
-# admob.env holds two lines:
-#   ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
-#   VITE_ADMOB_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+# The upload key and its password live on the VPS in ~/.config/language-listen
+# (upload.keystore, keystore-pass) and are fetched into the same folder here on
+# first use; neither is in git.
+#
+# The app has no ads (removed 2026-12-17), and Play's Data safety form says it
+# collects no data: the build fails if an ad SDK or the advertising ID
+# permission ever comes back in through a dependency.
 #
 # Play needs a higher versionCode for every upload: bump "version" in
 # package.json first (versionCode = MAJOR*10000 + MINOR*100 + PATCH).
@@ -23,9 +22,6 @@
 # install over a debug build needs the debug build uninstalled.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-TEST_ADS=false
-[ "${1:-}" = "--test-ads" ] && TEST_ADS=true
 
 CONF="$HOME/.config/language-listen"
 if [ ! -f "$CONF/upload.keystore" ]; then
@@ -42,23 +38,6 @@ export LL_KEYSTORE="$CONF/upload.keystore"
 LL_KEYSTORE_PASS="$(cat "$CONF/keystore-pass")"
 export LL_KEYSTORE_PASS
 
-TEST_PUBLISHER="ca-app-pub-3940256099942544"
-if $TEST_ADS; then
-  unset ADMOB_APP_ID VITE_ADMOB_BANNER_ID
-else
-  # The VPS copy may have been filled in since the first fetch.
-  [ -f "$CONF/admob.env" ] || rsync -a marco@marcuskivi.com:.config/language-listen/admob.env "$CONF/" 2>/dev/null || true
-  [ -f "$CONF/admob.env" ] || fail "no $CONF/admob.env with the real AdMob IDs (see the top of this script). Use --test-ads to build a test APK."
-  set -a
-  # shellcheck source=/dev/null
-  . "$CONF/admob.env"
-  set +a
-  [[ "${ADMOB_APP_ID:-}" =~ ^ca-app-pub-[0-9]{16}~[0-9]{10}$ ]] || fail "ADMOB_APP_ID is missing or malformed."
-  [[ "${VITE_ADMOB_BANNER_ID:-}" =~ ^ca-app-pub-[0-9]{16}/[0-9]{10}$ ]] || fail "VITE_ADMOB_BANNER_ID is missing or malformed."
-  [[ "$ADMOB_APP_ID" == "$TEST_PUBLISHER"* || "$VITE_ADMOB_BANNER_ID" == "$TEST_PUBLISHER"* ]] && fail "admob.env holds Google's test IDs."
-  [ "${ADMOB_APP_ID%%~*}" = "${VITE_ADMOB_BANNER_ID%%/*}" ] || fail "the app ID and the banner ID come from two AdMob accounts."
-fi
-
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-21}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 export PATH="$JAVA_HOME/bin:$PATH"
@@ -67,11 +46,7 @@ VERSION="$(node -p "require('./package.json').version")"
 npm run build
 # Capacitor 8 needs Node 22; the container has 20, so the CLI borrows 22 through npx.
 npx -y node@22 node_modules/@capacitor/cli/bin/capacitor sync android
-if $TEST_ADS; then
-  (cd android && ./gradlew --quiet clean assembleRelease)
-else
-  (cd android && ./gradlew --quiet clean bundleRelease assembleRelease)
-fi
+(cd android && ./gradlew --quiet clean bundleRelease assembleRelease)
 
 # Check what was actually built, not what was asked for.
 APK=android/app/build/outputs/apk/release/app-release.apk
@@ -81,18 +56,14 @@ AAB=android/app/build/outputs/bundle/release/app-release.aab
 has() { [ "$(grep -acF -- "$1")" -gt 0 ]; }
 contains() { unzip -p "$1" "$2" | has "$3"; }
 contains "$APK" 'classes*.dex' 'Lcom/marcuskivi/languagelisten/NativePlaybackPlugin;' || fail "R8 removed the NativePlayback plugin from the APK."
-contains "$APK" 'assets/public/assets/*.js' "${VITE_ADMOB_BANNER_ID:-$TEST_PUBLISHER/}" || fail "the page in the APK lacks the expected banner ID."
-apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+contains "$APK" 'classes*.dex' 'Lcom/google/android/gms/ads/' && fail "the APK contains the Google Mobile Ads SDK."
+buildtools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+# The manifest in an APK is binary XML, so ask aapt2 rather than grep it.
+"${buildtools}aapt2" dump permissions "$APK" | has 'AD_ID' && fail "the APK asks for an advertising ID permission."
+apksigner="${buildtools}apksigner"
 "$apksigner" verify --print-certs "$APK" | has 'CN=Marcus Kivi, O=Language Listen' || fail "the APK is not signed with the upload key."
 
 mkdir -p build
-if $TEST_ADS; then
-  cp "$APK" "build/language-listen-$VERSION-test-ads.apk"
-  ls -la "build/language-listen-$VERSION-test-ads.apk"
-  exit 0
-fi
-contains "$AAB" 'base/manifest/AndroidManifest.xml' "$ADMOB_APP_ID" || fail "the bundle's manifest lacks the real AdMob app ID."
-contains "$AAB" 'base/assets/public/assets/*.js' "$VITE_ADMOB_BANNER_ID" || fail "the bundle's page lacks the real banner ID."
 jarsigner -verify "$AAB" | has 'jar verified' || fail "jarsigner could not verify the bundle."
 cp "$AAB" "build/language-listen-$VERSION.aab"
 cp "$APK" "build/language-listen-$VERSION.apk"

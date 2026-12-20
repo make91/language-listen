@@ -8,9 +8,7 @@ Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-
 
 `scripts/build-packs` repacks each deck compressed: about 1 MB each instead of 3, and the same hash on every rebuild while the content is unchanged.
 
-**Not built yet:**
-
-- The interstitial before a download (needs an interstitial ad unit; Google's test unit until then).
+**Not built:** the interstitial ad before a download was planned here, and dropped on 2026-12-17 when the app went ad-free.
 
 **Next:** `scripts/build-packs`, `scripts/publish-packs test`, then a debug APK built with `VITE_PACKS_INDEX_URL=https://marcuskivi.com/language-listen/packs/index-test.json scripts/build-apk` and the phone checks in §5. Then `scripts/publish-packs public` and `scripts/deploy public` (for the privacy page). Publishing needs asking each time.
 
@@ -69,7 +67,7 @@ The first screen (`src/ui/upload.js`) gets a "Download a deck" list beside the e
 
 ### Downloading
 
-- Show the size before downloading ("Swedish · 10,000 sentences · 2.7 MB"). If "Show ads" is on, an interstitial plays before the download starts (never when ads are off; nothing else depends on it).
+- Show the size before downloading ("Swedish · 10,000 sentences · 2.7 MB").
 - Download natively into `files/decks/` through `DeckStore` (`android/.../DeckStore.kt`): stream to a temp file while hashing, check the hash against the index, then rename to `<sha256>.apkg` and `remember()` it like a picked file. It then appears in Recent decks and plays offline. Remember the pack `id` beside the deck too, for updates.
 - A pack already on the device (same `sha256`) shows "Open", not "Download".
 - A failed or cancelled download leaves nothing behind (the temp file is deleted) and offers "Try again".

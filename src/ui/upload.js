@@ -2,7 +2,6 @@ import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
-import { adsAvailable } from '../ads/index.js';
 import { renderCatalogue, closeCatalogue } from './catalogue.js';
 import { loadDeckSession, loadDeckSessions, clearDeckSession } from '../session/deckSessions.js';
 import { loadResumeCardIndex } from '../session/progress.js';
@@ -64,15 +63,11 @@ function resumeCard(last, deck) {
 }
 
 export async function renderUpload(container, options) {
-  const { onDeckInspected: openDeck, onResume: resumeDeck, onOpenSettings: openSettings } = options;
+  const { onDeckInspected: openDeck, onResume: resumeDeck } = options;
   // Leaving this screen: the catalogue's listeners go with it.
   const onDeckInspected = (inspection) => {
     closeCatalogue();
     openDeck(inspection);
-  };
-  const onOpenSettings = () => {
-    closeCatalogue();
-    openSettings();
   };
   // In the Android app, Recent decks are the app's own stored copies (see
   // android/.../DeckStore.kt); in a browser, remembered file handles.
@@ -98,17 +93,9 @@ export async function renderUpload(container, options) {
 
   container.innerHTML = `
     <div class="space-y-6">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h1 class="text-2xl font-semibold">Language Listen</h1>
-          <p class="mt-1 text-sm text-slate-400">Learn a language by ear, hands-free: from a ready-made deck or your own.</p>
-        </div>
-        ${
-          // The settings screen only holds the ad switches so far; without ads it would be empty.
-          adsAvailable
-            ? '<button data-role="open-settings" class="shrink-0 text-sm text-slate-400 underline hover:text-slate-200">Settings</button>'
-            : ''
-        }
+      <div>
+        <h1 class="text-2xl font-semibold">Language Listen</h1>
+        <p class="mt-1 text-sm text-slate-400">Learn a language by ear, hands-free: from a ready-made deck or your own.</p>
       </div>
 
       ${lastDeck ? resumeCard(last, lastDeck) : ''}
@@ -141,7 +128,6 @@ export async function renderUpload(container, options) {
     </div>
   `;
 
-  container.querySelector('[data-role="open-settings"]')?.addEventListener('click', onOpenSettings);
   const status = container.querySelector('[data-role="status"]');
 
   // nativeDeckId: the app's stored copy this buffer was read from (Android only).

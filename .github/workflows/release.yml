@@ -6,25 +6,18 @@ name: Release
 #   push a tag vX.Y.Z      the signed .aab (upload to Play) and the matching .apk,
 #                          kept as a workflow artifact on the run's page; the tag
 #                          must match "version" in package.json
-#   Run workflow (manual)  with "test ads" ticked: only the shrunk release APK
-#                          with Google's test ads, to try on the phone
+#   Run workflow (manual)  the same build from any branch, to try the APK on the
+#                          phone before tagging
 #
 # Secrets (Settings -> Secrets and variables -> Actions):
 #   LL_KEYSTORE_BASE64     the upload keystore, base64 (from ~/.config/language-listen on the VPS)
 #   LL_KEYSTORE_PASS       its password
-#   ADMOB_APP_ID           real AdMob IDs; needed for a tag build, never for a test-ads one
-#   VITE_ADMOB_BANNER_ID
 
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      test_ads:
-        description: Only the APK, with Google's test ads
-        type: boolean
-        default: true
 
 jobs:
   build:
@@ -57,12 +50,10 @@ jobs:
 
       # build-release reads these from ~/.config/language-listen, where a local
       # build keeps them; writing them first stops it fetching from the VPS.
-      - name: Upload key and AdMob IDs
+      - name: Upload key
         env:
           LL_KEYSTORE_BASE64: ${{ secrets.LL_KEYSTORE_BASE64 }}
           LL_KEYSTORE_PASS: ${{ secrets.LL_KEYSTORE_PASS }}
-          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
-          VITE_ADMOB_BANNER_ID: ${{ secrets.VITE_ADMOB_BANNER_ID }}
         run: |
           conf="$HOME/.config/language-listen"
           mkdir -p "$conf" && chmod 700 "$conf"
@@ -72,24 +63,13 @@ jobs:
           }
           printf '%s' "$LL_KEYSTORE_BASE64" | base64 -d > "$conf/upload.keystore"
           printf '%s' "$LL_KEYSTORE_PASS" > "$conf/keystore-pass"
-          if [ -n "$ADMOB_APP_ID" ] && [ -n "$VITE_ADMOB_BANNER_ID" ]; then
-            printf 'ADMOB_APP_ID=%s\nVITE_ADMOB_BANNER_ID=%s\n' "$ADMOB_APP_ID" "$VITE_ADMOB_BANNER_ID" > "$conf/admob.env"
-          elif [ "${{ inputs.test_ads }}" != "true" ]; then
-            echo "::error::A Play build needs the ADMOB_APP_ID and VITE_ADMOB_BANNER_ID secrets (LAUNCH.md section 7)"
-            exit 1
-          fi
 
       - name: Build
-        run: |
-          if [ "${{ inputs.test_ads }}" = "true" ]; then
-            scripts/build-release --test-ads
-          else
-            scripts/build-release
-          fi
+        run: scripts/build-release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: language-listen-${{ github.ref_name }}${{ inputs.test_ads == true && '-test-ads' || '' }}
+          name: language-listen-${{ github.ref_name }}
           path: |
             build/*.aab
             build/*.apk

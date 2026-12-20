@@ -16,6 +16,6 @@ The listing folder follows the `fastlane supply` layout (`listing/<locale>/…`)
 `npm run store` builds the web app, then `scripts/store-graphics.mjs` opens it in Chromium at 360×640 CSS px (×3 = 1080×1920), shows the ready-made decks from the local pack build (`build/packs/index.json`: run `scripts/build-packs` first, so the shot lists what the next upload will), plays the Japanese smart deck (`build/smart-japanese.apkg`, gitignored: build it with `tools/smart-deck/build-tatoeba` first) with romaji on, and puts a caption above each shot. Scenes and captions are at the top of the script; commit the PNGs.
 
 Notes:
-- The shots come from the web build, so no ad banner shows; the Android app has one at the bottom. The web build's ready-made decks say Open where the app says Download and shows the size. Headless Chromium has no voices, so the script fakes Japanese and English ones; the voice names in the settings shot are those fakes.
-- Keep captions literal: Play rejects screenshots that promise features the app doesn't have, and never show or mention ads as something to tap.
+- The shots come from the web build. The web build's ready-made decks say Open where the app says Download and shows the size. Headless Chromium has no voices, so the script fakes Japanese and English ones; the voice names in the settings shot are those fakes.
+- Keep captions literal: Play rejects screenshots that promise features the app doesn't have,.
 - The captions use Inter from Google Fonts (the container's `system-ui` falls back to DejaVu), so generating needs the network.

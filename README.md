@@ -2,7 +2,7 @@
 
 Plays Anki decks hands-free, with the screen off: hear a card's front, a pause, then its back, card after card. For walks, runs and transit. Anki itself won't do this.
 
-- **Android app** (`com.marcuskivi.languagelisten`): Capacitor 8. A native foreground service (`SessionService`) renders speech to files and plays the whole session, so it keeps going with the screen off. A bottom ad banner can be switched off.
+- **Android app** (`com.marcuskivi.languagelisten`): Capacitor 8. A native foreground service (`SessionService`) renders speech to files and plays the whole session, so it keeps going with the screen off. Free, with no ads.
 - **Website**: https://marcuskivi.com/language-listen/ — the same page, but in the browser it only plays while the screen is on.
 - **Ready-made decks**: a catalogue of sentence decks built from Tatoeba (`tools/smart-deck/`, `tools/packs/`), downloaded in the app.
 
@@ -21,11 +21,11 @@ Capacitor 8's CLI needs Node 22. The scripts below run it through `npx node@22`.
 ## Build the app
 
 - `scripts/build-apk` — debug APK in `build/`, signed with this machine's debug key.
-- `scripts/build-release` — the signed `.aab` for Play and the matching `.apk`. Needs the upload key and the real AdMob IDs, which it fetches from `~/.config/language-listen` on the VPS. `--test-ads` builds only the APK, with Google's test ads.
+- `scripts/build-release` — the signed `.aab` for Play and the matching `.apk`. Needs the upload key, which it fetches from `~/.config/language-listen` on the VPS. It fails if an ad SDK or the advertising ID permission is in the APK, since Play's Data safety form says the app collects no data.
 - **GitHub Actions** (`.github/workflows/release.yml`) runs the same script:
   - push a tag `vX.Y.Z` (it must match `version` in `package.json`) to build the `.aab` and `.apk`. They appear as an artifact on the run's page.
-  - **Run workflow** by hand, with "test ads", to get only a test-ads APK.
-  - Secrets: `LL_KEYSTORE_BASE64` and `LL_KEYSTORE_PASS` (set), plus `ADMOB_APP_ID` and `VITE_ADMOB_BANNER_ID` (needed for a Play build).
+  - **Run workflow** by hand to build the same from any branch, to try the APK first.
+  - Secrets: `LL_KEYSTORE_BASE64` and `LL_KEYSTORE_PASS` (both set).
 
 Play needs a higher `versionCode` for every upload. It comes from `version` in `package.json` (1.2.3 → 10203), so bump that first.
 

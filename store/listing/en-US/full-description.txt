@@ -28,13 +28,9 @@ LISTEN THE WAY YOU LEARN
 • In order or shuffled.
 • Browse every card, jump to any point, and keep the translations ahead hidden until they are spoken.
 
-ADS YOU CAN SWITCH OFF FOR FREE
-Language Listen shows a small banner at the bottom of the home screen, never while you listen. The "Show ads" switch in Settings turns ads off, for free, anytime. Ads help keep the app free and maintained.
-
 PRIVATE BY DESIGN
-• No account, no sign-up.
+• Free, with no ads, no account and no sign-up.
 • Your decks, progress and settings stay on your phone.
 • The list of ready-made decks, and a deck you download, come from the developer's own server, which sees your IP address like any website. Nothing else is sent.
-• When ads are on, Google AdMob shows them and asks for your consent where the law requires it. When ads are off, no ads are requested.
 
 Language Listen is an independent app and is not affiliated with or endorsed by Anki or AnkiWeb.
