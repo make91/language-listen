@@ -69,7 +69,13 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
                   ${fieldSelect('front', model, mapping.front)}
                 </div>
                 <p data-role="front-text" class="card-text text-xl">${textOrEmpty(text(mapping.front))}</p>
-                <p class="text-xs muted">${hasSound(mapping.front) ? 'Plays the deck’s own recording' : 'Read by the voice you pick in Tuning'}</p>
+                <p class="text-xs muted">${
+                  hasSound(mapping.front)
+                    ? 'Plays the deck’s own recording'
+                    : mapping.audioOnly.some(hasSound)
+                      ? `Plays the recording in ${escapeHtml(model.fieldNames[mapping.audioOnly.find(hasSound)])}; this text is shown, in the transcript too`
+                      : 'Read by the voice you pick in Tuning'
+                }</p>
               </li>
               <li class="text-sm muted pl-4">… time to think</li>
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
