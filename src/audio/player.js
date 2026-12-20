@@ -48,10 +48,10 @@ export class AudioPlayer {
   }
 }
 
-export async function playSegment(player, { text, audio, lang, voiceURI, ttsRate, ttsPitch }) {
+export async function playSegment(player, { text, audio, lang, voiceURI, ttsRate, ttsPitch, volume = 1 }) {
   if (audio && audio.length) {
     await player.playSequence(audio);
   } else if (text) {
-    await speak(text, lang, voiceURI, ttsRate, ttsPitch);
+    await speak(text, lang, voiceURI, ttsRate, ttsPitch, volume);
   }
 }

@@ -4,7 +4,7 @@
   "webDir": "dist",
   "plugins": {
     "SystemBars": {
-      "style": "DARK"
+      "style": "DEFAULT"
     }
   }
 }

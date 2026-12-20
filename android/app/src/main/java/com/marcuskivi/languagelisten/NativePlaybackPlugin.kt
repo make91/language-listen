@@ -29,8 +29,10 @@ import java.util.concurrent.TimeUnit
  * `rememberDeck` takes an optional `packId`; `moveResumePosition({from, to})` carries a position over to an update.
  *
  * Session: `startSession({...})` hands the whole session to [SessionService]; `pause()`, `resume()`, `stop()`,
- * `jump({index})`, `getState()`; event `progress` with `{index, total, phase, status}`. `getResumePositions()` →
- * `{positions: {deckId: index}}`, written by the service as cards advance.
+ * `jump({index})`, `replay()`, `setSleepTimer({ms, fade})`, `getState()`; event `progress` with `{index, total, phase,
+ * status, deckId, heard, replayed, listenedMs, sleepRemainingMs, sleepFade, sleepFired, endReason, pauseReason}`.
+ * `getResumePositions()` → `{positions: {key: index}}`, written by the service as cards advance; a key is a deck id
+ * (in order) or "deckId#seed" (shuffled).
  *
  * Voices: `getVoices()` → `{voices: [{name, lang, network, installable}]}`: the downloaded voices first, then those that
  * need a connection (a language whose voice data isn't downloaded may still have one, e.g. Google's Japanese), then
@@ -133,7 +135,11 @@ class NativePlaybackPlugin : Plugin() {
     fun removeDeck(call: PluginCall) {
         val id = call.getString("deckId") ?: return call.reject("deckId is missing")
         DeckStore.remove(context, id)
-        context.getSharedPreferences(SessionService.PREFS_RESUME, android.content.Context.MODE_PRIVATE).edit().remove(id).apply()
+        // The place in order, and every shuffled order's place.
+        val prefs = context.getSharedPreferences(SessionService.PREFS_RESUME, android.content.Context.MODE_PRIVATE)
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it == id || it.startsWith("$id#") }.forEach { edit.remove(it) }
+        edit.apply()
         call.resolve()
     }
 
@@ -218,18 +224,22 @@ class NativePlaybackPlugin : Plugin() {
             CardSpec(c.optString("front"), c.optString("back"), strings("frontAudio"), strings("backAudio"))
         }
         val s = call.getObject("settings") ?: error("settings is missing")
+        val stats = call.getObject("stats")
         fun voice(prefix: String) = SessionSpec.Voice(
             lang = s.optString("${prefix}Lang").ifBlank { null },
             voiceName = s.optString("${prefix}VoiceURI").ifBlank { null },
             rate = s.optDouble("${prefix}TtsRate", 1.0).toFloat(),
             pitch = s.optDouble("${prefix}Pitch", 1.0).toFloat(),
         )
+        val deckId = call.getString("deckId") ?: error("deckId is missing")
         return SessionSpec(
-            deckId = call.getString("deckId") ?: error("deckId is missing"),
+            deckId = deckId,
             deckName = call.getString("deckName") ?: "Language Listen",
+            tile = call.getString("tile") ?: "",
             cards = cards,
             startIndex = call.getInt("startIndex") ?: 0,
             saveProgress = call.getBoolean("saveProgress") ?: false,
+            resumeKey = call.getString("resumeKey")?.ifBlank { null } ?: deckId,
             targetFirst = s.optString("direction") != "native-to-target",
             speakAnswer = s.optString("direction") != "target-only",
             thinkingMs = s.optLong("thinkingMs"),
@@ -240,6 +250,11 @@ class NativePlaybackPlugin : Plugin() {
             deckAudioRate = s.optDouble("deckAudioRate", 1.0).toFloat(),
             target = voice("target"),
             native = voice("native"),
+            heard = stats?.optInt("heard") ?: 0,
+            replayed = stats?.optInt("replayed") ?: 0,
+            listenedMs = stats?.optLong("listenedMs") ?: 0,
+            sleepMs = call.getLong("sleepMs") ?: 0,
+            sleepFade = call.getBoolean("sleepFade") ?: true,
         )
     }
 
@@ -258,6 +273,19 @@ class NativePlaybackPlugin : Plugin() {
     @PluginMethod
     fun stop(call: PluginCall) {
         SessionService.stop(context)
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun replay(call: PluginCall) {
+        SessionService.replay(context)
+        call.resolve()
+    }
+
+    /** `{ms, fade}`: playing time until the session ends after the card then playing; 0 turns it off. */
+    @PluginMethod
+    fun setSleepTimer(call: PluginCall) {
+        SessionService.sleep(context, call.getLong("ms") ?: 0, call.getBoolean("fade") ?: true)
         call.resolve()
     }
 

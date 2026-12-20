@@ -2,36 +2,46 @@ import { AudioPlayer, playSegment } from '../audio/player.js';
 import { pauseSpeech, resumeSpeech, cancelSpeech } from '../audio/tts.js';
 import { createPausableDelay } from './scheduler.js';
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from './progress.js';
+import { newSeed, resumeKey, seededShuffle } from './shuffle.js';
 
-function shuffle(array) {
-  const result = [...array];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
+// The sleep timer's fade: over its last FADE_MS the volume falls to FADE_FLOOR,
+// and the card that is playing when it runs out finishes at that volume.
+export const FADE_MS = 20_000;
+export const FADE_FLOOR = 0.25;
 
+// options.stats: counts carried over when a session is restarted with new
+// settings mid-listen (Tuning), so "this session" keeps counting.
+// options.sleep: {ms, fade} to start with a sleep timer already set.
 export class SessionManager extends EventTarget {
-  constructor(cards, settings, media, deckHash) {
+  constructor(cards, settings, media, deckHash, { stats = null, sleep = null } = {}) {
     super();
     this.settings = settings;
+    if (settings.order === 'random' && !settings.shuffleSeed) settings.shuffleSeed = newSeed();
     this.media = media;
     this.deckHash = deckHash;
+    this.resumeKey = resumeKey(deckHash, settings);
     this.player = new AudioPlayer(settings.deckAudioRate ?? 1);
-    // The queue *is* the order everything shows/plays in — for Random order
-    // it's shuffled once here, at session start, and both the main view and
-    // Browse then share that same fixed order for the rest of the session
-    // (rather than Browse showing the deck's original order while playback
-    // jumps around it unpredictably).
+    // The queue *is* the order everything shows/plays in — a shuffled deck's
+    // order comes from its saved seed, so the player and the transcript share
+    // it, and so does the next session.
     this.queue = this._buildQueue(cards);
     this.index = this._resolveStartIndex();
     this.status = 'idle'; // idle | running | paused | stopped | finished
+    // Why it ended: 'end' (End pressed), 'finished' (deck done) or 'sleep' (the sleep timer).
+    this.endReason = null;
     this._activeDelay = null;
     this._stopRequested = false;
     this._pendingJumpIndex = null;
     this._prefetched = new Set();
     this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
+    // This session's counts: cards heard to the end, replays, and time spent playing (not paused).
+    this.stats = { heard: stats?.heard ?? 0, replayed: stats?.replayed ?? 0, listenedMs: stats?.listenedMs ?? 0 };
+    this._runningSince = null;
+    // Sleep timer: running time left (paused time doesn't count), whether it has run out.
+    this._sleep = null; // {remainingMs, fade, armedAt, fired}
+    this._sleepTimeout = null;
+    this._fadeInterval = null;
+    if (sleep?.ms) this._sleep = { remainingMs: sleep.ms, fade: sleep.fade !== false, armedAt: null, fired: false };
   }
 
   // Position within `queue` — the single shared order both the main view
@@ -40,19 +50,21 @@ export class SessionManager extends EventTarget {
     return this.index;
   }
 
-  // Resume position is only meaningful for Sequential order (Random
-  // reshuffles fresh every session, so a saved position wouldn't line up
-  // with the new shuffle) and is stored as a plain queue index, which for
-  // Sequential order is the same thing as a position in the deck itself.
+  // The saved place is a queue index, kept per order (see shuffle.js's resumeKey).
   _resolveStartIndex() {
-    if (this.settings.order !== 'sequential' || !this.deckHash) return 0;
-    const saved = loadResumeCardIndex(this.deckHash);
+    if (typeof this.settings.startIndex === 'number') {
+      const i = this.settings.startIndex;
+      delete this.settings.startIndex;
+      return i >= 0 && i < this.queue.length ? i : 0;
+    }
+    if (!this.resumeKey) return 0;
+    const saved = loadResumeCardIndex(this.resumeKey);
     if (saved === null) return 0;
     return saved >= 0 && saved < this.queue.length ? saved : 0;
   }
 
   _buildQueue(cards) {
-    return this.settings.order === 'random' ? shuffle(cards) : cards;
+    return this.settings.order === 'random' ? seededShuffle(cards, this.settings.shuffleSeed) : cards;
   }
 
   _sides(card) {
@@ -97,7 +109,8 @@ export class SessionManager extends EventTarget {
   // propagate out of the run loop.
   async _playSafely(segment) {
     try {
-      await playSegment(this.player, segment);
+      this.player.audioEl.volume = this._volume();
+      await playSegment(this.player, { ...segment, volume: this._volume() });
     } catch (err) {
       console.warn('Language Listen: failed to play a card, skipping.', err);
     }
@@ -130,7 +143,83 @@ export class SessionManager extends EventTarget {
       phase: this._phase,
       promptText: sides?.prompt.text ?? '',
       answerText: sides?.answer.text ?? '',
+      stats: this.sessionStats(),
+      sleep: this.sleepState(),
+      endReason: this.endReason,
     };
+  }
+
+  // ---- this session's counts ----
+
+  sessionStats() {
+    const live = this._runningSince === null ? 0 : performance.now() - this._runningSince;
+    return { heard: this.stats.heard, replayed: this.stats.replayed, listenedMs: Math.round(this.stats.listenedMs + live) };
+  }
+
+  _setRunning(running) {
+    if (running && this._runningSince === null) this._runningSince = performance.now();
+    if (!running && this._runningSince !== null) {
+      this.stats.listenedMs += performance.now() - this._runningSince;
+      this._runningSince = null;
+    }
+    if (running) this._armSleep();
+    else this._disarmSleep();
+  }
+
+  // ---- sleep timer: counts playing time only; when it runs out, the card playing finishes and the session ends ----
+
+  // {remainingMs, fade, fired}, or null when there is no timer.
+  sleepState() {
+    if (!this._sleep) return null;
+    const s = this._sleep;
+    const live = s.armedAt === null ? 0 : performance.now() - s.armedAt;
+    return { remainingMs: Math.max(0, Math.round(s.remainingMs - live)), fade: s.fade, fired: s.fired };
+  }
+
+  // ms: null (or 0) turns it off.
+  setSleepTimer(ms, { fade = true } = {}) {
+    this._disarmSleep();
+    this._sleep = ms ? { remainingMs: ms, fade, armedAt: null, fired: false } : null;
+    if (this.status === 'running') this._armSleep();
+    this._applyVolume();
+    this._emitProgress();
+  }
+
+  _armSleep() {
+    const s = this._sleep;
+    if (!s || s.fired || s.armedAt !== null) return;
+    s.armedAt = performance.now();
+    this._sleepTimeout = setTimeout(() => {
+      this._disarmSleep();
+      s.remainingMs = 0;
+      s.fired = true;
+      this._applyVolume();
+      this._emitProgress();
+    }, s.remainingMs);
+    if (s.fade) this._fadeInterval = setInterval(() => this._applyVolume(), 500);
+  }
+
+  _disarmSleep() {
+    const s = this._sleep;
+    clearTimeout(this._sleepTimeout);
+    clearInterval(this._fadeInterval);
+    this._sleepTimeout = null;
+    this._fadeInterval = null;
+    if (s && s.armedAt !== null) {
+      s.remainingMs = Math.max(0, s.remainingMs - (performance.now() - s.armedAt));
+      s.armedAt = null;
+    }
+  }
+
+  _volume() {
+    const sleep = this.sleepState();
+    if (!sleep?.fade || sleep.remainingMs >= FADE_MS) return 1;
+    return FADE_FLOOR + (1 - FADE_FLOOR) * (sleep.remainingMs / FADE_MS);
+  }
+
+  // Deck audio follows the fade as it plays; speech takes its volume when each sentence starts.
+  _applyVolume() {
+    this.player.audioEl.volume = this._volume();
   }
 
   // phase, when given, marks a transition (e.g. prompt -> answer becoming
@@ -145,6 +234,7 @@ export class SessionManager extends EventTarget {
     if (this.status === 'running') return;
     this.status = 'running';
     this._stopRequested = false;
+    this._setRunning(true);
     this._emitProgress();
     try {
       await this._runLoop();
@@ -218,11 +308,27 @@ export class SessionManager extends EventTarget {
       if (this._shouldRestartIteration()) continue;
 
       this.index += 1;
+      this.stats.heard += 1;
       this._saveProgress();
+      if (this._sleep?.fired) {
+        this._stopRequested = true;
+        this.endReason = 'sleep';
+      }
     }
     this.status = this._stopRequested ? 'stopped' : 'finished';
-    if (this.status === 'finished') clearResumeCardIndex(this.deckHash);
+    if (this.status === 'finished') {
+      this.endReason = 'finished';
+      clearResumeCardIndex(this.resumeKey);
+    }
+    this._setRunning(false);
     this._emitProgress();
+  }
+
+  // Hear the card again from its start.
+  replay() {
+    if (this.status !== 'running' && this.status !== 'paused') return;
+    this.stats.replayed += 1;
+    this.jumpToCard(this.index);
   }
 
   // Jump straight to a specific position in `queue` without ending the
@@ -239,7 +345,10 @@ export class SessionManager extends EventTarget {
     // interrupts above reject unconditionally), so it'll immediately start
     // playing the new card — reflect that in status rather than leaving it
     // stuck on "paused" while audio is actually playing again.
-    if (this.status === 'paused') this.status = 'running';
+    if (this.status === 'paused') {
+      this.status = 'running';
+      this._setRunning(true);
+    }
   }
 
   // Checked after every await in the run loop: true means "abandon the rest
@@ -258,8 +367,8 @@ export class SessionManager extends EventTarget {
   }
 
   _saveProgress() {
-    if (this.settings.order !== 'sequential' || !this.deckHash) return;
-    saveResumeCardIndex(this.deckHash, this.currentCardIndex);
+    if (!this.resumeKey) return;
+    saveResumeCardIndex(this.resumeKey, this.currentCardIndex);
   }
 
   _wait(ms) {
@@ -286,6 +395,7 @@ export class SessionManager extends EventTarget {
   pause() {
     if (this.status !== 'running') return;
     this.status = 'paused';
+    this._setRunning(false);
     this.player.pause();
     pauseSpeech();
     this._activeDelay?.pause();
@@ -295,6 +405,7 @@ export class SessionManager extends EventTarget {
   resume() {
     if (this.status !== 'paused') return;
     this.status = 'running';
+    this._setRunning(true);
     this.player.resume().catch(() => {});
     resumeSpeech();
     this._activeDelay?.resume();
@@ -303,7 +414,9 @@ export class SessionManager extends EventTarget {
 
   stop() {
     this._stopRequested = true;
+    this.endReason ??= 'end';
     this.status = 'stopped';
+    this._setRunning(false);
     this.player.stop();
     cancelSpeech();
     this._activeDelay?.cancel();
