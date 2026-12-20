@@ -83,6 +83,12 @@ export class NativeSessionManager extends SessionManager {
     if (status === 'stopped' || status === 'finished') this._detach();
   }
 
+  // The next startSession replaces what the service plays; stopping it first
+  // would only flash the notification away and back.
+  detach() {
+    this._detach();
+  }
+
   _detach() {
     this._listener?.remove();
     this._listener = null;

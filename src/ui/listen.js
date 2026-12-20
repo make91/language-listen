@@ -1,0 +1,232 @@
+// Listen: the player. The card, where in the card we are, and the three
+// controls the thumb also finds on the lock screen, in the same order:
+// Replay · Pause · Next. End is in the top bar, away from them, and isn't red,
+// because ending never loses your place. No position in the whole deck here
+// (decided 2026-12-17): this session's cards and minutes instead.
+import { icon } from './icons.js';
+import { escapeHtml } from './escapeHtml.js';
+import { readingLine, readingVisible, isRevealed } from './reading.js';
+import { openSheet } from './sheet.js';
+import { openTranscript } from './transcript.js';
+import { loadPreferences, savePreferences } from './preferences.js';
+import { isNative } from '../native/playback.js';
+
+export const SLEEP_CHOICES = [15, 30, 45, 60, 90];
+
+export function minutes(ms) {
+  return Math.max(0, Math.round(ms / 60_000));
+}
+
+// "This session: 18 cards · 9 min"
+export function sessionLine(stats) {
+  const n = stats.heard;
+  return `${n} card${n === 1 ? '' : 's'} · ${minutes(stats.listenedMs)} min`;
+}
+
+function sleepText(sleep) {
+  if (!sleep) return '';
+  if (sleep.fired) return 'Stopping after this card';
+  return `Stops in ${Math.max(1, Math.ceil(sleep.remainingMs / 60_000))} min`;
+}
+
+const PAUSE_REASONS = {
+  headphones: 'headphones disconnected',
+  call: 'a call or another app',
+  audio: 'another app is playing',
+};
+
+// The phases of one card, in words; Think and Pause only when they last.
+function phases(settings) {
+  const list = [['prompt', 'Sentence']];
+  if (settings.thinkingMs > 0) list.push(['think', 'Think']);
+  list.push(['answer', settings.direction === 'target-only' ? 'Shown' : 'Answer']);
+  if (settings.pauseMs > 0) list.push(['rest', 'Pause']);
+  return list;
+}
+
+function rail(settings, phase) {
+  const list = phases(settings);
+  const at = list.findIndex(([key]) => key === phase);
+  return list
+    .map(([key, label], i) => {
+      const current = i === at;
+      const done = at >= 0 && i < at;
+      const line = current ? 'border-t-[5px] border-ink' : done ? 'border-t-4 border-ink2' : 'border-t-4 border-line';
+      const dotted = key === 'think' && !current ? 'border-dotted' : '';
+      return `<div class="flex-1 pt-1.5 ${line} ${dotted}">
+        <span class="text-xs ${current ? 'font-bold text-ink' : 'font-semibold muted'}">${label}${current ? ' ●' : ''}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+// session: a SessionManager (or the native one). deck: {name, tile}.
+// onDecks(): back to Decks, the session keeps playing. onTuning(): open Tuning.
+// onEnded(session): the session is over (End, the deck's end, the sleep timer).
+export function renderListen(container, { session, deck, onDecks, onTuning, onEnded }) {
+  container.innerHTML = `
+    <div class="flex flex-col min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] pb-44">
+      <div class="flex items-center gap-2 pt-1">
+        <button data-role="to-decks" class="flex items-center gap-1 min-h-12 min-w-0 flex-1 text-left font-display text-xl" aria-label="Decks: ${escapeHtml(deck.name)}">
+          <span class="truncate">${escapeHtml(deck.name)}</span>${icon('down', 'w-6 h-6 shrink-0')}
+        </button>
+        <button data-role="timer" class="icon-btn w-auto min-w-12 px-2 gap-1 font-bold" aria-label="Sleep timer">${icon('timer', 'w-6 h-6')}<span data-role="timer-min"></span></button>
+        <button data-role="end" class="btn btn-o btn-sm">End</button>
+        <button data-role="tuning" class="icon-btn" aria-label="Tuning">${icon('tune', 'w-6 h-6')}</button>
+      </div>
+
+      <div class="mt-3 flex items-baseline justify-between gap-3 text-sm">
+        <p><span class="muted">This session:</span> <span data-role="counts" class="font-semibold"></span></p>
+        <p data-role="status" class="font-semibold"></p>
+      </div>
+      <div data-role="rail" class="mt-2 flex gap-1.5" aria-hidden="true"></div>
+
+      <div data-role="paused-note" class="hidden mt-4 flex gap-3 rounded-xl bg-sea px-4 py-3" role="status">
+        ${icon('pause', 'w-5 h-5 shrink-0 mt-0.5')}
+        <div><p data-role="paused-title" class="font-semibold"></p>${
+          isNative ? '<p class="text-sm muted">Ends by itself after 10 minutes. Your place is saved.</p>' : ''
+        }</div>
+      </div>
+
+      <div class="mt-8 space-y-3" aria-live="polite">
+        <p data-role="card-text" class="card-text text-[28px] leading-tight font-semibold break-words"></p>
+        <p data-role="reading-prompt" class="card-text text-[17px] text-pet whitespace-pre-line"></p>
+        <p data-role="answer-text" class="card-text text-xl border-l-[3px] pl-3 break-words"></p>
+        <p data-role="reading-answer" class="card-text text-[17px] text-pet whitespace-pre-line"></p>
+      </div>
+      <p data-role="sleep-note" class="mt-6 text-sm font-semibold"></p>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 z-20 bg-bg/95 backdrop-blur border-t border-line pb-[var(--safe-bottom)]">
+      <div class="mx-auto max-w-lg px-4 pt-4 pb-2 flex items-center justify-between gap-4">
+        <button data-role="replay" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight">${icon('replay', 'w-7 h-7')}Replay</button>
+        <button data-role="pause-resume" class="grid place-items-center w-24 h-24 rounded-full bg-sig text-onsig text-xs font-bold shadow-[inset_0_-4px_0_rgba(0,0,0,0.15)]"></button>
+        <button data-role="next" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight disabled:opacity-40 disabled:border-dashed">${icon('next', 'w-7 h-7')}Next</button>
+      </div>
+      <button data-role="transcript" class="mx-auto mb-1 flex items-center gap-2 min-h-12 px-4 text-sm font-semibold">${icon('list', 'w-5 h-5')}Transcript</button>
+    </div>
+  `;
+
+  const $ = (role) => container.querySelector(`[data-role="${role}"]`);
+  const pauseBtn = $('pause-resume');
+  let ended = false;
+
+  function render(progress = session.currentProgress()) {
+    const { status, card, phase, promptText, answerText } = progress;
+    const stats = session.sessionStats();
+    $('counts').textContent = sessionLine(stats);
+    $('status').textContent = status === 'paused' ? 'Paused' : status === 'running' ? 'Playing' : status === 'idle' ? '' : 'Ended';
+    $('rail').innerHTML = rail(session.settings, phase);
+
+    $('card-text').textContent = card ? promptText || answerText || '(no text)' : '';
+    const revealed = isRevealed(phase);
+    const answer = $('answer-text');
+    if (card && revealed) {
+      answer.textContent = answerText;
+      answer.className = 'card-text text-xl border-l-[3px] border-ink pl-3 break-words';
+    } else {
+      answer.textContent = card ? (session.settings.direction === 'target-only' ? 'Shown after the pause' : 'Translation after the pause') : '';
+      answer.className = 'card-text text-base border-l-[3px] border-dotted border-line pl-3 muted';
+    }
+    const line = readingLine(session.settings);
+    const reading = card?.reading && readingVisible(session.settings, phase) ? card.reading : '';
+    $('reading-prompt').textContent = line === 'prompt' ? reading : '';
+    $('reading-answer').textContent = line === 'answer' ? reading : '';
+
+    const paused = status === 'paused';
+    pauseBtn.innerHTML = `${icon(paused ? 'play' : 'pause', 'w-10 h-10')}${paused ? 'Resume' : 'Pause'}`;
+    pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+    const note = $('paused-note');
+    note.classList.toggle('hidden', !paused);
+    if (paused) {
+      const reason = PAUSE_REASONS[session.pauseReason?.()];
+      $('paused-title').textContent = reason ? `Paused · ${reason}` : 'Paused';
+    }
+    const isLastCard = session.currentCardIndex >= session.queue.length - 1;
+    $('next').disabled = isLastCard;
+
+    const sleep = session.sleepState();
+    $('sleep-note').textContent = sleepText(sleep);
+    $('timer-min').textContent = sleep && !sleep.fired ? `${Math.max(1, Math.ceil(sleep.remainingMs / 60_000))}′` : '';
+
+    if ((status === 'stopped' || status === 'finished') && !ended) {
+      ended = true;
+      // Let this event finish before the screen changes under it.
+      setTimeout(() => onEnded(session), 0);
+    }
+  }
+
+  const onProgress = (event) => render(event.detail);
+  session.addEventListener('progress', onProgress);
+  // The minutes and the sleep timer move between events.
+  const tick = setInterval(() => {
+    if (container.isConnected) render();
+  }, 15_000);
+
+  pauseBtn.addEventListener('click', () => {
+    if (session.status === 'paused') session.resume();
+    else session.pause();
+  });
+  $('replay').addEventListener('click', () => session.replay());
+  // Skips the rest of the card (its repeat too) and moves to the next one.
+  $('next').addEventListener('click', () => session.jumpToCard(session.currentCardIndex + 1));
+  $('end').addEventListener('click', () => session.stop());
+  $('to-decks').addEventListener('click', onDecks);
+  $('tuning').addEventListener('click', onTuning);
+  $('timer').addEventListener('click', () => openSleepTimer(session));
+  $('transcript').addEventListener('click', () => openTranscript(session));
+
+  render();
+  return () => {
+    clearInterval(tick);
+    session.removeEventListener('progress', onProgress);
+  };
+}
+
+// The sleep timer: off at the start of every session, with the last length
+// one tap away (decided 2026-12-17). Its fade is a switch in Settings.
+export function openSleepTimer(session) {
+  openSheet(
+    (body, close) => {
+      const prefs = loadPreferences();
+      const last = prefs.sleepLastMinutes ?? 30;
+      const fade = prefs.sleepFade ?? true;
+      const sleep = session.sleepState();
+      const on = Boolean(sleep);
+      body.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="font-display text-2xl">Sleep timer</h2>
+              <p class="text-sm muted">${
+                on ? escapeHtml(sleepText(sleep)) + '.' : 'Listening stops once the time is up and the card playing has finished.'
+              } Paused time doesn't count.</p>
+            </div>
+            <button data-role="close" class="icon-btn shrink-0" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
+          </div>
+          ${
+            on
+              ? '<button data-role="off" class="btn btn-o w-full">Turn off</button>'
+              : `<button data-role="quick" class="btn w-full">${icon('timer', 'w-5 h-5')}Start · ${last} min</button>`
+          }
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Length">
+            ${SLEEP_CHOICES.map((m) => `<button class="chip" data-min="${m}" aria-pressed="false">${m} min</button>`).join('')}
+          </div>
+          <p class="text-sm muted">${fade ? 'The last card fades out.' : 'No fade at the end.'} Change it in Settings.</p>
+        </div>`;
+      const start = (m) => {
+        savePreferences({ sleepLastMinutes: m });
+        session.setSleepTimer(m * 60_000, { fade });
+        close();
+      };
+      body.querySelector('[data-role="quick"]')?.addEventListener('click', () => start(last));
+      body.querySelector('[data-role="off"]')?.addEventListener('click', () => {
+        session.setSleepTimer(null);
+        close();
+      });
+      body.querySelectorAll('[data-min]').forEach((b) => b.addEventListener('click', () => start(Number(b.dataset.min))));
+      body.querySelector('[data-role="close"]').addEventListener('click', close);
+    },
+    { label: 'Sleep timer' }
+  );
+}

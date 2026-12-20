@@ -1,71 +1,229 @@
+// Two screens and their sheets (the redesign of 2026-12-17, "Tuner's layout
+// with Episodes' look"): Decks, the home screen, and Listen, the player. Check
+// the sound, Tuning, Settings, the transcript and the end summary are sheets.
+//
+// A ready-made deck goes straight to Listen (its layout is known); your own
+// deck goes through Check the sound first, once. After that every deck
+// starts in one tap with the settings it had last time. Tuning during a
+// session restarts it at the card playing, with the counts and the sleep timer
+// carried over.
 import './style.css';
-import { renderUpload } from './ui/upload.js';
-import { renderFieldMapping } from './ui/fieldMapping.js';
-import { renderSettings } from './ui/settings.js';
-import { renderPlayer } from './ui/player.js';
-import { buildDeck } from './anki/parser.js';
+import { buildDeck, inspectApkg } from './anki/parser.js';
 import { SessionManager } from './session/manager.js';
 import { NativeSessionManager } from './session/nativeManager.js';
-import { isNative, syncResumePositions } from './native/playback.js';
+import { newSeed, resumeKey } from './session/shuffle.js';
+import { saveDeckSession, loadDeckSession } from './session/deckSessions.js';
+import { isNative, NativePlayback, readDeckBytes, syncResumePositions } from './native/playback.js';
 import { setBackHandler, startBackButton } from './ui/backButton.js';
-import { saveDeckSession } from './session/deckSessions.js';
+import { closeAllSheets, openSheet } from './ui/sheet.js';
+import { startTheme } from './ui/theme.js';
+import { renderDecks, closeDecks } from './ui/decks.js';
+import { renderListen } from './ui/listen.js';
+import { renderSettings, defaultSettings } from './ui/settings.js';
+import { openCheckSound } from './ui/checkSound.js';
+import { openAppSettings } from './ui/appSettings.js';
+import { openEndSummary } from './ui/endSummary.js';
+import { tileText } from './ui/tile.js';
 
 const app = document.getElementById('app');
 
-function showUpload() {
+// The session playing (or paused), with what it was built from:
+// {session, deck: {key, name, tile}, inspection, overrides, built, known}.
+let current = null;
+let leaveScreen = null;
+
+function clearScreen() {
+  leaveScreen?.();
+  leaveScreen = null;
+  closeDecks();
+  closeAllSheets();
+}
+
+const isLive = (session) => session.status === 'running' || session.status === 'paused' || session.status === 'idle';
+
+// A catalogue deck: its layout is known, so no Check the sound.
+const isKnown = (inspection) => Boolean(inspection.packId || inspection.packUrl);
+
+function showDecks() {
+  clearScreen();
   setBackHandler(null);
-  renderUpload(app, {
-    onDeckInspected: (inspection) => showFieldMapping(inspection),
-    // Resume: straight to the player with the mapping and settings last used.
-    onResume: (inspection, last) => showPlayer(buildDeck(inspection, last.overrides), last.settings, inspection, last.overrides),
+  window.scrollTo(0, 0);
+  renderDecks(app, {
+    active: current && isLive(current.session) ? { session: current.session, deck: current.deck } : null,
+    onOpen: openDeck,
+    onResume: (inspection, record) => startSession(inspection, record.overrides, { ...record.settings }),
+    onListen: showListen,
+    onSettings: openAppSettings,
   });
 }
 
-function showFieldMapping(inspection) {
-  setBackHandler(showUpload);
-  renderFieldMapping(app, {
-    inspection,
-    onBack: showUpload,
-    onConfirm: (overrides) => showSettings(buildDeck(inspection, overrides), inspection, overrides),
+function showListen() {
+  if (!current) return showDecks();
+  clearScreen();
+  setBackHandler(showDecks);
+  window.scrollTo(0, 0);
+  leaveScreen = renderListen(app, {
+    session: current.session,
+    deck: current.deck,
+    onDecks: showDecks,
+    onTuning: openTuning,
+    // The router watches every session for its end (see watchEnd).
+    onEnded: () => {},
   });
 }
 
-function showSettings(deck, inspection, overrides) {
-  setBackHandler(() => showFieldMapping(inspection));
-  renderSettings(app, {
-    deck,
-    languageHint: inspection.languageHint,
-    deckHash: inspection.deckHash,
-    onBack: () => showFieldMapping(inspection),
-    onStart: (settings) => {
-      saveDeckSession({
-        deckKey: inspection.deckId ?? inspection.deckHash,
-        packUrl: inspection.packUrl,
-        deckName: deck.name,
-        cardCount: deck.cards.length,
-        overrides,
-        settings,
-      });
-      showPlayer(deck, settings, inspection, overrides);
+// A deck opened for the first time.
+async function openDeck(inspection, { known }) {
+  const start = async (overrides) => {
+    const settings = await defaultSettings({ languageHint: inspection.languageHint, deckName: inspection.deckName });
+    startSession(inspection, overrides, settings);
+  };
+  if (known || isKnown(inspection)) {
+    start(new Map());
+    return;
+  }
+  showDecks();
+  openCheckSound(inspection, { onConfirm: start });
+}
+
+// options.stats, options.sleep: carried over from the session this one replaces (Tuning).
+// options.attach: the native service's state when it is already playing this deck.
+function startSession(inspection, overrides, settings, { stats = null, sleep = null, attach = null } = {}) {
+  if (current) {
+    current.stopWatching();
+    current.session.detach();
+  }
+  const built = buildDeck(inspection, overrides);
+  const deckKey = inspection.deckId ?? inspection.deckHash;
+  const deck = { key: deckKey, name: built.name, tile: tileText(settings.targetLang, built.name) };
+  const session =
+    isNative && inspection.deckId
+      ? new NativeSessionManager(built.cards, settings, inspection.deckHash, { deckId: inspection.deckId, deckName: built.name, tile: deck.tile, stats, sleep, attach })
+      : new SessionManager(built.cards, settings, built.media, inspection.deckHash, { stats, sleep });
+  // After the session is made: it gives a shuffled deck its seed, which is saved
+  // so the same order comes back next time, and uses up a one-off startIndex.
+  saveDeckSession({ deckKey, packUrl: inspection.packUrl, deckName: built.name, cardCount: built.cards.length, overrides, settings: session.settings });
+  current = { session, deck, inspection, overrides, built, known: isKnown(inspection), stopWatching: watchEnd(session) };
+  if (attach) {
+    showDecks();
+    return;
+  }
+  showListen();
+  session.start();
+}
+
+// The end of a session, whichever screen is showing.
+function watchEnd(session) {
+  let done = false;
+  const onProgress = () => {
+    if (done || isLive(session)) return;
+    done = true;
+    session.removeEventListener('progress', onProgress);
+    // Let this event finish before the screen changes under it.
+    setTimeout(() => ended(session), 0);
+  };
+  session.addEventListener('progress', onProgress);
+  return () => {
+    done = true;
+    session.removeEventListener('progress', onProgress);
+  };
+}
+
+function ended(session) {
+  if (!current || current.session !== session) return;
+  const { inspection, overrides, deck } = current;
+  current = null;
+  showDecks();
+  // After the 10-minute pause limit the session just closes; Decks offers Resume.
+  if (session.endReason === 'pause-limit') return;
+  openEndSummary(session, deck, {
+    onKeepGoing: () => {
+      const settings = { ...session.settings };
+      if (session.endReason === 'finished') {
+        // The whole deck heard: from the top, and a shuffled deck in a new order.
+        if (settings.order === 'random') settings.shuffleSeed = newSeed();
+        settings.startIndex = 0;
+      }
+      startSession(inspection, overrides, settings);
     },
   });
 }
 
-function showPlayer(deck, settings, inspection, overrides) {
-  // In the Android app the native player runs the session (it keeps going
-  // with the screen off); in a browser, the page's own run loop does.
-  const session =
-    isNative && inspection.deckId
-      ? new NativeSessionManager(deck.cards, settings, inspection.deckHash, { deckId: inspection.deckId, deckName: deck.name })
-      : new SessionManager(deck.cards, settings, deck.media, inspection.deckHash);
-  renderPlayer(app, {
-    session,
-    credit: deck.description,
-    onExit: () => showSettings(deck, inspection, overrides),
-  });
-  session.start();
+// Tuning: a sheet over Listen. Done restarts the session at the card playing
+// with the new settings, so changes apply from the next card.
+function openTuning() {
+  if (!current) return;
+  const { session, inspection, built, known } = current;
+  openSheet(
+    (body, close) => {
+      renderSettings(body, {
+        deck: built,
+        languageHint: inspection.languageHint,
+        deckHash: inspection.deckHash,
+        current: session.settings,
+        doneLabel: 'Done',
+        onBack: close,
+        onCheckSound: known
+          ? null
+          : () =>
+              openCheckSound(inspection, {
+                confirmLabel: 'Done',
+                onConfirm: (overrides) => {
+                  close();
+                  restart({ ...session.settings }, overrides);
+                },
+              }),
+        onStart: (settings) => {
+          close();
+          restart(settings, current.overrides);
+        },
+      });
+    },
+    { full: true, label: 'Tuning' }
+  );
 }
 
-if (isNative) syncResumePositions().finally(showUpload);
-else showUpload();
-startBackButton();
+function restart(settings, overrides) {
+  if (!current) return;
+  const { session, inspection } = current;
+  // The same order: carry on at the card playing. Another order has its own saved place.
+  if (settings.startIndex === undefined && resumeKey(inspection.deckHash, settings) === session.resumeKey) {
+    settings.startIndex = session.currentCardIndex;
+  }
+  const sleep = session.sleepState();
+  startSession(inspection, overrides, settings, {
+    stats: session.sessionStats(),
+    sleep: sleep && !sleep.fired ? { ms: sleep.remainingMs, fade: sleep.fade } : null,
+  });
+}
+
+// The app opened again while its service still plays (it was swiped away):
+// Decks with Now playing, attached to that session.
+async function attachToService() {
+  const state = await NativePlayback.getState().catch(() => null);
+  if (!state || !state.deckId || (state.status !== 'running' && state.status !== 'paused')) return false;
+  const record = loadDeckSession(state.deckId);
+  if (!record) return false;
+  try {
+    const inspection = await inspectApkg(await readDeckBytes(state.deckId));
+    inspection.deckId = state.deckId;
+    if (record.packUrl) inspection.packUrl = record.packUrl;
+    startSession(inspection, record.overrides, { ...record.settings }, { attach: state });
+    return true;
+  } catch (err) {
+    console.warn('Language Listen: could not attach to the session playing.', err);
+    return false;
+  }
+}
+
+async function boot() {
+  startTheme();
+  startBackButton();
+  if (isNative) {
+    await syncResumePositions().catch(() => {});
+    if (await attachToService()) return;
+  }
+  showDecks();
+}
+
+boot();

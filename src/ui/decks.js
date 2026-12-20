@@ -1,0 +1,598 @@
+// Decks: the home screen. People open the app to start or continue listening,
+// so Resume (or Now playing, while a session runs) is docked at the bottom in
+// thumb reach and goes straight to playing. Above it: your decks, more
+// languages from the catalogue (DECK-CATALOGUE.md) and your own .apkg file.
+// With no decks yet the screen is the language picker. A downloaded catalogue
+// deck is listed once, under your decks.
+import { App } from '@capacitor/app';
+import { inspectApkg } from '../anki/parser.js';
+import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
+import { escapeHtml } from './escapeHtml.js';
+import { icon } from './icons.js';
+import { openSheet } from './sheet.js';
+import { tileText, tileHtml, languageLabel } from './tile.js';
+import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
+import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
+import { loadDeckSessions, clearDeckSession, moveDeckSession } from '../session/deckSessions.js';
+import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
+import { resumeKey } from '../session/shuffle.js';
+import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
+
+const APKG_PICKER_OPTIONS = {
+  types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
+};
+
+// Only one Decks screen is alive at a time; a new render drops the old one's listeners.
+let teardown = null;
+export function closeDecks() {
+  teardown?.();
+}
+
+// Where a saved session continues: "card 241" in order, "shuffled · card 12" shuffled.
+function whereText(record, cardCount) {
+  const key = resumeKey(record.deckKey, record.settings);
+  const index = loadResumeCardIndex(key);
+  const card = typeof index === 'number' && index > 0 && index < (cardCount ?? Infinity) ? `card ${index + 1}` : 'from the start';
+  return record.settings.order === 'random' ? `shuffled · ${card}` : card;
+}
+
+function cardsText(n) {
+  return typeof n === 'number' ? `${n.toLocaleString('en-US')} card${n === 1 ? '' : 's'}` : '';
+}
+
+// options:
+//   active: {session, deck} while a session runs (Now playing), else null.
+//   onOpen(inspection, {known}): a deck to play for the first time; known: a
+//     catalogue deck, whose layout is known (no Check the sound).
+//   onResume(inspection, record): straight to Listen with the deck's own settings.
+//   onListen(): back to the running session.
+//   onSettings(): the Settings sheet.
+export async function renderDecks(container, options) {
+  teardown?.();
+  const { active, onOpen, onResume, onListen, onSettings } = options;
+  let alive = true;
+  const stops = [];
+  teardown = () => {
+    alive = false;
+    stops.forEach((stop) => stop());
+    teardown = null;
+  };
+
+  // In the Android app, your decks are the app's own stored copies (see
+  // android/.../DeckStore.kt); in a browser, remembered file handles.
+  let savedDecks = [];
+  try {
+    savedDecks = isNative
+      ? (await NativePlayback.listDecks()).decks.map((d) => ({ deckHash: d.deckId, name: d.name, cardCount: d.cardCount, packId: d.packId }))
+      : await listSavedDecks();
+  } catch (err) {
+    console.warn('Language Listen: failed to read remembered decks.', err);
+  }
+  if (!alive) return;
+
+  let index = loadCachedIndex();
+  let availability = { ready: [], installable: [] };
+  let voicesKnown = false;
+  let fetchState = 'loading'; // 'loading' | 'ok' | 'failed'
+  let status = '';
+
+  // A session can be resumed only while its deck can still be opened without
+  // a picker: one of your stored decks, or on the website a ready-made deck,
+  // fetched again from its address (the browser's cache usually answers).
+  const openable = (record) =>
+    savedDecks.find((d) => d.deckHash === record.deckKey) ?? (!isNative && record.packUrl ? { deckHash: record.deckKey, name: record.deckName, cardCount: record.cardCount, packUrl: record.packUrl } : null);
+
+  function model() {
+    const sessions = loadDeckSessions().filter(openable);
+    const sessionFor = (key) => sessions.find((s) => s.deckKey === key) ?? null;
+    const packs = index ? describePacks(index.packs, availability, isNative ? savedDecks.map((d) => ({ deckId: d.deckHash, packId: d.packId ?? null })) : []) : [];
+    const shownPacks = voicesKnown ? packs : packs.map((p) => ({ ...p, voice: 'ready' }));
+    const packFor = (deck) => shownPacks.find((p) => p.id === deck.packId || p.sha256 === deck.deckHash) ?? null;
+    // Your decks: stored ones, plus (website) ready-made decks you have played.
+    const mine = [...savedDecks];
+    if (!isNative) {
+      for (const s of sessions) if (s.packUrl && !mine.some((d) => d.deckHash === s.deckKey)) mine.push(openable(s));
+    }
+    const yours = mine.map((deck) => {
+      const record = sessionFor(deck.deckHash);
+      const pack = packFor(deck);
+      const lang = record?.settings.targetLang ?? pack?.lang ?? '';
+      return { deck, record, pack, lang };
+    });
+    const mineKeys = new Set(mine.map((d) => d.deckHash));
+    const more = shownPacks.filter((p) => (isNative ? p.local === 'none' : !mineKeys.has(p.sha256)));
+    return { sessions, yours, more, last: sessions[0] ?? null };
+  }
+
+  function deckRow({ deck, record, pack, lang }) {
+    const sub = [lang ? languageName(lang) : '', record ? whereText(record, deck.cardCount) : cardsText(deck.cardCount)].filter(Boolean).join(' · ');
+    const playing = active && active.deck.key === deck.deckHash;
+    return `
+      <div class="flex items-center gap-2" data-deck="${escapeHtml(deck.deckHash)}">
+        <button data-role="play-deck" class="row flex-1 min-w-0">
+          ${tileHtml(tileText(lang, deck.name), playing)}
+          <span class="min-w-0 flex-1">
+            <span class="block font-semibold truncate">${escapeHtml(deck.name)}</span>
+            <span class="block text-sm muted truncate">${escapeHtml(playing ? 'Playing now' : sub)}${pack?.local === 'outdated' ? ' · <b class="text-ink">update ready</b>' : ''}</span>
+          </span>
+          ${icon('play', 'w-6 h-6 shrink-0')}
+        </button>
+        <button data-role="deck-more" class="icon-btn shrink-0" aria-label="More for ${escapeHtml(deck.name)}">${icon('more', 'w-6 h-6')}</button>
+      </div>`;
+  }
+
+  function packRow(pack) {
+    const own = languageLabel(pack.lang) || pack.name;
+    const parts = [pack.cards ? `${pack.cards.toLocaleString('en-US')} sentences` : ''];
+    if (isNative && pack.bytes) parts.push(formatSize(pack.bytes));
+    if (pack.voice !== 'ready') parts.push(isNative ? 'voice to add' : 'no voice in this browser');
+    return `
+      <button data-role="pack" data-pack="${escapeHtml(pack.id)}" class="row">
+        ${tileHtml(tileText(pack.lang, pack.name))}
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold truncate">${escapeHtml(own)}</span>
+          <span class="block text-sm muted truncate">${escapeHtml(parts.filter(Boolean).join(' · '))}</span>
+        </span>
+        ${icon('chevron', 'w-6 h-6 shrink-0')}
+      </button>`;
+  }
+
+  function fileRow() {
+    const inner = `
+      ${tileHtml('+')}
+      <span class="min-w-0 flex-1">
+        <span class="block font-semibold">Open a deck file</span>
+        <span class="block text-sm muted">An .apkg exported from Anki</span>
+      </span>`;
+    if (isNative || isFileSystemAccessSupported) return `<button data-role="pick-file" class="row row-dashed">${inner}</button>`;
+    return `<label class="row row-dashed cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>`;
+  }
+
+  function dock(m) {
+    if (active) {
+      const p = active.session.currentProgress();
+      const paused = p.status === 'paused';
+      return `
+        <div class="flex items-center gap-3 rounded-2xl bg-ink text-bg p-3">
+          <button data-role="now-playing" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+            ${tileHtml(active.deck.tile, true)}
+            <span class="min-w-0">
+              <span class="block text-xs opacity-80 truncate">${paused ? 'Paused' : 'Now playing'} · ${escapeHtml(active.deck.name)}</span>
+              <span class="block card-text font-semibold truncate">${escapeHtml(p.promptText || active.deck.name)}</span>
+            </span>
+          </button>
+          <button data-role="now-toggle" class="grid place-items-center w-12 h-12 rounded-full bg-sig text-onsig shrink-0" aria-label="${paused ? 'Resume' : 'Pause'}">${icon(paused ? 'play' : 'pause', 'w-7 h-7')}</button>
+        </div>`;
+    }
+    const last = m.last;
+    if (!last) return '';
+    const deck = openable(last);
+    const lang = last.settings.targetLang;
+    const sub = [languageName(lang ?? ''), whereText(last, deck.cardCount ?? last.cardCount)].filter(Boolean).join(' · ');
+    return `
+      <button data-role="resume-last" class="w-full flex items-center gap-3 rounded-2xl bg-pet text-onpet p-3 text-left">
+        ${tileHtml(tileText(lang, deck.name ?? last.deckName), true)}
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs opacity-85">Resume</span>
+          <span class="block font-display text-lg truncate">${escapeHtml(deck.name ?? last.deckName)}</span>
+          <span class="block text-sm opacity-90 truncate">${escapeHtml(sub)}</span>
+        </span>
+        <span class="grid place-items-center w-14 h-14 rounded-full bg-sig text-onsig shrink-0">${icon('play', 'w-8 h-8')}</span>
+      </button>`;
+  }
+
+  function render() {
+    if (!alive || !container.isConnected) return;
+    const m = model();
+    const firstRun = !m.yours.length;
+    let note = '';
+    if (!index && fetchState === 'loading') note = 'Loading the list of languages…';
+    else if (!index && fetchState === 'failed') note = 'Connect to the internet to see the ready-made decks.';
+    const dockHtml = dock(m);
+    container.innerHTML = `
+      <div class="space-y-6 ${dockHtml ? 'pb-36' : 'pb-6'}">
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <h1 class="font-display text-xl">Language Listen</h1>
+          <button data-role="settings" class="icon-btn" aria-label="Settings">${icon('gear', 'w-6 h-6')}</button>
+        </div>
+
+        ${
+          firstRun
+            ? `<div>
+                <h2 class="font-display text-[28px] leading-tight">What do you want to hear?</h2>
+                <p class="mt-2 muted">Pick a language. Sentences play one after another, then their translation, so you can put the phone away.</p>
+              </div>`
+            : `<section class="space-y-2">
+                <h2 class="label">Your decks</h2>
+                ${m.yours.map(deckRow).join('')}
+              </section>`
+        }
+
+        <section class="space-y-2">
+          ${firstRun ? '' : '<h2 class="label">More languages</h2>'}
+          ${note ? `<p class="text-sm muted">${note}</p>` : ''}
+          ${m.more.map(packRow).join('')}
+          ${fileRow()}
+        </section>
+
+        <p data-role="status" class="text-sm font-semibold" role="status">${escapeHtml(status)}</p>
+        <p class="text-xs muted">Free, with no ads.${index?.attribution ? ` ${escapeHtml(index.attribution)}` : ''}</p>
+      </div>
+      ${
+        dockHtml
+          ? `<div class="fixed bottom-0 left-0 right-0 z-20 bg-bg/95 backdrop-blur border-t border-line pb-[var(--safe-bottom)]">
+              <div class="mx-auto max-w-lg px-4 py-3">${dockHtml}</div>
+            </div>`
+          : ''
+      }
+    `;
+    bind(m);
+  }
+
+  function setStatus(text) {
+    status = text;
+    const el = container.querySelector('[data-role="status"]');
+    if (el) el.textContent = text;
+  }
+
+  // ---- opening decks ----
+
+  // nativeDeckId: the app's stored copy this buffer was read from (Android only).
+  // packId: a catalogue deck's id, remembered with it so updates can be offered.
+  // beforeOpen: runs once the deck has parsed fine, before it opens (an update
+  // removes the old version there, so a failed update keeps it).
+  // packUrl: where a catalogue deck was downloaded from (website), so Resume can fetch it again.
+  // then(inspection): where the parsed deck goes.
+  async function readDeck(file, handle, nativeDeckId, { packId = null, beforeOpen = null, packUrl = null, then }) {
+    setStatus('Reading deck…');
+    try {
+      const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
+      const inspection = await inspectApkg(buffer);
+      if (!inspection.models.length) {
+        setStatus('No simple front/back cards were found in this deck.');
+        return;
+      }
+      setStatus('');
+      if (packUrl) inspection.packUrl = packUrl;
+      if (packId) inspection.packId = packId;
+      if (beforeOpen) {
+        await beforeOpen().catch((err) => console.warn('Language Listen: could not replace the older version.', err));
+      }
+      const cardCount = inspection.models.reduce((sum, model) => sum + model.noteCount, 0);
+      if (nativeDeckId) {
+        inspection.deckId = nativeDeckId;
+        const remembered = { deckId: nativeDeckId, name: inspection.deckName, cardCount };
+        if (packId) remembered.packId = packId;
+        NativePlayback.rememberDeck(remembered).catch((err) => console.warn('Language Listen: could not remember this deck for next time.', err));
+      }
+      if (handle) {
+        // Non-fatal if it fails — the session proceeds either way.
+        saveDeckHandle({ deckHash: inspection.deckHash, handle, name: inspection.deckName, cardCount }).catch((err) =>
+          console.warn('Language Listen: could not remember this deck for next time.', err)
+        );
+      }
+      teardown?.();
+      then(inspection);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to parse this deck.');
+    }
+  }
+
+  async function openStored(deck, then) {
+    setStatus('Opening…');
+    if (isNative) {
+      await readDeck(null, null, deck.deckHash, { packId: deck.packId ?? null, then });
+      return;
+    }
+    if (deck.packUrl) {
+      await fetchPack(deck.packUrl, then);
+      return;
+    }
+    try {
+      const permission = await deck.handle.requestPermission({ mode: 'read' });
+      if (permission !== 'granted') {
+        setStatus('Permission to read this file was not granted.');
+        return;
+      }
+      const file = await deck.handle.getFile();
+      await readDeck(file, deck.handle, null, { then });
+    } catch {
+      setStatus('Could not reopen this file. It may have been moved, renamed, or deleted.');
+    }
+  }
+
+  // The website keeps no copy: it fetches the deck each time, and the
+  // browser's cache usually answers (the file name carries the hash).
+  async function fetchPack(url, then) {
+    setStatus('Opening…');
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`The server answered ${response.status}`);
+      await readDeck(await response.blob(), null, null, { packUrl: url, then });
+    } catch {
+      setStatus('Could not download this deck. Check the connection and try again.');
+    }
+  }
+
+  // One tap: resume with the deck's own settings, or open it fresh.
+  function play(entry) {
+    const { deck, record, pack } = entry;
+    if (record) {
+      openStored(deck, (inspection) => onResume(inspection, record));
+      return;
+    }
+    const known = Boolean(pack || deck.packId || deck.packUrl);
+    openStored(deck, (inspection) => onOpen(inspection, { known }));
+  }
+
+  // ---- the catalogue ----
+
+  // replaces: the deck id of the older version, for an update; its saved
+  // session and place (in order or in its shuffle) move to the new copy.
+  // Resolves once the deck has opened, or failed to (see the status line).
+  async function download(pack, replaces = null) {
+    const { deckId } = await NativePlayback.downloadPack({ url: pack.url, sha256: pack.sha256 });
+    const record = replaces ? loadDeckSessions().find((s) => s.deckKey === replaces) : null;
+    await readDeck(null, null, deckId, {
+      packId: pack.id,
+      // Runs once the new copy has opened fine, so a failed update keeps the old deck.
+      beforeOpen: replaces
+        ? async () => {
+            const from = resumeKey(replaces, record?.settings ?? {});
+            const to = resumeKey(deckId, record?.settings ?? {});
+            const position = loadResumeCardIndex(from);
+            if (position !== null) saveResumeCardIndex(to, position);
+            clearResumeCardIndex(from);
+            moveDeckSession(replaces, deckId);
+            await NativePlayback.moveResumePosition({ from, to });
+            await NativePlayback.removeDeck({ deckId: replaces });
+          }
+        : null,
+      then: (inspection) => {
+        const moved = replaces ? loadDeckSessions().find((s) => s.deckKey === deckId) : null;
+        if (moved) onResume(inspection, moved);
+        else onOpen(inspection, { known: true });
+      },
+    });
+  }
+
+  function openLanguage(pack) {
+    openSheet(
+      (body, close) => {
+        let busy = false;
+        let error = '';
+        const language = languageName(pack.lang);
+        function draw() {
+          const voiceBlock =
+            pack.voice === 'ready'
+              ? ''
+              : `<div class="flex gap-3 rounded-xl border-2 border-dashed border-line p-3">
+                  ${icon('speaker', 'w-6 h-6 shrink-0')}
+                  <div class="space-y-2">
+                    <p class="font-semibold">${isNative ? `This phone has no ${escapeHtml(language)} voice yet` : `This browser has no ${escapeHtml(language)} voice`}</p>
+                    <p class="text-sm muted">${
+                      !isNative
+                        ? 'Chrome and Edge usually have one.'
+                        : pack.voice === 'installable'
+                          ? `Adding it takes a minute in Android's settings: download ${escapeHtml(language)} there, then come back.`
+                          : `Your speech engine has no ${escapeHtml(language)} voice. Google's Speech Services has many languages: install it from Play, then choose it under Text-to-speech output in Android's settings.`
+                    }</p>
+                    ${isNative ? `<button data-role="add-voice" class="btn btn-o btn-sm">${pack.voice === 'installable' ? `Add the ${escapeHtml(language)} voice` : 'Voice settings'}</button>` : ''}
+                  </div>
+                </div>`;
+          body.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex items-start gap-3">
+                ${tileHtml(tileText(pack.lang, pack.name), false, 'w-14 h-14 text-xl')}
+                <div class="min-w-0 flex-1">
+                  <h2 class="font-display text-2xl leading-tight">${escapeHtml(languageLabel(pack.lang) || pack.name)}</h2>
+                  ${pack.description ? `<p class="text-sm muted">${escapeHtml(pack.description)}</p>` : ''}
+                </div>
+                <button data-role="close" class="icon-btn shrink-0" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
+              </div>
+              <p class="text-sm muted">${pack.cards ? `${pack.cards.toLocaleString('en-US')} sentences, each with its English translation. ` : ''}${isNative ? 'Downloads once, then plays offline.' : ''}</p>
+              ${voiceBlock}
+              ${error ? `<p class="text-sm font-semibold text-err" role="alert">${escapeHtml(error)}</p>` : ''}
+              <button data-role="get" class="btn w-full" ${busy ? 'disabled' : ''}>${
+                busy ? 'Downloading…' : isNative ? `${icon('download', 'w-5 h-5')}Download${pack.bytes ? ` · ${formatSize(pack.bytes)}` : ''}` : `${icon('play', 'w-5 h-5')}Start listening`
+              }</button>
+              ${index?.attribution ? `<p class="text-xs muted">${escapeHtml(index.attribution)}</p>` : ''}
+            </div>`;
+          body.querySelector('[data-role="close"]').addEventListener('click', close);
+          body.querySelector('[data-role="add-voice"]')?.addEventListener('click', () =>
+            NativePlayback.installVoice().catch(() => {
+              error = "Open Android's Settings and search for Text-to-speech to add a voice.";
+              draw();
+            })
+          );
+          body.querySelector('[data-role="get"]').addEventListener('click', async () => {
+            if (!isNative) {
+              close();
+              fetchPack(pack.url, (inspection) => onOpen(inspection, { known: true }));
+              return;
+            }
+            busy = true;
+            error = '';
+            draw();
+            try {
+              await download(pack);
+              close();
+            } catch {
+              busy = false;
+              error = `Could not download ${pack.name}. Check the connection and try again.`;
+              draw();
+            }
+          });
+        }
+        draw();
+      },
+      { label: pack.name }
+    );
+  }
+
+  function openDeckMenu(entry) {
+    const { deck, pack } = entry;
+    openSheet(
+      (body, close) => {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-xl truncate">${escapeHtml(deck.name)}</h2>
+              <button data-role="close" class="icon-btn shrink-0" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
+            </div>
+            ${
+              isNative && pack?.local === 'outdated'
+                ? `<button data-role="update" class="btn w-full">${icon('download', 'w-5 h-5')}Update to the new version${pack.bytes ? ` · ${formatSize(pack.bytes)}` : ''}</button>
+                   <p class="text-sm muted">Your place is kept.</p>`
+                : ''
+            }
+            <button data-role="remove" class="btn btn-o w-full">Remove${isNative ? ' from this phone' : ''}</button>
+            <p data-role="menu-error" class="text-sm font-semibold text-err"></p>
+          </div>`;
+        body.querySelector('[data-role="close"]').addEventListener('click', close);
+        body.querySelector('[data-role="update"]')?.addEventListener('click', async (event) => {
+          event.currentTarget.disabled = true;
+          event.currentTarget.textContent = 'Downloading…';
+          try {
+            await download(pack, deck.deckHash);
+            close();
+          } catch {
+            body.querySelector('[data-role="menu-error"]').textContent = 'Could not download the update. Check the connection and try again.';
+          }
+        });
+        body.querySelector('[data-role="remove"]').addEventListener('click', async () => {
+          if (isNative) await NativePlayback.removeDeck({ deckId: deck.deckHash });
+          else if (!deck.packUrl) await removeSavedDeck(deck.deckHash);
+          clearDeckSession(deck.deckHash);
+          close();
+          renderDecks(container, options);
+        });
+      },
+      { label: deck.name }
+    );
+  }
+
+  function bind(m) {
+    const $ = (role) => container.querySelector(`[data-role="${role}"]`);
+    $('settings').addEventListener('click', onSettings);
+    container.querySelectorAll('[data-deck]').forEach((rowEl) => {
+      const entry = m.yours.find((e) => e.deck.deckHash === rowEl.dataset.deck);
+      rowEl.querySelector('[data-role="play-deck"]').addEventListener('click', () => {
+        if (active && active.deck.key === entry.deck.deckHash) onListen();
+        else play(entry);
+      });
+      rowEl.querySelector('[data-role="deck-more"]').addEventListener('click', () => openDeckMenu(entry));
+    });
+    container.querySelectorAll('[data-role="pack"]').forEach((btn) => {
+      btn.addEventListener('click', () => openLanguage(m.more.find((p) => p.id === btn.dataset.pack)));
+    });
+    $('resume-last')?.addEventListener('click', () => {
+      const entry = m.yours.find((e) => e.deck.deckHash === m.last.deckKey);
+      if (entry) play(entry);
+    });
+    $('now-playing')?.addEventListener('click', onListen);
+    $('now-toggle')?.addEventListener('click', () => {
+      const s = active.session;
+      if (s.status === 'paused') s.resume();
+      else s.pause();
+    });
+
+    if (isNative) {
+      $('pick-file').addEventListener('click', async () => {
+        let deckId;
+        try {
+          setStatus('Copying deck…');
+          ({ deckId } = await NativePlayback.importDeck());
+        } catch (err) {
+          setStatus(err?.code === 'CANCELLED' ? '' : 'Could not read the chosen file.');
+          return;
+        }
+        await readDeck(null, null, deckId, { then: (inspection) => onOpen(inspection, { known: false }) });
+      });
+    } else if (isFileSystemAccessSupported) {
+      $('pick-file').addEventListener('click', async () => {
+        let handle;
+        try {
+          [handle] = await window.showOpenFilePicker(APKG_PICKER_OPTIONS);
+        } catch (err) {
+          if (err?.name !== 'AbortError') setStatus('Failed to open the file picker.');
+          return;
+        }
+        const file = await handle.getFile();
+        await readDeck(file, handle, null, { then: (inspection) => onOpen(inspection, { known: false }) });
+      });
+    } else {
+      const input = $('file-input');
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (file) await readDeck(file, null, null, { then: (inspection) => onOpen(inspection, { known: false }) });
+      });
+    }
+  }
+
+  // Now playing follows the session.
+  if (active) {
+    const onProgress = () => {
+      const dockEl = container.querySelector('[data-role="now-playing"]');
+      if (!dockEl) return;
+      const p = active.session.currentProgress();
+      if (p.status === 'stopped' || p.status === 'finished') return;
+      const paused = p.status === 'paused';
+      dockEl.querySelector('.card-text').textContent = p.promptText || active.deck.name;
+      dockEl.querySelector('.text-xs').textContent = `${paused ? 'Paused' : 'Now playing'} · ${active.deck.name}`;
+      const toggle = container.querySelector('[data-role="now-toggle"]');
+      toggle.innerHTML = icon(paused ? 'play' : 'pause', 'w-7 h-7');
+      toggle.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+    };
+    active.session.addEventListener('progress', onProgress);
+    stops.push(() => active.session.removeEventListener('progress', onProgress));
+  }
+
+  async function refreshVoices() {
+    availability = await getVoiceAvailability();
+    voicesKnown = true;
+    render();
+  }
+
+  // A failed fetch (no connection at the moment) is retried a few times, and
+  // again whenever the app comes back to the front or the browser goes online,
+  // so turning the network on is enough to see the current list.
+  let retry = null;
+  let attempts = 0;
+  function loadIndex() {
+    clearTimeout(retry);
+    fetchIndex()
+      .then((fresh) => {
+        index = fresh;
+        fetchState = 'ok';
+      })
+      .catch((err) => {
+        console.warn('Language Listen: could not fetch the deck list.', err);
+        if (fetchState !== 'ok') fetchState = 'failed';
+        if (alive && ++attempts < 4) retry = setTimeout(loadIndex, 5000 * attempts);
+      })
+      .finally(render);
+  }
+  stops.push(() => clearTimeout(retry));
+
+  render();
+  refreshVoices();
+  loadIndex();
+
+  const onOnline = () => {
+    attempts = 0;
+    loadIndex();
+  };
+  if (isNative) {
+    // Back from the voice settings: the new voice should show without a restart.
+    const handle = App.addListener('resume', () => {
+      refreshVoices();
+      onOnline();
+    });
+    stops.push(() => handle.then((h) => h.remove()));
+  } else {
+    stops.push(onLanguagesChanged(() => refreshVoices()));
+  }
+  window.addEventListener('online', onOnline);
+  stops.push(() => window.removeEventListener('online', onOnline));
+}

@@ -101,190 +101,314 @@ function inferTargetLangCode(languages, hints) {
   return null;
 }
 
-export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack }) {
-  const prefs = loadPreferences();
-  // Only a deck with a shown field (romaji, pinyin, New words…) gets the setting for when they show.
-  const hasReadings = deck.cards.some((card) => card.reading);
-  const defaults = {
+
+// Which languages a deck plays in, before anyone has looked at a picker: a
+// language the user chose (for this deck, or last time for the same language)
+// wins over the deck's guess, as long as the engine still offers it.
+// keep: {target, native} chosen for this very deck, outranking everything.
+export function resolveLanguages(languages, { languageHint, deckName, prefs, keep = null }) {
+  const inferredTarget = inferTargetLangCode(languages, [languageHint, deckName]);
+  const targetMissing = Boolean(languageHint && !inferTargetLangCode(languages, [languageHint]));
+  const offered = (code) => code && languages.some((lang) => lang.code === code);
+  const savedTarget = 'targetLang' in prefs ? prefs.targetLang : null;
+  const targetLang = (offered(keep?.target) ? keep.target : null)
+    ?? (offered(savedTarget) && sameLanguage(savedTarget, inferredTarget) ? savedTarget : null)
+    ?? inferredTarget
+    ?? savedTarget
+    ?? '';
+  const nativeLang = (offered(keep?.native) ? keep.native : null)
+    ?? ('nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages));
+  return { targetLang, nativeLang, targetMissing };
+}
+
+// A voice of the language: the preferred one if it belongs to it, else the language's first.
+function pickVoice(languages, code, preferredURI) {
+  const voices = languages.find((lang) => lang.code === code)?.voices ?? [];
+  return voices.find((v) => v.voiceURI === preferredURI)?.voiceURI ?? voices[0]?.voiceURI;
+}
+
+// The remembered defaults, in the shape the session takes. Seconds in the
+// preferences, milliseconds in a session.
+function baseSettings(prefs) {
+  return {
     direction: prefs.direction ?? 'target-to-native',
     order: prefs.order ?? 'sequential',
-    thinkingSeconds: prefs.thinkingSeconds ?? 5,
-    pauseSeconds: prefs.pauseSeconds ?? 10,
+    thinkingMs: (prefs.thinkingSeconds ?? 5) * 1000,
+    pauseMs: (prefs.pauseSeconds ?? 10) * 1000,
     repeatTarget: prefs.repeatTarget ?? false,
-    repeatDelaySeconds: prefs.repeatDelaySeconds ?? 2,
+    repeatDelayMs: (prefs.repeatDelaySeconds ?? 2) * 1000,
     forceTts: prefs.forceTts ?? false,
     // Most beginners can't read the script yet, so the reading shows with the sentence unless they choose otherwise.
     readingDisplay: prefs.readingDisplay ?? 'with-sentence',
-    targetVoiceURI: prefs.targetVoiceURI ?? '',
-    nativeVoiceURI: prefs.nativeVoiceURI ?? '',
     deckAudioRate: prefs.deckAudioRate ?? 1,
     targetTtsRate: prefs.targetTtsRate ?? 1,
     nativeTtsRate: prefs.nativeTtsRate ?? 1,
     targetPitch: prefs.targetPitch ?? 1,
     nativePitch: prefs.nativePitch ?? 1,
   };
-  const selectedAttr = (value, expected) => (value === expected ? 'selected' : '');
+}
 
+// Settings for a deck opened for the first time: no form in front of Play,
+// so the defaults have to be good. A shuffled default gets its seed from the session.
+export async function defaultSettings({ languageHint, deckName }) {
+  const prefs = loadPreferences();
+  const languages = await getAvailableLanguages();
+  const { targetLang, nativeLang } = resolveLanguages(languages, { languageHint, deckName, prefs });
+  return {
+    ...baseSettings(prefs),
+    targetLang: targetLang || undefined,
+    nativeLang: nativeLang || undefined,
+    targetVoiceURI: pickVoice(languages, targetLang, prefs.targetVoiceURI),
+    nativeVoiceURI: pickVoice(languages, nativeLang, prefs.nativeVoiceURI),
+  };
+}
+
+// The rhythm of one card, drawn to scale: what you hear, and the gaps.
+function timeline(s) {
+  const block = (label, grow, cls) =>
+    `<div class="flex items-center justify-center overflow-hidden whitespace-nowrap rounded-md px-1 text-xs font-bold ${cls}" style="flex:${grow} 1 0;min-width:2.6rem">${label}</div>`;
+  // A gap's width follows its seconds, within limits, so a long pause can't squeeze the words out.
+  const gap = (seconds) => Math.min(3, Math.max(1.2, seconds / 3));
+  const parts = [
+    block('Sentence', 3.4, 'bg-ink text-bg'),
+    s.thinkingS > 0 ? block(`Think ${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink') : '',
+    s.direction === 'target-only' ? block('Shown', 3, 'bg-sea text-ink') : block('Translation', 3.8, 'bg-pet text-onpet'),
+    s.repeat ? block(`Again${s.repeatDelayS ? ` +${s.repeatDelayS} s` : ''}`, 3, 'bg-ink text-bg') : '',
+    s.pauseS > 0 ? block(`Pause ${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2') : '',
+  ];
+  return `<div class="flex gap-1 h-11" aria-hidden="true">${parts.join('')}</div>`;
+}
+
+function stepper(role, value, label) {
+  return `
+    <div class="flex items-center justify-between gap-3">
+      <span class="font-semibold">${label}</span>
+      <div class="stepper">
+        <button type="button" data-step="${role}" data-delta="-1" aria-label="${label}: less">−</button>
+        <output data-role="${role}-out">${value} s</output>
+        <button type="button" data-step="${role}" data-delta="1" aria-label="${label}: more">+</button>
+        <input type="hidden" data-role="${role}" value="${value}" />
+      </div>
+    </div>`;
+}
+
+function chips(role, options, selected) {
+  return `
+    <div class="flex flex-wrap gap-2" role="group" data-chips="${role}">
+      ${options.map(([value, label]) => `<button type="button" class="chip" data-value="${value}" aria-pressed="${value === selected}">${escapeHtml(label)}</button>`).join('')}
+      <input type="hidden" data-role="${role}" value="${selected}" />
+    </div>`;
+}
+
+function slider(role, label, min, max, value, suffix) {
+  return `
+    <label class="block">
+      <span class="flex justify-between text-sm"><span>${label}</span><span data-role="${role}-label" class="font-semibold">${Number(value).toFixed(2)}${suffix}</span></span>
+      <input data-role="${role}" type="range" min="${min}" max="${max}" step="0.05" value="${value}" class="w-full accent-[var(--c-pet)]" />
+    </label>`;
+}
+
+// A language's short name for the direction chips: "SV" for Swedish.
+function shortName(code, fallback) {
+  return code ? code.split('-')[0].toUpperCase() : fallback;
+}
+
+// Tuning: everything set once per deck, in a sheet over Listen (or before the
+// first play of a deck from your own file). The first section is the one people
+// adjust: the rhythm of one card. Languages and voices are one level down.
+//
+// current: this deck's settings when it has been played before (they win over
+// the remembered defaults). onStart(settings) on Done. onCheckSound: opens the
+// field layout (own decks). doneLabel: the Done button's text.
+export function renderSettings(container, { deck, languageHint, deckHash, onStart, onBack, current = null, onCheckSound = null, doneLabel = 'Start' }) {
+  const prefs = loadPreferences();
+  // Only a deck with a shown field (romaji, pinyin, New words…) gets the setting for when they show.
+  const hasReadings = deck.cards.some((card) => card.reading);
+  const base = current ?? baseSettings(prefs);
+  const defaults = {
+    direction: base.direction ?? 'target-to-native',
+    order: base.order ?? 'sequential',
+    thinkingSeconds: Math.round((base.thinkingMs ?? 5000) / 1000),
+    pauseSeconds: Math.round((base.pauseMs ?? 10000) / 1000),
+    repeatTarget: base.repeatTarget ?? false,
+    repeatDelaySeconds: Math.round((base.repeatDelayMs ?? 2000) / 1000),
+    forceTts: base.forceTts ?? false,
+    readingDisplay: base.readingDisplay ?? 'with-sentence',
+    targetVoiceURI: current?.targetVoiceURI ?? prefs.targetVoiceURI ?? '',
+    nativeVoiceURI: current?.nativeVoiceURI ?? prefs.nativeVoiceURI ?? '',
+    deckAudioRate: base.deckAudioRate ?? 1,
+    targetTtsRate: base.targetTtsRate ?? 1,
+    nativeTtsRate: base.nativeTtsRate ?? 1,
+    targetPitch: base.targetPitch ?? 1,
+    nativePitch: base.nativePitch ?? 1,
+  };
+  let shuffleSeed = base.order === 'random' ? base.shuffleSeed : undefined;
+  let reshuffle = false;
+  let startOver = false;
+  const hasDeckAudio = deck.cards.some((card) => card.frontAudio?.length || card.backAudio?.length);
   const resumeCardIndex = loadResumeCardIndex(deckHash);
-  const hasResumePoint = typeof resumeCardIndex === 'number' && resumeCardIndex > 0;
+  const hasResumePoint = !current && typeof resumeCardIndex === 'number' && resumeCardIndex > 0;
+  const T = shortName(current?.targetLang ?? prefs.targetLang ?? languageHint, 'Target');
+  const N = shortName(current?.nativeLang ?? prefs.nativeLang, 'Native');
 
   container.innerHTML = `
-    <div class="space-y-6">
-      <button data-role="back" class="text-sm text-slate-400 hover:text-slate-200">&larr; Back</button>
-      <div>
-        <h2 class="text-xl font-semibold">${escapeHtml(deck.name)}</h2>
-        <p class="text-sm text-slate-400">${deck.cards.length} card${deck.cards.length === 1 ? '' : 's'}</p>
+    <div class="space-y-6 pb-2">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          ${onBack ? '<button data-role="back" class="icon-btn shrink-0" aria-label="Back">←</button>' : ''}
+          <div class="min-w-0">
+            <h2 class="font-display text-2xl">Tuning</h2>
+            <p class="text-sm muted truncate">${escapeHtml(deck.name)} · ${deck.cards.length.toLocaleString('en-US')} card${deck.cards.length === 1 ? '' : 's'}</p>
+          </div>
+        </div>
+        <button data-role="start" class="btn btn-sm shrink-0">${escapeHtml(doneLabel)}</button>
       </div>
 
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Direction</label>
-          <select data-role="direction" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-            <option value="target-to-native" ${selectedAttr(defaults.direction, 'target-to-native')}>Target language &rarr; Native language</option>
-            <option value="native-to-target" ${selectedAttr(defaults.direction, 'native-to-target')}>Native language &rarr; Target language</option>
-            <option value="target-only" ${selectedAttr(defaults.direction, 'target-only')}>Target language only (translation shown, not spoken)</option>
-          </select>
+      <section class="space-y-3">
+        <h3 class="label">Rhythm of one card</h3>
+        <div data-role="timeline"></div>
+        ${stepper('thinking', defaults.thinkingSeconds, 'Thinking time')}
+        ${stepper('pause', defaults.pauseSeconds, 'Pause after the answer')}
+        <label class="flex items-center justify-between gap-3">
+          <span class="font-semibold">Say the sentence again after the translation</span>
+          <input data-role="repeat-target" type="checkbox" class="switch" ${defaults.repeatTarget ? 'checked' : ''} />
+        </label>
+        <div data-role="repeat-delay-wrap" class="${defaults.repeatTarget ? '' : 'hidden'}">
+          ${stepper('repeat-delay', defaults.repeatDelaySeconds, 'Gap before it')}
         </div>
+      </section>
 
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Order</label>
-          <select data-role="order" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-            <option value="sequential" ${selectedAttr(defaults.order, 'sequential')}>Sequential</option>
-            <option value="random" ${selectedAttr(defaults.order, 'random')}>Random</option>
-          </select>
+      <section class="space-y-2">
+        <h3 class="label">Direction</h3>
+        ${chips('direction', [['target-to-native', `${T} → ${N}`], ['native-to-target', `${N} → ${T}`], ['target-only', `${T} only`]], defaults.direction)}
+        <p data-role="direction-note" class="text-sm muted"></p>
+      </section>
 
-          ${
-            hasResumePoint
-              ? `
-            <div data-role="resume-note" class="mt-2 rounded-lg bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-300 ${defaults.order === 'sequential' ? '' : 'hidden'}">
-              <p>You have saved progress at card ${resumeCardIndex + 1} of ${deck.cards.length}. Resuming there.</p>
-              <label class="mt-2 flex items-center gap-2 text-slate-400">
-                <input data-role="start-over" type="checkbox" class="rounded border-slate-700 bg-slate-900" />
-                Start from card 1 instead
-              </label>
-            </div>
-          `
-              : ''
-          }
+      <section class="space-y-2">
+        <h3 class="label">Order</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          ${chips('order', [['sequential', 'In order'], ['random', 'Shuffled']], defaults.order)}
+          <button type="button" data-role="reshuffle" class="btn btn-q btn-sm ${defaults.order === 'random' ? '' : 'hidden'}">Shuffle again</button>
         </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm text-slate-300 mb-1">Thinking time (s)</label>
-            <input data-role="thinking" type="number" min="0" step="1" value="${defaults.thinkingSeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-sm text-slate-300 mb-1">Pause after answer (s)</label>
-            <input data-role="pause" type="number" min="0" step="1" value="${defaults.pauseSeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
-          </div>
-        </div>
-
-        <div>
-          <label class="flex items-center gap-2 text-sm text-slate-300">
-            <input data-role="repeat-target" type="checkbox" ${defaults.repeatTarget ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
-            Repeat the target sentence once, after the answer
-          </label>
-          <div data-role="repeat-delay-wrap" class="mt-2 ${defaults.repeatTarget ? '' : 'hidden'}">
-            <label class="block text-sm text-slate-300 mb-1">Repeat delay (s)</label>
-            <input data-role="repeat-delay" type="number" min="0" step="1" value="${defaults.repeatDelaySeconds}" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" />
-          </div>
-        </div>
-
+        <p data-role="order-note" class="text-sm muted">${defaults.order === 'random' ? 'A shuffle keeps its order and your place until you shuffle again.' : ''}</p>
         ${
-          hasReadings
-            ? `
-        <div>
-          <label class="block text-sm text-slate-300 mb-1">Shown lines (romanization, new words…)</label>
-          <select data-role="reading-display" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-            <option value="with-sentence" ${selectedAttr(defaults.readingDisplay, 'with-sentence')}>With the sentence</option>
-            <option value="with-answer" ${selectedAttr(defaults.readingDisplay, 'with-answer')}>With the translation</option>
-            <option value="off" ${selectedAttr(defaults.readingDisplay, 'off')}>Off</option>
-          </select>
-        </div>`
+          hasResumePoint
+            ? `<div data-role="resume-note" class="flex items-center justify-between gap-3 ${defaults.order === 'sequential' ? '' : 'hidden'}">
+                <span class="text-sm">Starts at card ${resumeCardIndex + 1}, where you stopped.</span>
+                <label class="flex items-center gap-2 text-sm font-semibold"><input data-role="start-over" type="checkbox" class="switch" /> From card 1</label>
+              </div>`
             : ''
         }
+        ${current ? '<button type="button" data-role="start-over-now" class="btn btn-q btn-sm">Start over from card 1</button>' : ''}
+      </section>
 
-        <label class="flex items-center gap-2 text-sm text-slate-300">
-          <input data-role="force-tts" type="checkbox" ${defaults.forceTts ? 'checked' : ''} class="rounded border-slate-700 bg-slate-900" />
-          Always use text-to-speech (ignore this deck's recorded audio)
-        </label>
-
-        <div data-role="deck-rate-wrap" class="${defaults.forceTts ? 'hidden' : ''}">
-          <label class="block text-sm text-slate-300 mb-1">
-            Deck audio speed: <span data-role="deck-rate-label">${defaults.deckAudioRate.toFixed(2)}x</span>
+      <section class="space-y-3">
+        <h3 class="label">Voices and speed</h3>
+        <div data-role="target-lang-missing" class="hidden rounded-lg border-2 border-dashed border-line p-3">
+          <p data-role="target-lang-missing-text" class="text-sm"></p>
+          ${isNative ? '<button type="button" data-role="add-voice" class="btn btn-o btn-sm mt-2">Add the voice</button>' : ''}
+        </div>
+        <div class="rounded-xl border border-line p-3 space-y-3">
+          <label class="block space-y-1">
+            <span class="label">The language you're learning</span>
+            <select data-role="target-lang" class="field"><option value="">Loading voices…</option></select>
           </label>
-          <input data-role="deck-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.deckAudioRate}" class="w-full" />
+          <label data-role="target-voice-wrap" class="block space-y-1 hidden">
+            <span class="label">Voice</span>
+            <select data-role="target-voice" class="field"></select>
+          </label>
+          ${slider('target-tts-rate', 'Speed', 0.5, 2, defaults.targetTtsRate, '×')}
+          ${slider('target-pitch', 'Pitch', 0, 2, defaults.targetPitch, '')}
         </div>
-
-        <div data-role="target-lang-missing" class="hidden rounded-lg border border-amber-800 px-3 py-2">
-          <p data-role="target-lang-missing-text" class="text-sm text-amber-300"></p>
-          ${
-            isNative
-              ? '<button data-role="add-voice" class="mt-2 text-sm rounded-lg border border-amber-700 px-3 py-1.5 text-amber-200 hover:border-amber-500">Add the voice</button>'
-              : ''
-          }
+        <div class="rounded-xl border border-line p-3 space-y-3">
+          <label class="block space-y-1">
+            <span class="label">Translations in</span>
+            <select data-role="native-lang" class="field"><option value="">Loading voices…</option></select>
+          </label>
+          <label data-role="native-voice-wrap" class="block space-y-1 hidden">
+            <span class="label">Voice</span>
+            <select data-role="native-voice" class="field"></select>
+          </label>
+          ${slider('native-tts-rate', 'Speed', 0.5, 2, defaults.nativeTtsRate, '×')}
+          ${slider('native-pitch', 'Pitch', 0, 2, defaults.nativePitch, '')}
         </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm text-slate-300 mb-1">Target language (TTS)</label>
-            <select data-role="target-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              <option value="">Loading voices…</option>
-            </select>
-            <div data-role="target-voice-wrap" class="mt-2 hidden">
-              <label class="block text-xs text-slate-400 mb-1">Voice</label>
-              <select data-role="target-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
-            </div>
-            <div class="mt-2">
-              <label class="block text-xs text-slate-400 mb-1">
-                Speed: <span data-role="target-tts-rate-label">${defaults.targetTtsRate.toFixed(2)}x</span>
-              </label>
-              <input data-role="target-tts-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.targetTtsRate}" class="w-full" />
-            </div>
-            <div class="mt-2">
-              <label class="block text-xs text-slate-400 mb-1">
-                Pitch: <span data-role="target-pitch-label">${defaults.targetPitch.toFixed(2)}</span>
-              </label>
-              <input data-role="target-pitch" type="range" min="0" max="2" step="0.05" value="${defaults.targetPitch}" class="w-full" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-sm text-slate-300 mb-1">Native language (TTS)</label>
-            <select data-role="native-lang" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2">
-              <option value="">Loading voices…</option>
-            </select>
-            <div data-role="native-voice-wrap" class="mt-2 hidden">
-              <label class="block text-xs text-slate-400 mb-1">Voice</label>
-              <select data-role="native-voice" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm"></select>
-            </div>
-            <div class="mt-2">
-              <label class="block text-xs text-slate-400 mb-1">
-                Speed: <span data-role="native-tts-rate-label">${defaults.nativeTtsRate.toFixed(2)}x</span>
-              </label>
-              <input data-role="native-tts-rate" type="range" min="0.5" max="2" step="0.05" value="${defaults.nativeTtsRate}" class="w-full" />
-            </div>
-            <div class="mt-2">
-              <label class="block text-xs text-slate-400 mb-1">
-                Pitch: <span data-role="native-pitch-label">${defaults.nativePitch.toFixed(2)}</span>
-              </label>
-              <input data-role="native-pitch" type="range" min="0" max="2" step="0.05" value="${defaults.nativePitch}" class="w-full" />
-            </div>
+        <div class="${hasDeckAudio ? '' : 'hidden'} rounded-xl border border-line p-3 space-y-3">
+          <label class="flex items-center justify-between gap-3">
+            <span class="font-semibold">Always use text-to-speech<span class="block text-sm font-normal muted">Ignore this deck's recorded audio</span></span>
+            <input data-role="force-tts" type="checkbox" class="switch" ${defaults.forceTts ? 'checked' : ''} />
+          </label>
+          <div data-role="deck-rate-wrap" class="${defaults.forceTts ? 'hidden' : ''}">
+            ${slider('deck-rate', 'Recorded audio speed', 0.5, 2, defaults.deckAudioRate, '×')}
           </div>
         </div>
-      </div>
+      </section>
 
-      <button data-role="start" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 py-3 font-medium">
-        Start session
-      </button>
+      ${
+        hasReadings
+          ? `<section class="space-y-2">
+              <h3 class="label">Shown lines (romanization, new words…)</h3>
+              ${chips('reading-display', [['with-sentence', 'With the sentence'], ['with-answer', 'With the translation'], ['off', 'Off']], defaults.readingDisplay)}
+            </section>`
+          : ''
+      }
+
+      ${
+        onCheckSound
+          ? `<section><button type="button" data-role="check-sound" class="row">
+              <span class="flex-1"><span class="block font-semibold">Card layout</span><span class="block text-sm muted">Which field is spoken first, second, or only shown</span></span>
+              <span aria-hidden="true">›</span>
+            </button></section>`
+          : ''
+      }
     </div>
   `;
 
-  const targetLangSelect = container.querySelector('[data-role="target-lang"]');
-  const nativeLangSelect = container.querySelector('[data-role="native-lang"]');
-  const targetVoiceWrap = container.querySelector('[data-role="target-voice-wrap"]');
-  const nativeVoiceWrap = container.querySelector('[data-role="native-voice-wrap"]');
-  const targetVoiceSelect = container.querySelector('[data-role="target-voice"]');
-  const nativeVoiceSelect = container.querySelector('[data-role="native-voice"]');
+  const $ = (role) => container.querySelector(`[data-role="${role}"]`);
+  const targetLangSelect = $('target-lang');
+  const nativeLangSelect = $('native-lang');
+  const targetVoiceWrap = $('target-voice-wrap');
+  const nativeVoiceWrap = $('native-voice-wrap');
+  const targetVoiceSelect = $('target-voice');
+  const nativeVoiceSelect = $('native-voice');
+  const repeatTargetCheckbox = $('repeat-target');
+  const forceTtsCheckbox = $('force-tts');
+
+  function drawTimeline() {
+    $('timeline').innerHTML = timeline({
+      thinkingS: Number($('thinking').value),
+      pauseS: Number($('pause').value),
+      repeat: repeatTargetCheckbox.checked,
+      repeatDelayS: Number($('repeat-delay').value),
+      direction: $('direction').value,
+    });
+    const note = $('direction-note');
+    note.textContent = $('direction').value === 'target-only' ? 'The translation is shown, not spoken.' : '';
+  }
+
+  // − / + steppers, in whole seconds from 0 to 60.
+  container.querySelectorAll('[data-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const role = btn.dataset.step;
+      const input = $(role);
+      const value = Math.min(60, Math.max(0, Number(input.value) + Number(btn.dataset.delta)));
+      input.value = String(value);
+      $(`${role}-out`).textContent = `${value} s`;
+      drawTimeline();
+    });
+  });
+
+  // Chips: one pressed per group; the hidden input carries the value.
+  container.querySelectorAll('[data-chips]').forEach((group) => {
+    const input = group.querySelector('input[type="hidden"]');
+    group.addEventListener('click', (event) => {
+      const chip = event.target.closest('.chip');
+      if (!chip) return;
+      for (const c of group.querySelectorAll('.chip')) c.setAttribute('aria-pressed', String(c === chip));
+      input.value = chip.dataset.value;
+      input.dispatchEvent(new Event('change'));
+      drawTimeline();
+    });
+  });
 
   // The browser may still be loading voice sets, so the first list can be
   // short or empty; this re-runs as more voices arrive (see
@@ -293,17 +417,12 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   // Whether the deck's language had no voice at the last refresh.
   let targetMissing = false;
   const applyLanguages = (languages, keep = null) => {
-    // Prefer inferring the target language from this specific deck (an
-    // explicit language field, or a match in the deck's own name) over a
-    // remembered choice from a previous, possibly different-language deck.
-    const inferredTarget = inferTargetLangCode(languages, [languageHint, deck.name]);
+    const missing = $('target-lang-missing');
+    const missingText = $('target-lang-missing-text');
+    const resolved = resolveLanguages(languages, { languageHint, deckName: deck.name, prefs, keep });
+    targetMissing = resolved.targetMissing;
     // The deck names its language but nothing can speak it: say so, rather than quietly keeping the last
     // deck's language (seen with a Japanese deck on a phone without a Japanese voice).
-    // Only while voices are still arriving would this be premature, so it can
-    // also go away again on a refresh that brings the missing language.
-    const missing = container.querySelector('[data-role="target-lang-missing"]');
-    const missingText = container.querySelector('[data-role="target-lang-missing-text"]');
-    targetMissing = Boolean(languageHint && !inferTargetLangCode(languages, [languageHint]));
     if (targetMissing) {
       const name = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i.test(languageHint.trim()) ? bareLanguageName(languageHint.trim()) : languageHint.trim();
       // On the phone the button opens the voice download screen, and coming back re-checks (see the resume listener).
@@ -316,24 +435,8 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       missing.classList.add('hidden');
     }
 
-    // A choice the user has already made outranks the inferred default, but
-    // only if the newly arrived list still offers it. This applies to the
-    // remembered preference too: inferring only gets us the deck's language
-    // in general ("sv"), while a saved choice is the exact entry the user
-    // picked for it ("sv-SE", the one with the good voices), so overriding it
-    // with the inference would undo that choice on every single load.
-    const offered = (code) => code && languages.some((lang) => lang.code === code);
-    const savedTarget = 'targetLang' in prefs ? prefs.targetLang : null;
-    const defaultTargetLang = (offered(keep?.target) ? keep.target : null)
-      ?? (offered(savedTarget) && sameLanguage(savedTarget, inferredTarget) ? savedTarget : null)
-      ?? inferredTarget
-      ?? savedTarget
-      ?? '';
-    const defaultNativeLang = (offered(keep?.native) ? keep.native : null)
-      ?? ('nativeLang' in prefs ? prefs.nativeLang : guessDefaultLang(languages));
-
-    targetLangSelect.innerHTML = languageOptions(languages, defaultTargetLang);
-    nativeLangSelect.innerHTML = languageOptions(languages, defaultNativeLang);
+    targetLangSelect.innerHTML = languageOptions(languages, resolved.targetLang);
+    nativeLangSelect.innerHTML = languageOptions(languages, resolved.nativeLang);
 
     syncVoicePicker({
       langSelect: targetLangSelect,
@@ -365,7 +468,11 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
 
   getAvailableLanguages().then((languages) => {
     latest = languages;
-    applyLanguages(languages);
+    // A deck played before keeps its own languages and voices.
+    applyLanguages(
+      languages,
+      current ? { target: current.targetLang, native: current.nativeLang, targetVoice: current.targetVoiceURI, nativeVoice: current.nativeVoiceURI } : null
+    );
 
     // Voices that arrive after the first paint refresh the pickers in place,
     // keeping whatever the user has chosen meanwhile. Stops once this view
@@ -393,10 +500,9 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   }
 
   if (isNative) {
-    container.querySelector('[data-role="add-voice"]').addEventListener('click', () =>
+    $('add-voice').addEventListener('click', () =>
       NativePlayback.installVoice().catch(() => {
-        container.querySelector('[data-role="target-lang-missing-text"]').textContent +=
-          " Open Android's Settings and search for Text-to-speech to add it.";
+        $('target-lang-missing-text').textContent += " Open Android's Settings and search for Text-to-speech to add it.";
       })
     );
     // Back from the voice settings: the new voice shows up without reopening the deck.
@@ -411,48 +517,55 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     });
   }
 
-  if (hasResumePoint) {
-    const orderSelect = container.querySelector('[data-role="order"]');
-    const resumeNote = container.querySelector('[data-role="resume-note"]');
-    orderSelect.addEventListener('change', () => {
-      resumeNote.classList.toggle('hidden', orderSelect.value !== 'sequential');
-    });
-  }
+  $('order').addEventListener('change', () => {
+    const random = $('order').value === 'random';
+    $('reshuffle').classList.toggle('hidden', !random);
+    $('order-note').textContent = random ? 'A shuffle keeps its order and your place until you shuffle again.' : '';
+    $('resume-note')?.classList.toggle('hidden', random);
+  });
+  $('reshuffle').addEventListener('click', () => {
+    reshuffle = true;
+    $('order-note').textContent = 'A new order, from its first card, once you tap Done.';
+  });
+  $('start-over-now')?.addEventListener('click', (event) => {
+    startOver = true;
+    event.currentTarget.textContent = 'From card 1, once you tap Done';
+    event.currentTarget.disabled = true;
+  });
 
-  const repeatTargetCheckbox = container.querySelector('[data-role="repeat-target"]');
-  const repeatDelayWrap = container.querySelector('[data-role="repeat-delay-wrap"]');
   repeatTargetCheckbox.addEventListener('change', () => {
-    repeatDelayWrap.classList.toggle('hidden', !repeatTargetCheckbox.checked);
+    $('repeat-delay-wrap').classList.toggle('hidden', !repeatTargetCheckbox.checked);
+    drawTimeline();
   });
 
-  // Deck audio speed is meaningless once TTS is forced for everything.
-  const forceTtsCheckbox = container.querySelector('[data-role="force-tts"]');
-  const deckRateWrap = container.querySelector('[data-role="deck-rate-wrap"]');
+  // Recorded audio speed is meaningless once TTS is forced for everything.
   forceTtsCheckbox.addEventListener('change', () => {
-    deckRateWrap.classList.toggle('hidden', forceTtsCheckbox.checked);
+    $('deck-rate-wrap').classList.toggle('hidden', forceTtsCheckbox.checked);
   });
 
-  // Each of these sliders shows a live "1.25x" (or, for pitch, plain "1.25")
+  // Each of these sliders shows a live "1.25×" (or, for pitch, plain "1.25")
   // label while dragging — wired the same way regardless of which one it is.
   function wireLiveSlider(role, suffix = '') {
-    const input = container.querySelector(`[data-role="${role}"]`);
-    const label = container.querySelector(`[data-role="${role}-label"]`);
+    const input = $(role);
+    const label = $(`${role}-label`);
     input.addEventListener('input', () => {
       label.textContent = `${Number(input.value).toFixed(2)}${suffix}`;
     });
     return input;
   }
 
-  const deckRateInput = wireLiveSlider('deck-rate', 'x');
-  const targetTtsRateInput = wireLiveSlider('target-tts-rate', 'x');
-  const nativeTtsRateInput = wireLiveSlider('native-tts-rate', 'x');
+  const deckRateInput = wireLiveSlider('deck-rate', '×');
+  const targetTtsRateInput = wireLiveSlider('target-tts-rate', '×');
+  const nativeTtsRateInput = wireLiveSlider('native-tts-rate', '×');
   const targetPitchInput = wireLiveSlider('target-pitch');
   const nativePitchInput = wireLiveSlider('native-pitch');
 
-  container.querySelector('[data-role="back"]').addEventListener('click', onBack);
+  $('back')?.addEventListener('click', onBack);
+  $('check-sound')?.addEventListener('click', () => onCheckSound());
+  drawTimeline();
 
-  container.querySelector('[data-role="start"]').addEventListener('click', () => {
-    const value = (role) => container.querySelector(`[data-role="${role}"]`).value;
+  $('start').addEventListener('click', () => {
+    const value = (role) => $(role).value;
     const direction = value('direction');
     const order = value('order');
     const thinkingSeconds = Math.max(0, Number(value('thinking')) || 0);
@@ -481,6 +594,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const keepOrStored = (picked, key) =>
       picked ?? (hadOptions ? '' : (prefs[key] ?? ''));
 
+    // Remembered as the defaults for the next new deck.
     savePreferences({
       direction,
       order,
@@ -501,21 +615,21 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       nativePitch,
     });
 
-    if (hasResumePoint && order === 'sequential' && container.querySelector('[data-role="start-over"]')?.checked) {
+    if (hasResumePoint && order === 'sequential' && $('start-over')?.checked) {
       clearResumeCardIndex(deckHash);
     }
 
-    onStart({
+    const settings = {
       direction,
       order,
       thinkingMs: thinkingSeconds * 1000,
       pauseMs: pauseSeconds * 1000,
       repeatTarget,
       repeatDelayMs: repeatDelaySeconds * 1000,
-      targetLang,
-      nativeLang,
-      targetVoiceURI,
-      nativeVoiceURI,
+      targetLang: targetLang ?? (hadOptions ? undefined : current?.targetLang),
+      nativeLang: nativeLang ?? (hadOptions ? undefined : current?.nativeLang),
+      targetVoiceURI: targetVoiceURI ?? (hadOptions ? undefined : current?.targetVoiceURI),
+      nativeVoiceURI: nativeVoiceURI ?? (hadOptions ? undefined : current?.nativeVoiceURI),
       deckAudioRate,
       targetTtsRate,
       nativeTtsRate,
@@ -523,6 +637,11 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       nativePitch,
       forceTts,
       readingDisplay,
-    });
+    };
+    // A shuffle keeps its seed (its order and place) unless shuffled again; the session makes a new one otherwise.
+    if (order === 'random' && shuffleSeed && !reshuffle) settings.shuffleSeed = shuffleSeed;
+    if (order === 'random' && reshuffle) settings.startIndex = 0;
+    if (startOver) settings.startIndex = 0;
+    onStart(settings);
   });
 }

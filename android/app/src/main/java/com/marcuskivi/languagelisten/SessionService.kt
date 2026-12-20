@@ -659,7 +659,10 @@ class SessionService : Service() {
         val answerClips = if (s.speakAnswer) clips(s, answer, i, n).also { n += it.size } else emptyList()
         out += Step.Phase("prompt")
         out += promptClips
-        silence(s.thinkingMs)?.let { out += it }
+        silence(s.thinkingMs)?.let {
+            out += Step.Phase("think")
+            out += it
+        }
         out += Step.Phase("answer")
         out += answerClips
         if (s.repeatTarget) {
@@ -667,7 +670,10 @@ class SessionService : Service() {
             silence(s.repeatDelayMs)?.let { out += it }
             out += if (s.targetFirst) promptClips else answerClips
         }
-        silence(s.pauseMs)?.let { out += it }
+        silence(s.pauseMs)?.let {
+            out += Step.Phase("rest")
+            out += it
+        }
         out += Step.Advance
         return out
     }
@@ -828,7 +834,8 @@ class SessionService : Service() {
             sleepFired -> " · stopping after this card"
             else -> " · stops in ${(maxOf(0, left) + 59_999) / 60_000} min"
         }
-        val subtitle = if (phase == "answer" && answerText.isNotBlank()) answerText else counts
+        val revealed = phase == "answer" || phase == "rest"
+        val subtitle = if (revealed && answerText.isNotBlank()) answerText else counts
         session?.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)

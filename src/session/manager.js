@@ -33,7 +33,9 @@ export class SessionManager extends EventTarget {
     this._stopRequested = false;
     this._pendingJumpIndex = null;
     this._prefetched = new Set();
-    this._phase = 'prompt'; // 'prompt' | 'answer' — which side is currently showing/playing
+    // Where in the card: 'prompt' (the sentence), 'think', 'answer' (the translation, and the
+    // sentence again if repeated) or 'rest'. The answer shows from 'answer' on (ui/reading.js isRevealed).
+    this._phase = 'prompt';
     // This session's counts: cards heard to the end, replays, and time spent playing (not paused).
     this.stats = { heard: stats?.heard ?? 0, replayed: stats?.replayed ?? 0, listenedMs: stats?.listenedMs ?? 0 };
     this._runningSince = null;
@@ -262,6 +264,7 @@ export class SessionManager extends EventTarget {
         ttsPitch: prompt.ttsPitch,
       });
       if (this._shouldRestartIteration()) continue;
+      if (this.settings.thinkingMs > 0) this._emitProgress('think');
       await this._waitSafely(this.settings.thinkingMs);
       if (this._shouldRestartIteration()) continue;
 
@@ -304,6 +307,7 @@ export class SessionManager extends EventTarget {
         if (this._shouldRestartIteration()) continue;
       }
 
+      if (this.settings.pauseMs > 0) this._emitProgress('rest');
       await this._waitSafely(this.settings.pauseMs);
       if (this._shouldRestartIteration()) continue;
 
@@ -410,6 +414,12 @@ export class SessionManager extends EventTarget {
     resumeSpeech();
     this._activeDelay?.resume();
     this._emitProgress();
+  }
+
+  // Let go of this session because another replaces it (Tuning restarts the
+  // deck with new settings; another deck starts). In the page that stops it.
+  detach() {
+    this.stop();
   }
 
   stop() {
