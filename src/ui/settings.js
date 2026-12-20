@@ -165,18 +165,21 @@ export async function defaultSettings({ languageHint, deckName }) {
 
 // The rhythm of one card, drawn to scale: what you hear, and the gaps.
 function timeline(s) {
-  const block = (label, grow, cls) =>
-    `<div class="flex items-center justify-center overflow-hidden whitespace-nowrap rounded-md px-1 text-xs font-bold ${cls}" style="flex:${grow} 1 0;min-width:2.6rem">${label}</div>`;
-  // A gap's width follows its seconds, within limits, so a long pause can't squeeze the words out.
-  const gap = (seconds) => Math.min(3, Math.max(1.2, seconds / 3));
+  // The word on top, its seconds under it, so a narrow phone has room for each word.
+  // A gap is never narrower than its word; the spoken parts give way instead.
+  const block = (word, seconds, grow, cls, gapBlock = false) =>
+    `<div class="flex flex-col items-center justify-center overflow-hidden rounded-md px-1 leading-tight ${cls}" style="flex:${grow} 1 0;min-width:${gapBlock ? 'max-content' : '0'}">
+      <span class="max-w-full truncate text-xs font-bold">${word}</span>${seconds ? `<span class="text-[11px] font-semibold opacity-80">${seconds}</span>` : ''}
+    </div>`;
+  const gap = (sec) => Math.min(2.6, Math.max(1.4, sec / 4));
   const parts = [
-    block('Sentence', 3.4, 'bg-ink text-bg'),
-    s.thinkingS > 0 ? block(`Think ${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink') : '',
-    s.direction === 'target-only' ? block('Shown', 3, 'bg-sea text-ink') : block('Translation', 3.8, 'bg-pet text-onpet'),
-    s.repeat ? block(`Again${s.repeatDelayS ? ` +${s.repeatDelayS} s` : ''}`, 3, 'bg-ink text-bg') : '',
-    s.pauseS > 0 ? block(`Pause ${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2') : '',
+    block('Sentence', '', 3, 'bg-ink text-bg'),
+    s.thinkingS > 0 ? block('Think', `${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink', true) : '',
+    s.direction === 'target-only' ? block('Shown', '', 3, 'bg-sea text-ink') : block('Translation', '', 3.4, 'bg-pet text-onpet'),
+    s.repeat ? block('Again', s.repeatDelayS ? `+${s.repeatDelayS} s` : '', 2.4, 'bg-ink text-bg') : '',
+    s.pauseS > 0 ? block('Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
   ];
-  return `<div class="flex gap-1 h-11" aria-hidden="true">${parts.join('')}</div>`;
+  return `<div class="flex gap-1 h-12" aria-hidden="true">${parts.join('')}</div>`;
 }
 
 function stepper(role, value, label) {
