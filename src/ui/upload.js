@@ -4,6 +4,8 @@ import { escapeHtml } from './escapeHtml.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { adsAvailable } from '../ads/index.js';
 import { renderCatalogue, closeCatalogue } from './catalogue.js';
+import { loadLastSession, clearLastSession } from '../session/lastSession.js';
+import { loadResumeCardIndex } from '../session/progress.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -24,8 +26,39 @@ function recentDeckRow(deck) {
   `;
 }
 
+// A language code as its English name ("sv-SE" → "Swedish (Sweden)"), or '' when unknown.
+function languageName(code) {
+  if (!code) return '';
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+// The last session's one-tap card: its deck, language and where it left off.
+function resumeCard(last, deck) {
+  const cardCount = deck.cardCount ?? last.cardCount;
+  const index = last.settings.order === 'sequential' ? loadResumeCardIndex(last.deckKey) : null;
+  const where =
+    typeof index === 'number' && index > 0 && index < cardCount
+      ? `card ${index + 1} of ${cardCount}`
+      : last.settings.order === 'random'
+        ? 'random order'
+        : 'from the start';
+  const joined = [languageName(last.settings.targetLang), where].filter(Boolean).join(' · ');
+  const details = joined.charAt(0).toUpperCase() + joined.slice(1);
+  return `
+    <button data-role="resume-last" class="w-full text-left rounded-xl bg-emerald-700 hover:bg-emerald-600 px-5 py-4">
+      <span class="block text-xs uppercase tracking-wide text-emerald-200">Resume</span>
+      <span class="block mt-1 truncate text-lg font-semibold">${escapeHtml(deck.name ?? last.deckName)}</span>
+      <span class="block text-sm text-emerald-100">${escapeHtml(details)}</span>
+    </button>
+  `;
+}
+
 export async function renderUpload(container, options) {
-  const { onDeckInspected: openDeck, onOpenSettings: openSettings } = options;
+  const { onDeckInspected: openDeck, onResume: resumeDeck, onOpenSettings: openSettings } = options;
   // Leaving this screen: the catalogue's listeners go with it.
   const onDeckInspected = (inspection) => {
     closeCatalogue();
@@ -46,6 +79,10 @@ export async function renderUpload(container, options) {
     console.warn('Language Listen: failed to read remembered decks.', err);
   }
   const hasPickerButton = isNative || isFileSystemAccessSupported;
+  // Offered only while its deck can still be opened without a picker: one of
+  // the Recent decks (a browser file opened without a handle cannot be).
+  const last = resumeDeck ? loadLastSession() : null;
+  const lastDeck = last && savedDecks.find((d) => d.deckHash === last.deckKey);
 
   container.innerHTML = `
     <div class="space-y-6">
@@ -61,6 +98,8 @@ export async function renderUpload(container, options) {
             : ''
         }
       </div>
+
+      ${lastDeck ? resumeCard(last, lastDeck) : ''}
 
       ${
         savedDecks.length
@@ -97,7 +136,8 @@ export async function renderUpload(container, options) {
   // packId: a catalogue deck's id, remembered with it so updates can be offered.
   // beforeOpen: runs once the deck has parsed fine, before it opens (an update
   // removes the old version there, so a failed update keeps it).
-  async function handleFile(file, handle, nativeDeckId, { packId = null, beforeOpen = null } = {}) {
+  // then: where the parsed deck goes (the field mapping screen unless resuming).
+  async function handleFile(file, handle, nativeDeckId, { packId = null, beforeOpen = null, then = onDeckInspected } = {}) {
     status.textContent = 'Reading deck…';
     try {
       const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
@@ -126,7 +166,7 @@ export async function renderUpload(container, options) {
           console.warn('Language Listen: could not remember this deck for next time.', err)
         );
       }
-      onDeckInspected(inspection);
+      then(inspection);
     } catch (err) {
       status.textContent = err instanceof Error ? err.message : 'Failed to parse this deck.';
     }
@@ -164,26 +204,36 @@ export async function renderUpload(container, options) {
     });
   }
 
-  container.querySelectorAll('[data-role="open-recent"]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const row = btn.closest('[data-deck-hash]');
-      const deck = savedDecks.find((d) => d.deckHash === row.dataset.deckHash);
-      status.textContent = 'Opening…';
-      if (isNative) {
-        await handleFile(null, null, deck.deckHash);
+  async function openRecent(deck, then = onDeckInspected) {
+    status.textContent = 'Opening…';
+    if (isNative) {
+      await handleFile(null, null, deck.deckHash, { then });
+      return;
+    }
+    try {
+      const permission = await deck.handle.requestPermission({ mode: 'read' });
+      if (permission !== 'granted') {
+        status.textContent = 'Permission to read this file was not granted.';
         return;
       }
-      try {
-        const permission = await deck.handle.requestPermission({ mode: 'read' });
-        if (permission !== 'granted') {
-          status.textContent = 'Permission to read this file was not granted.';
-          return;
-        }
-        const file = await deck.handle.getFile();
-        await handleFile(file, deck.handle);
-      } catch {
-        status.textContent = 'Could not reopen this file — it may have been moved, renamed, or deleted.';
-      }
+      const file = await deck.handle.getFile();
+      await handleFile(file, deck.handle, null, { then });
+    } catch {
+      status.textContent = 'Could not reopen this file — it may have been moved, renamed, or deleted.';
+    }
+  }
+
+  container.querySelectorAll('[data-role="open-recent"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const row = btn.closest('[data-deck-hash]');
+      openRecent(savedDecks.find((d) => d.deckHash === row.dataset.deckHash));
+    });
+  });
+
+  container.querySelector('[data-role="resume-last"]')?.addEventListener('click', () => {
+    openRecent(lastDeck, (inspection) => {
+      closeCatalogue();
+      resumeDeck(inspection, last);
     });
   });
 
@@ -192,6 +242,7 @@ export async function renderUpload(container, options) {
       const row = btn.closest('[data-deck-hash]');
       if (isNative) await NativePlayback.removeDeck({ deckId: row.dataset.deckHash });
       else await removeSavedDeck(row.dataset.deckHash);
+      clearLastSession(row.dataset.deckHash);
       // Drawn again, so a removed catalogue deck offers Download again.
       renderUpload(container, options);
     });

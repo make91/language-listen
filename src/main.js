@@ -10,6 +10,7 @@ import { NativeSessionManager } from './session/nativeManager.js';
 import { isNative, syncResumePositions } from './native/playback.js';
 import { showScreenAds, startAds } from './ads/index.js';
 import { setBackHandler, startBackButton } from './ui/backButton.js';
+import { saveLastSession } from './session/lastSession.js';
 
 const app = document.getElementById('app');
 
@@ -18,6 +19,8 @@ function showUpload() {
   setBackHandler(null);
   renderUpload(app, {
     onDeckInspected: (inspection) => showFieldMapping(inspection),
+    // Resume: straight to the player with the mapping and settings last used.
+    onResume: (inspection, last) => showPlayer(buildDeck(inspection, last.overrides), last.settings, inspection, last.overrides),
     onOpenSettings: showAppSettings,
   });
 }
@@ -34,11 +37,11 @@ function showFieldMapping(inspection) {
   renderFieldMapping(app, {
     inspection,
     onBack: showUpload,
-    onConfirm: (overrides) => showSettings(buildDeck(inspection, overrides), inspection),
+    onConfirm: (overrides) => showSettings(buildDeck(inspection, overrides), inspection, overrides),
   });
 }
 
-function showSettings(deck, inspection) {
+function showSettings(deck, inspection, overrides) {
   showScreenAds('sessionSettings');
   setBackHandler(() => showFieldMapping(inspection));
   renderSettings(app, {
@@ -46,11 +49,20 @@ function showSettings(deck, inspection) {
     languageHint: inspection.languageHint,
     deckHash: inspection.deckHash,
     onBack: () => showFieldMapping(inspection),
-    onStart: (settings) => showPlayer(deck, settings, inspection),
+    onStart: (settings) => {
+      saveLastSession({
+        deckKey: inspection.deckId ?? inspection.deckHash,
+        deckName: deck.name,
+        cardCount: deck.cards.length,
+        overrides,
+        settings,
+      });
+      showPlayer(deck, settings, inspection, overrides);
+    },
   });
 }
 
-function showPlayer(deck, settings, inspection) {
+function showPlayer(deck, settings, inspection, overrides) {
   showScreenAds('player');
   // In the Android app the native player runs the session (it keeps going
   // with the screen off); in a browser, the page's own run loop does.
@@ -61,7 +73,7 @@ function showPlayer(deck, settings, inspection) {
   renderPlayer(app, {
     session,
     credit: deck.description,
-    onExit: () => showSettings(deck, inspection),
+    onExit: () => showSettings(deck, inspection, overrides),
   });
   session.start();
 }
