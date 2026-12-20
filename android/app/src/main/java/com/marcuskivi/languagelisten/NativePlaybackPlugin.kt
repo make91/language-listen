@@ -237,7 +237,7 @@ class NativePlaybackPlugin : Plugin() {
             heard = stats?.optInt("heard") ?: 0,
             replayed = stats?.optInt("replayed") ?: 0,
             listenedMs = stats?.optLong("listenedMs") ?: 0,
-            sleepMs = call.getLong("sleepMs") ?: 0,
+            sleepMs = call.data.optLong("sleepMs", 0),
             sleepFade = call.getBoolean("sleepFade") ?: true,
         ).withSettings(s)
     }
@@ -277,7 +277,9 @@ class NativePlaybackPlugin : Plugin() {
     /** `{ms, fade}`: playing time until the session ends after the card then playing; 0 turns it off. */
     @PluginMethod
     fun setSleepTimer(call: PluginCall) {
-        SessionService.sleep(context, call.getLong("ms") ?: 0, call.getBoolean("fade") ?: true)
+        // Not call.getLong: it gives null for a number that arrives as an Integer (any timer under ~24 days),
+        // which read as 0 turned the timer off at every choice. optLong takes any number.
+        SessionService.sleep(context, call.data.optLong("ms", 0), call.getBoolean("fade") ?: true)
         call.resolve()
     }
 
