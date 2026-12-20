@@ -100,13 +100,13 @@ Do **not** hide languages the phone has no voice for. Two reasons: voice lists a
 
 Counted from Tatoeba's full export on 2026-11-18 (sentences with at least one English translation). A full 10,000-card deck has worked from about 30,000 (Greek: 30,822). The builder also needs a FrequencyWords list for the language.
 
-**First release:** the four decks already built from Tatoeba: Finnish, Greek, Japanese, Swedish (`smart-swedish-tatoeba`). The AnkiWeb-based `smart-swedish` deck is **never** published: its sentences are not ours to redistribute.
+**First release:** the four decks already built from Tatoeba: Finnish, Greek, Japanese, Swedish (`smart-swedish-tatoeba`). **Added 2026-12-18, before the Play release:** Spanish, French, German (`build-tatoeba es|fr|de`; German finds names through the English, French splits elisions off, see the gotchas). Built and in `tools/packs/catalogue.json`; published once checked by ear. The AnkiWeb-based `smart-swedish` deck is **never** published: its sentences are not ours to redistribute.
 
 **Next, in batches,** each checked before it goes into the index (listen to the first 50 cards, or have a speaker read the start of the `.tsv`; grep for one- and two-letter new words, as in the gotchas):
 
 | Batch | Languages | Sentences with English |
 |---|---|---|
-| A | Spanish, French, German, Italian, Portuguese, Russian | 262k–716k |
+| A | ~~Spanish, French, German~~ (done 2026-12-18), Italian, Portuguese, Russian | 262k–716k |
 | B | Dutch, Polish, Turkish, Ukrainian, Danish, Czech | 44k–661k |
 | C | Hungarian, Hebrew, Romanian, Arabic | 32k–173k |
 

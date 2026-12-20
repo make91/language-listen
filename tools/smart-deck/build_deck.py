@@ -82,6 +82,20 @@ ABBREVIATIONS_FI = {
     "mm": "muun muassa", "esim": "esimerkiksi", "jne": "ja niin edelleen", "ns": "niin sanottu",
     "yms": "ynnä muuta sellaista", "tms": "tai muuta sellaista", "ym": "ynnä muuta",
 }
+# Spanish, French, German: the common ones in Tatoeba's sentences. French "M." (Monsieur) is handled on its own in
+# expand_abbreviations: matched without regard to case it would also take "10 m." for metres.
+ABBREVIATIONS_ES = {
+    "sr": "señor", "sra": "señora", "srta": "señorita", "dr": "doctor", "dra": "doctora", "ud": "usted",
+    "uds": "ustedes", "etc": "etcétera", "p.ej": "por ejemplo", "aprox": "aproximadamente",
+}
+ABBREVIATIONS_FR = {
+    "dr": "docteur", "etc": "et cetera", "p.ex": "par exemple", "env": "environ",
+}
+ABBREVIATIONS_DE = {
+    "dr": "Doktor", "z.b": "zum Beispiel", "usw": "und so weiter", "bzw": "beziehungsweise", "ca": "circa",
+    "d.h": "das heißt", "u.a": "unter anderem", "nr": "Nummer", "evtl": "eventuell", "hr": "Herr",
+}
+FR_MONSIEUR = re.compile(r"(?<![\w.])M\.(?=\s+[A-ZÀ-Ý])")
 # "St." is left out of the English table: Saint or Street, and a wrong guess is worse than a pause.
 ABBREVIATIONS_EN = {
     "mr": "Mister", "mrs": "Missus", "ms": "Miz", "dr": "Doctor", "mt": "Mount", "prof": "Professor",
@@ -98,6 +112,9 @@ ABBREVIATION_SV = abbreviation_pattern(ABBREVIATIONS_SV)
 ABBREVIATION_EN = abbreviation_pattern(ABBREVIATIONS_EN)
 ABBREVIATION_EL = abbreviation_pattern(ABBREVIATIONS_EL)
 ABBREVIATION_FI = abbreviation_pattern(ABBREVIATIONS_FI)
+ABBREVIATION_ES = abbreviation_pattern(ABBREVIATIONS_ES)
+ABBREVIATION_FR = abbreviation_pattern(ABBREVIATIONS_FR)
+ABBREVIATION_DE = abbreviation_pattern(ABBREVIATIONS_DE)
 # Dotted initialisms ("U.S.A.", "D.C."): without the periods the voice still spells them, without stopping.
 INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖΑ-Ω]\.){2,})")
 # English titles once written out: never count them as words to learn.
@@ -161,7 +178,7 @@ def read_pairs(path):
 
 # Tatoeba's per-language exports (downloads.tatoeba.org/exports/per_language/<code>/): <code>_sentences.tsv,
 # <code>-eng_links.tsv, and eng/eng_sentences.tsv, all bunzipped into one folder.
-TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell", "fi": "fin"}
+TATOEBA_CODES = {"ja": "jpn", "sv": "swe", "el": "ell", "fi": "fin", "es": "spa", "fr": "fra", "de": "deu"}
 
 
 def tatoeba_raw(folder, lang):
@@ -193,7 +210,7 @@ def tatoeba_raw(folder, lang):
 def clean_pair(lang, target, en):
     """(target, english) tidied for text-to-speech, or None when a side is empty."""
     target = re.sub(r"\s+", " ", target).strip()
-    if lang in ("sv", "el", "fi"):
+    if lang in ("sv", "el", "fi", "es", "fr", "de"):
         target = expand_abbreviations(target, lang)
     en = re.sub(r"\s+", " ", en).strip()
     if target and en:
@@ -252,7 +269,12 @@ def expand_abbreviations(text, lang="sv"):
         "en": (ABBREVIATIONS_EN, ABBREVIATION_EN),
         "el": (ABBREVIATIONS_EL, ABBREVIATION_EL),
         "fi": (ABBREVIATIONS_FI, ABBREVIATION_FI),
+        "es": (ABBREVIATIONS_ES, ABBREVIATION_ES),
+        "fr": (ABBREVIATIONS_FR, ABBREVIATION_FR),
+        "de": (ABBREVIATIONS_DE, ABBREVIATION_DE),
     }.get(lang, (ABBREVIATIONS_SV, ABBREVIATION_SV))
+    if lang == "fr":
+        text = FR_MONSIEUR.sub("Monsieur", text)
 
     def write_out(m):
         full = table[m.group(1).lower()]
@@ -276,13 +298,14 @@ def tokens(text):
     out = []
     for m in WORD.finditer(text):
         word = m.group(0)
-        before = text[: m.start()].rstrip(" \t«»“”\"'()—–-")
+        # Spanish opens a question or exclamation with ¿ ¡: the word after one still starts the sentence.
+        before = text[: m.start()].rstrip(" \t«»“”\"'()—–-¿¡")
         start = not before or before[-1] in ".!?;:…"
         out.append((word.lower(), word[0].isupper() and not start))
     return out
 
 
-def analyse_swedish(pairs, questions="?", not_names=frozenset()):
+def analyse_swedish(pairs, questions="?", not_names=frozenset(), names=None):
     """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
     analyse_greek: both split on letters and find names by their capitals. [not_names] are words that look like
     names by that rule but are ordinary words."""
@@ -300,7 +323,10 @@ def analyse_swedish(pairs, questions="?", not_names=frozenset()):
     # Names: capitalised mid-sentence, and (nearly) never seen in lower case.
     # A name may be typed in lower case now and then ("μαίρη" once, against 688 "Μαίρη"), so it is capitalised
     # mid-sentence at least 20 times as often as it is seen in lower case, not "never in lower case".
-    names = ({w for w in cap_mid if lower[w] * 20 <= cap_mid[w]} - not_names) | TITLE_WORDS | SENTENCE_START_NAMES
+    # [names] given (German, whose nouns all have capitals): that set instead of the rule.
+    if names is None:
+        names = {w for w in cap_mid if lower[w] * 20 <= cap_mid[w]} - not_names
+    names = set(names) | TITLE_WORDS | SENTENCE_START_NAMES
     out = []
     for (sv, _), toks in zip(pairs, tokenised):
         words = [w for w, _ in toks]
@@ -352,6 +378,79 @@ def analyse_greek(pairs):
     # A capitalised word shows capitalised in "New words" (Σάββατο, Καναδός); a language name stays lower case.
     display = {w: w[:1].upper() + w[1:] for w in EL_NOT_NAMES if not w.endswith(("ικά", "ικα"))}
     return analysed, display, names
+
+
+def analyse_spanish(pairs):
+    """analyse_swedish's: Spanish writes nouns, days, months and nationalities in lower case, like Swedish."""
+    return analyse_swedish(pairs)
+
+
+# French elision: l'homme, j'ai, c'est, qu'il. The frequency list counts "l'", "j'", "c'" as words of their own, as
+# they are heard, so they are split off here; the apostrophe becomes U+02BC while analysing, a letter to the WORD
+# pattern, so "l'" stays one token. A word ending so inside another word (aujourd'hui) is left whole, as the list has it.
+# Typos Tatoeba has are taken too: a ‘ for the apostrophe, a doubled one (l''air), a space after it (n' y).
+FR_ELISION = re.compile(r"(?<![^\W\d_])(qu|jusqu|lorsqu|puisqu|quoiqu|[cdjlmnst])['’‘]{1,2} ?(?=[^\W\d_])", re.IGNORECASE)
+
+
+# Capitalised in French but ordinary words: Noël (Christmas), Dieu.
+FR_NOT_NAMES = frozenset({"noël", "dieu"})
+
+
+def analyse_french(pairs):
+    split = [(FR_ELISION.sub(lambda m: m.group(1) + "\u02bc ", fr), en) for fr, en in pairs]
+    analysed, display, names = analyse_swedish(split, not_names=FR_NOT_NAMES)
+    for a in analysed:
+        a["words"] = [w.replace("\u02bc", "'") for w in a["words"]]
+        a["content"] = {w.replace("\u02bc", "'") for w in a["content"]}
+    return analysed, display, {n.replace("\u02bc", "'") for n in names}
+
+
+# Names German Tatoeba gives in German forms (Mary → Maria or Marie, John → Johannes, Alice → Elke, Tom → Thomas),
+# so the English of the sentence doesn't have them.
+DE_NAMES = frozenset({"maria", "marie", "johannes", "elke", "thomas"})
+
+
+def analyse_german(pairs):
+    """German writes every noun with a capital, so the name rule (capitalised mid-sentence, hardly ever in lower case)
+    would make every noun a name, never taught. Here a capitalised German word is a name when the English of the same
+    sentence has it as a name too: "Tom ist in Berlin." / "Tom is in Berlin." A noun's English is another word
+    ("Der Richter kam." / "The judge came."), and a word that is a name only elsewhere (Mit for MIT, Seine for the
+    river) stays a word. In the English, a word counts as a name when capitalised mid-sentence, or at its start if
+    the English sentences write it as a name elsewhere. New words show as German writes them (Haus, not haus)."""
+    en_cap, en_lower = collections.Counter(), collections.Counter()
+    for _, en in pairs:
+        for word, cap in tokens(en):
+            if cap:
+                en_cap[word] += 1
+        for m in WORD.finditer(en):
+            if m.group(0).islower():
+                en_lower[m.group(0).lower()] += 1
+    en_names = {w for w in en_cap if en_cap[w] >= 2 and en_lower[w] * 20 <= en_cap[w]}
+    out, names = [], set()
+    forms = collections.defaultdict(collections.Counter)
+    for de, en in pairs:
+        en_here = {w for m, (w, cap) in zip(WORD.finditer(en), tokens(en)) if cap or (m.group(0)[0].isupper() and w in en_names)}
+        en_here |= {w[:-2] for w in en_here if w.endswith(("'s", "’s"))} | DE_NAMES
+        toks = list(zip(WORD.finditer(de), tokens(de)))
+        words = [w for _, (w, _) in toks]
+        # German writes a name's possessive without an apostrophe: Toms, Marias.
+        is_name = [
+            (m.group(0)[0].isupper() and (w in en_here or (w.endswith("s") and w[:-1] in en_here))) or w in TITLE_WORDS
+            for m, (w, _) in toks
+        ]
+        names.update(w for w, n in zip(words, is_name) if n)
+        for m, (w, _) in toks:
+            before = de[: m.start()].rstrip(" \t«»“”\"'()—–-„")
+            if before and before[-1] not in ".!?;:…":
+                forms[w][m.group(0)] += 1
+        # The duplicate key as analyse_swedish builds it: names as one placeholder, a question kept apart.
+        template = [NAME if n else w for w, n in zip(words, is_name)]
+        template = [w for i, w in enumerate(template) if not (w == NAME and i and template[i - 1] == NAME)]
+        key = " ".join(template) + (de.rstrip()[-1:] if de.rstrip()[-1:] == "?" else "")
+        out.append({"words": words, "content": {w for w, n in zip(words, is_name) if not n}, "key": key})
+    # Display: the spelling seen most often mid-sentence, where a capital means a noun (or Sie).
+    display = {w: c.most_common(1)[0][0] for w, c in forms.items() if c.most_common(1)[0][0] != w}
+    return out, display, names
 
 
 # Greek → Latin letters as pronounced in Modern Greek, for learners who can't read the script yet: η, ι, υ, ει, οι
@@ -823,6 +922,9 @@ LANGUAGES = {
     "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
     "el": {"analyse": analyse_greek, "max_words": 14, "label": "Greek", "reader": greek_reader},
     "fi": {"analyse": analyse_finnish, "max_words": 12, "label": "Finnish", "ranks": lemma_ranks},
+    "es": {"analyse": analyse_spanish, "max_words": 14, "label": "Spanish"},
+    "fr": {"analyse": analyse_french, "max_words": 14, "label": "French"},
+    "de": {"analyse": analyse_german, "max_words": 14, "label": "German"},
 }
 
 

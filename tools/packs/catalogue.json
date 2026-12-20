@@ -2,8 +2,11 @@
   "attribution": "Sentences and translations from Tatoeba (tatoeba.org), licensed CC BY 2.0 FR.",
   "packs": [
     { "id": "finnish", "lang": "fi", "name": "Finnish", "source": "build/smart-finnish.apkg", "description": "Everyday sentences, one new word at a time" },
+    { "id": "french", "lang": "fr", "name": "French", "source": "build/smart-french.apkg", "description": "Everyday sentences, one new word at a time" },
+    { "id": "german", "lang": "de", "name": "German", "source": "build/smart-german.apkg", "description": "Everyday sentences, one new word at a time" },
     { "id": "greek", "lang": "el", "name": "Greek", "source": "build/smart-greek.apkg", "description": "Everyday sentences, one new word at a time" },
     { "id": "japanese", "lang": "ja", "name": "Japanese", "source": "build/smart-japanese.apkg", "description": "Everyday sentences, one new word at a time" },
+    { "id": "spanish", "lang": "es", "name": "Spanish", "source": "build/smart-spanish.apkg", "description": "Everyday sentences, one new word at a time" },
     { "id": "swedish", "lang": "sv", "name": "Swedish", "source": "build/smart-swedish-tatoeba.apkg", "description": "Everyday sentences, one new word at a time" }
   ]
 }

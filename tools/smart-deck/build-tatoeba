@@ -6,6 +6,9 @@
 #   tools/smart-deck/build-tatoeba sv   → build/smart-swedish-tatoeba.apkg
 #   tools/smart-deck/build-tatoeba el   → build/smart-greek.apkg
 #   tools/smart-deck/build-tatoeba fi   → build/smart-finnish.apkg
+#   tools/smart-deck/build-tatoeba es   → build/smart-spanish.apkg
+#   tools/smart-deck/build-tatoeba fr   → build/smart-french.apkg
+#   tools/smart-deck/build-tatoeba de   → build/smart-german.apkg
 #
 # The sentences come from the committed snapshot tools/smart-deck/pairs/<lang>.tsv, so a build gives the same deck
 # on any machine and on any day. The card order is written to tools/smart-deck/orders/<deck>.tsv, also committed:
@@ -31,7 +34,11 @@ case "$lang" in
   el) code=ell; out=smart-greek; extra=(--freq data/el_50k.txt) ;;
   # Finnish ranks dictionary forms by the OpenSubtitles list, each form's count added to its dictionary form.
   fi) code=fin; out=smart-finnish; extra=(--freq data/fi_50k.txt) ;;
-  *) echo "usage: $0 ja|sv|el|fi [--refresh] [build_deck.py options]" >&2; exit 2 ;;
+  # Spanish, French and German rank written forms by their OpenSubtitles lists, as Swedish and Greek do.
+  es) code=spa; out=smart-spanish; extra=(--freq data/es_50k.txt) ;;
+  fr) code=fra; out=smart-french; extra=(--freq data/fr_50k.txt) ;;
+  de) code=deu; out=smart-german; extra=(--freq data/de_50k.txt) ;;
+  *) echo "usage: $0 ja|sv|el|fi|es|fr|de [--refresh] [build_deck.py options]" >&2; exit 2 ;;
 esac
 shift
 refresh=false
@@ -58,7 +65,7 @@ fi
 
 # FrequencyWords' 2018 lists, from a fixed commit so the ranking can't change under a build.
 freqwords=525f9b560de45753a5ea01069454e72e9aa541c6
-if [ "$lang" = sv ] || [ "$lang" = el ] || [ "$lang" = fi ]; then
+if [ "$lang" != ja ]; then
   [ -f "data/${lang}_50k.txt" ] || curl -sSfL -o "data/${lang}_50k.txt" "https://raw.githubusercontent.com/hermitdave/FrequencyWords/$freqwords/content/2018/$lang/${lang}_50k.txt"
 fi
 
