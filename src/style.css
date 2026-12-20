@@ -377,6 +377,54 @@ body::before {
   }
 }
 
+/* ui/busy.js: a deck opening, or the problem it ran into. Above the page and
+   its Now playing bar; spins on the compositor, so it keeps turning while the
+   deck is parsed. */
+.busy-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgb(5 15 17 / 0.45);
+}
+.busy-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  max-width: 22rem;
+  width: 100%;
+  padding: 1.1rem 1.25rem;
+  border-radius: 14px;
+  background: var(--c-sf);
+  color: var(--c-ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+.busy-card-col {
+  flex-direction: column;
+  align-items: stretch;
+}
+.busy-spinner {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--c-line);
+  border-top-color: var(--c-pet);
+  animation: busy-spin 0.9s linear infinite;
+}
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 /* Listen's rail: the current phase's progress, kept quiet. A timed silence
    (Think, Pause) fills its bar; a spoken part breathes, slowly. Paused, the
    fill holds and the breathing stops. */

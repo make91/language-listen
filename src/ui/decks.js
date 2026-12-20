@@ -18,6 +18,7 @@ import { loadDeckSessions, clearDeckSession, moveDeckSession } from '../session/
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
 import { resumeKey } from '../session/shuffle.js';
 import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
+import { showWorking, showProblem, hideBusy } from './busy.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -232,10 +233,15 @@ export async function renderDecks(container, options) {
     bind(m);
   }
 
-  function setStatus(text) {
-    status = text;
+  // working: a step under way, shown with a spinner (busy.js); otherwise the
+  // text is a problem to read, or '' when all is well.
+  function setStatus(text, { working = false } = {}) {
+    status = working ? '' : text;
     const el = container.querySelector('[data-role="status"]');
-    if (el) el.textContent = text;
+    if (el) el.textContent = status;
+    if (working) showWorking(text);
+    else if (text) showProblem(text);
+    else hideBusy();
   }
 
   // ---- opening decks ----
@@ -247,7 +253,7 @@ export async function renderDecks(container, options) {
   // packUrl: where a catalogue deck was downloaded from (website), so Resume can fetch it again.
   // then(inspection): where the parsed deck goes.
   async function readDeck(file, handle, nativeDeckId, { packId = null, beforeOpen = null, packUrl = null, then }) {
-    setStatus('Reading deck…');
+    setStatus('Reading the deck…', { working: true });
     try {
       const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
       const inspection = await inspectApkg(buffer);
@@ -282,7 +288,7 @@ export async function renderDecks(container, options) {
   }
 
   async function openStored(deck, then) {
-    setStatus('Opening…');
+    setStatus('Opening the deck…', { working: true });
     if (isNative) {
       await readDeck(null, null, deck.deckHash, { packId: deck.packId ?? null, then });
       return;
@@ -307,7 +313,7 @@ export async function renderDecks(container, options) {
   // The website keeps no copy: it fetches the deck each time, and the
   // browser's cache usually answers (the file name carries the hash).
   async function fetchPack(url, then) {
-    setStatus('Opening…');
+    setStatus('Opening the deck…', { working: true });
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
@@ -521,7 +527,7 @@ export async function renderDecks(container, options) {
       $('pick-file').addEventListener('click', async () => {
         let deckId;
         try {
-          setStatus('Copying deck…');
+          setStatus('Copying the deck…', { working: true });
           ({ deckId } = await NativePlayback.importDeck());
         } catch (err) {
           setStatus(err?.code === 'CANCELLED' ? '' : 'Could not read the chosen file.');

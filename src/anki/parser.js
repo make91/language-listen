@@ -179,9 +179,15 @@ async function hashArrayBuffer(arrayBuffer) {
 export async function inspectApkg(arrayBuffer) {
   const deckHash = await hashArrayBuffer(arrayBuffer);
   const zipBytes = new Uint8Array(arrayBuffer);
-  const essentials = unzipSync(zipBytes, {
-    filter: (file) => COLLECTION_KEYS.includes(file.name) || file.name === 'media',
-  });
+  let essentials;
+  try {
+    essentials = unzipSync(zipBytes, {
+      filter: (file) => COLLECTION_KEYS.includes(file.name) || file.name === 'media',
+    });
+  } catch {
+    // fflate's own words ("invalid zip data") mean nothing to someone picking a file.
+    throw new Error("This file can't be opened as an Anki deck. It may be damaged, or not an .apkg exported from Anki.");
+  }
 
   const collectionKey = COLLECTION_KEYS.find((key) => essentials[key]);
   if (!collectionKey) {
