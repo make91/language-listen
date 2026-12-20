@@ -24,6 +24,12 @@ function define() {
 }
 
 const openSheets = new Set();
+// Sheets still on screen, closing ones included: the page behind stays still
+// until the last one has gone (html.sheet-open in style.css).
+const shown = new Set();
+function lockPage() {
+  document.documentElement.classList.toggle('sheet-open', shown.size > 0);
+}
 
 // render(body, close): fills the sheet's body; may return a cleanup function.
 // The body is the sheet's scrolling part; a body with a list scrolling inside
@@ -51,6 +57,8 @@ export function openSheet(render, { full = false, label = '', onClose = null } =
   body.dataset.role = 'sheet-body';
   modal.append(body);
   document.body.append(modal);
+  shown.add(modal);
+  lockPage();
   const lastFocus = document.activeElement;
 
   let closed = false;
@@ -74,6 +82,8 @@ export function openSheet(render, { full = false, label = '', onClose = null } =
     cleanup?.();
     // After Ionic has finished with it: removed in the event itself, it is put back.
     setTimeout(() => modal.remove(), 0);
+    shown.delete(modal);
+    lockPage();
     lastFocus?.focus?.({ preventScroll: true });
     onClose?.();
   });

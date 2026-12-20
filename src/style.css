@@ -332,7 +332,11 @@ body::before {
      variables and parts, since Ionic's global CSS is not loaded. A short sheet
      is as tall as its content; a full one stops below the status bar. The body
      is the part that scrolls. */
+  /* Fixed, not Ionic's absolute: absolute rides along when the page behind
+     scrolls, and a swipe up on a sheet that has nothing to scroll scrolls the
+     page (Ionic's global CSS, which would stop it, is not loaded). */
   ion-modal.sheet-modal {
+    position: fixed;
     --background: var(--c-sf);
     --border-radius: 18px;
     --height: auto;
@@ -360,6 +364,11 @@ body::before {
     overscroll-behavior: contain;
     padding: 0.25rem 1rem calc(1rem + var(--safe-bottom));
     font-family: var(--font-sans);
+  }
+  /* While a sheet is open the page behind it stays still (sheet.js). */
+  html.sheet-open,
+  html.sheet-open body {
+    overflow: hidden;
   }
   .sheet-full {
     height: 100%;
