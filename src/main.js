@@ -178,6 +178,9 @@ function openTuning() {
               }),
         onStart: (settings, change) => {
           close();
+          // Nothing changed: carry on as before. A restart would play the card
+          // playing again from its start.
+          if (!change && !settingsChanged(session.settings, settings)) return;
           let overrides = current.overrides;
           // Other shown lines: the deck is built again with them. Your own deck
           // keeps the layout, as Check the sound does.
@@ -191,6 +194,15 @@ function openTuning() {
     },
     { full: true, label: 'Tuning' }
   );
+}
+
+// Whether Tuning's settings differ from the session's. A start card (start
+// over, a new shuffle) always counts; so does a shuffle seed dropped to
+// shuffle again.
+function settingsChanged(before, after) {
+  if (after.startIndex !== undefined) return true;
+  const keys = new Set([...Object.keys(after), 'shuffleSeed']);
+  return [...keys].some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
 }
 
 function restart(settings, overrides) {
