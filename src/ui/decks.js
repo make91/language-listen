@@ -10,6 +10,7 @@ import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSave
 import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
+import { openCheckSound } from './checkSound.js';
 import { tileText, tileHtml, languageLabel } from './tile.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
@@ -46,10 +47,12 @@ function cardsText(n) {
 //     catalogue deck, whose layout is known (no Check the sound).
 //   onResume(inspection, record): straight to Listen with the deck's own settings.
 //   onListen(): back to the running session.
+//   onLayout(inspection, overrides): your own deck's card layout, changed from
+//     its menu (Check the sound has saved it already).
 //   onSettings(): the Settings sheet.
 export async function renderDecks(container, options) {
   teardown?.();
-  const { active, onOpen, onResume, onListen, onSettings } = options;
+  const { active, onOpen, onResume, onListen, onSettings, onLayout } = options;
   let alive = true;
   const stops = [];
   teardown = () => {
@@ -432,6 +435,8 @@ export async function renderDecks(container, options) {
 
   function openDeckMenu(entry) {
     const { deck, pack } = entry;
+    // A ready-made deck's layout is known; only your own decks have one to change.
+    const own = !pack && !deck.packId && !deck.packUrl;
     openSheet(
       (body, close) => {
         body.innerHTML = `
@@ -446,10 +451,25 @@ export async function renderDecks(container, options) {
                    <p class="text-sm muted">Your place is kept.</p>`
                 : ''
             }
+            ${
+              own
+                ? `<button data-role="layout" class="row w-full text-left">
+                    <span class="flex-1"><span class="block font-semibold">Card layout</span><span class="block text-sm muted">Which field is spoken first, second, or only shown</span></span>
+                    <span aria-hidden="true">›</span>
+                  </button>`
+                : ''
+            }
             <button data-role="remove" class="btn btn-o w-full">Remove${isNative ? ' from this phone' : ''}</button>
             <p data-role="menu-error" class="text-sm font-semibold text-err"></p>
           </div>`;
         body.querySelector('[data-role="close"]').addEventListener('click', close);
+        body.querySelector('[data-role="layout"]')?.addEventListener('click', () => {
+          close();
+          openStored(deck, (inspection) => {
+            setStatus('');
+            openCheckSound(inspection, { confirmLabel: 'Save', onConfirm: (overrides) => onLayout?.(inspection, overrides) });
+          });
+        });
         body.querySelector('[data-role="update"]')?.addEventListener('click', async (event) => {
           event.currentTarget.disabled = true;
           event.currentTarget.textContent = 'Downloading…';

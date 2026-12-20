@@ -56,6 +56,7 @@ function showDecks() {
     onResume: (inspection, record) => startSession(inspection, record.overrides, { ...record.settings }),
     onListen: showListen,
     onSettings: openAppSettings,
+    onLayout: layoutChanged,
   });
 }
 
@@ -233,6 +234,22 @@ function restart(settings, overrides) {
     stats: session.sessionStats(),
     sleep: sleep && !sleep.fired ? { ms: sleep.remainingMs, fade: sleep.fade } : null,
   });
+}
+
+// Your own deck's card layout, changed from its menu on Decks. Check the sound
+// has saved it for the deck; the saved session (what Resume plays) takes it
+// too, and the deck playing restarts with it at the card it was on.
+function layoutChanged(inspection, overrides) {
+  const deckKey = inspection.deckId ?? inspection.deckHash;
+  if (current && current.deck.key === deckKey && isLive(current.session)) {
+    current.inspection = inspection;
+    restart({ ...current.session.settings }, overrides);
+    return;
+  }
+  const record = loadDeckSession(deckKey);
+  if (record) {
+    saveDeckSession({ ...record, overrides, cardCount: buildDeck(inspection, overrides).cards.length });
+  }
 }
 
 // The app opened again while its service still plays (it was swiped away):
