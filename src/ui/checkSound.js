@@ -1,7 +1,9 @@
 // Check the sound: the field mapping for your own deck, shown as what you
-// will hear. One real card as a sequence of slots (spoken first, spoken
-// second, shown but not spoken); tap a slot's field to change it, step through
-// cards to check. Seen once per deck; afterwards Tuning → Card layout opens it.
+// will see and hear. One real card as a sequence of slots: the first side and
+// the second, each with its text and its sound, then the lines shown but not
+// spoken; change a slot's field, step through cards to check. Text and sound
+// are apart because a deck may keep them in different fields (the Swedish _22
+// deck: the sentence's text in "translation", its recording in "Front"). Seen once per deck; afterwards Tuning → Card layout opens it.
 // Ready-made decks skip it: their layout is known.
 import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
@@ -14,11 +16,14 @@ function audioCandidates(model, mapping) {
   return model.fieldHasAudio.map((has, i) => (has && i !== mapping.front && i !== mapping.back ? i : -1)).filter((i) => i >= 0);
 }
 
-function fieldSelect(role, model, selected, { none = false } = {}) {
-  const options = model.fieldNames
-    .map((name, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${model.fieldHasAudio[i] ? '🔊 ' : ''}${escapeHtml(name)}</option>`)
-    .join('');
-  return `<select data-role="${role}" class="field w-auto max-w-[55%] py-1 text-sm font-semibold">${none ? `<option value="-1" ${selected < 0 ? 'selected' : ''}>Nothing</option>` : ''}${options}</select>`;
+function fieldSelect(role, model, selected) {
+  const options = model.fieldNames.map((name, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+  return `<select data-role="${role}" class="field w-auto max-w-[60%] py-1 text-sm font-semibold">${options}</select>`;
+}
+
+// One row of a side: "Text" or "Sound" and what goes there.
+function part(label, content) {
+  return `<div class="flex items-center justify-between gap-2 min-h-9"><span class="text-sm font-semibold muted">${label}</span>${content}</div>`;
 }
 
 function textOrEmpty(text) {
@@ -43,8 +48,23 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
         const fields = notes[noteAt]?.fields ?? [];
         const text = (i) => (i >= 0 ? previewText(fields[i] ?? '') : '');
         const hasSound = (i) => /\[sound:/.test(fields[i] ?? '');
+        // A field with text on some card (of the first 40): a recording-only field has nothing to show.
+        const hasTextAt = (i) => notes.slice(0, 40).some((note) => previewText(note.fields[i] ?? ''));
         const candidates = audioCandidates(model, mapping);
         if (mapping.audioOnly.some((i) => !candidates.includes(i))) mapping.audioOnly = candidates.slice(0, 1);
+        // The first side's sound: its text field's own recording when it has
+        // one; else a recording from another field, or the voice, picked here
+        // when the deck has recordings to pick from.
+        function frontSound() {
+          if (model.fieldHasAudio[mapping.front]) return '<span class="text-sm">Its own recording</span>';
+          if (!candidates.length) return '<span class="text-sm">Read by the voice</span>';
+          const chosen = mapping.audioOnly[0] ?? -1;
+          const options = [
+            ...candidates.map((i) => `<option value="${i}" ${i === chosen ? 'selected' : ''}>Recording in ${escapeHtml(model.fieldNames[i])}</option>`),
+            `<option value="-1" ${chosen < 0 ? 'selected' : ''}>Read by the voice</option>`,
+          ].join('');
+          return `<select data-role="audio" class="field w-auto max-w-[60%] py-1 text-sm font-semibold" aria-label="Sound of the first side">${options}</select>`;
+        }
 
         body.innerHTML = `
           <div class="space-y-4 pb-4">
@@ -64,33 +84,24 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
 
             <ol class="space-y-3">
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="label">1 · Spoken first</span>
-                  ${fieldSelect('front', model, mapping.front)}
-                </div>
+                <span class="label">1 · First</span>
                 <p data-role="front-text" class="card-text text-xl">${textOrEmpty(text(mapping.front))}</p>
-                <p class="text-xs muted">${
-                  hasSound(mapping.front)
-                    ? 'Plays the deck’s own recording'
-                    : mapping.audioOnly.some(hasSound)
-                      ? `Plays the recording in ${escapeHtml(model.fieldNames[mapping.audioOnly.find(hasSound)])}; this text is shown, in the transcript too`
-                      : 'Read by the voice you pick in Tuning'
-                }</p>
+                ${part('Text', fieldSelect('front', model, mapping.front))}
+                ${part('Sound', frontSound())}
               </li>
               <li class="text-sm muted pl-4">… time to think</li>
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="label">2 · Spoken second</span>
-                  ${fieldSelect('back', model, mapping.back)}
-                </div>
+                <span class="label">2 · Second</span>
                 <p data-role="back-text" class="card-text text-lg">${textOrEmpty(text(mapping.back))}</p>
+                ${part('Text', fieldSelect('back', model, mapping.back))}
+                ${part('Sound', `<span class="text-sm">${model.fieldHasAudio[mapping.back] ? 'Its own recording' : 'Read by the voice'}</span>`)}
               </li>
               <li class="rounded-2xl border-2 border-dashed border-line p-4 space-y-2">
                 <div class="flex items-center gap-2">${icon('eye', 'w-5 h-5')}<span class="label">Shown, not spoken</span></div>
                 <div class="space-y-1">
                   ${model.fieldNames
                     .map((name, i) =>
-                      i === mapping.front || i === mapping.back
+                      i === mapping.front || i === mapping.back || !hasTextAt(i)
                         ? ''
                         : `<label class="flex items-start gap-2">
                             <input type="checkbox" data-role="shown" value="${i}" class="mt-1.5 accent-[var(--c-pet)]" ${mapping.shown.includes(i) ? 'checked' : ''} />
@@ -100,18 +111,6 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
                     .join('')}
                 </div>
               </li>
-              ${
-                candidates.length > 1
-                  ? `<li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
-                      <label class="label" for="cs-audio">Recording to play with the first side</label>
-                      <select id="cs-audio" data-role="audio" class="field">${candidates
-                        .map((i) => `<option value="${i}" ${mapping.audioOnly[0] === i ? 'selected' : ''}>🔊 ${escapeHtml(model.fieldNames[i])}</option>`)
-                        .join('')}</select>
-                    </li>`
-                  : candidates.length === 1
-                    ? `<li class="text-sm muted">🔊 Also plays the recording in <b class="text-ink">${escapeHtml(model.fieldNames[candidates[0]])}</b></li>`
-                    : ''
-              }
             </ol>
 
             <div class="flex items-center justify-between gap-2">
@@ -120,7 +119,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
               <button data-role="next" class="icon-btn" aria-label="Next card" ${noteAt >= notes.length - 1 ? 'disabled' : ''}>${icon('chevron', 'w-6 h-6')}</button>
             </div>
           </div>
-          <div class="sticky bottom-0 mt-auto -mx-4 bg-sf border-t border-line px-4 pt-3 pb-1">
+          <div class="sticky mt-auto -mx-4 bg-sf border-t border-line px-4 pt-3" style="bottom: calc(-1rem - var(--safe-bottom)); margin-bottom: calc(-1rem - var(--safe-bottom)); padding-bottom: calc(1rem + var(--safe-bottom))">
             <button data-role="confirm" class="btn w-full max-w-lg mx-auto">${icon('play', 'w-5 h-5')}${escapeHtml(confirmLabel)}</button>
           </div>`;
 
@@ -134,8 +133,12 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
           })
         );
         $('front').addEventListener('change', (e) => {
+          const before = mapping.front;
           mapping.front = Number(e.target.value);
           mapping.shown = mapping.shown.filter((i) => i !== mapping.front);
+          // The text moved off a field with a recording (the _22 deck's Front):
+          // that recording stays the first side's sound.
+          if (model.fieldHasAudio[before] && !model.fieldHasAudio[mapping.front] && before !== mapping.back) mapping.audioOnly = [before];
           draw();
         });
         $('back').addEventListener('change', (e) => {
@@ -149,7 +152,8 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Sounds r
           })
         );
         $('audio')?.addEventListener('change', (e) => {
-          mapping.audioOnly = [Number(e.target.value)];
+          const i = Number(e.target.value);
+          mapping.audioOnly = i >= 0 ? [i] : [];
         });
         $('prev').addEventListener('click', () => {
           noteAt = Math.max(0, noteAt - 1);
