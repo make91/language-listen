@@ -917,6 +917,8 @@ def build_order(sentences, ranks, exposures_target, reinforce, max_new, recent_w
 # Any fixed moment works (2026-11-13, the first smart deck); what matters is that it never changes.
 BUILD_TIMESTAMP = 1_763_020_800
 
+# Sentences with digits are left out ("Sie ist 81." looks like three easy words, but the voice says
+# "einundachtzig", a word never taught). Numbers written out as words are taught like any other word.
 LANGUAGES = {
     "sv": {"analyse": analyse_swedish, "max_words": 14, "label": "Swedish"},
     "ja": {"analyse": analyse_japanese, "max_words": 20, "label": "Japanese", "reader": japanese_reader},
@@ -989,7 +991,7 @@ def main():
     rank_senses(ranks, analysed, sense_counts)
 
     seen, sentences = set(), []
-    duplicates = too_long = no_words = 0
+    duplicates = too_long = no_words = digits = 0
     for (target, en), a in zip(pairs, analysed):
         if a["key"] in seen:
             duplicates += 1
@@ -1000,6 +1002,9 @@ def main():
             continue
         if not a["content"]:
             no_words += 1
+            continue
+        if re.search(r"\d", target):
+            digits += 1
             continue
         names_in = sum(1 for w in a["words"] if w not in a["content"])
         sentences.append({"text": target, "en": en, "words": a["content"], "length": len(a["words"]), "names": names_in})
@@ -1070,7 +1075,7 @@ def main():
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
     print(f"read: {sum(per_source.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_source.items()))
-    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers, {same_english} with the same English as another")
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers, {digits} with digits, {same_english} with the same English as another")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
     print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
           + (f"; cut at --limit {args.limit}" if args.limit else ""))
