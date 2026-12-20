@@ -225,12 +225,6 @@ class NativePlaybackPlugin : Plugin() {
         }
         val s = call.getObject("settings") ?: error("settings is missing")
         val stats = call.getObject("stats")
-        fun voice(prefix: String) = SessionSpec.Voice(
-            lang = s.optString("${prefix}Lang").ifBlank { null },
-            voiceName = s.optString("${prefix}VoiceURI").ifBlank { null },
-            rate = s.optDouble("${prefix}TtsRate", 1.0).toFloat(),
-            pitch = s.optDouble("${prefix}Pitch", 1.0).toFloat(),
-        )
         val deckId = call.getString("deckId") ?: error("deckId is missing")
         return SessionSpec(
             deckId = deckId,
@@ -240,22 +234,20 @@ class NativePlaybackPlugin : Plugin() {
             startIndex = call.getInt("startIndex") ?: 0,
             saveProgress = call.getBoolean("saveProgress") ?: false,
             resumeKey = call.getString("resumeKey")?.ifBlank { null } ?: deckId,
-            targetFirst = s.optString("direction") != "native-to-target",
-            speakAnswer = s.optString("direction") != "target-only",
-            thinkingMs = s.optLong("thinkingMs"),
-            pauseMs = s.optLong("pauseMs"),
-            repeatTarget = s.optBoolean("repeatTarget"),
-            repeatDelayMs = s.optLong("repeatDelayMs"),
-            forceTts = s.optBoolean("forceTts"),
-            deckAudioRate = s.optDouble("deckAudioRate", 1.0).toFloat(),
-            target = voice("target"),
-            native = voice("native"),
             heard = stats?.optInt("heard") ?: 0,
             replayed = stats?.optInt("replayed") ?: 0,
             listenedMs = stats?.optLong("listenedMs") ?: 0,
             sleepMs = call.getLong("sleepMs") ?: 0,
             sleepFade = call.getBoolean("sleepFade") ?: true,
-        )
+        ).withSettings(s)
+    }
+
+    /** `{settings}`: Tuning's changes to the session playing, used from its next card (see SessionService.updateSettings). */
+    @PluginMethod
+    fun updateSettings(call: PluginCall) {
+        val s = call.getObject("settings") ?: return call.reject("settings is missing")
+        SessionService.updateSettings(context, s)
+        call.resolve()
     }
 
     @PluginMethod

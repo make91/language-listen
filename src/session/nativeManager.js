@@ -67,6 +67,13 @@ export class NativeSessionManager extends SessionManager {
     }
   }
 
+  updateSettings(next) {
+    super.updateSettings(next);
+    NativePlayback.updateSettings({ settings: this.settings }).catch((err) =>
+      console.warn('Language Listen: the app could not take the new settings.', err)
+    );
+  }
+
   _apply(state = {}) {
     const { index, status, phase } = state;
     if (!status || status === 'idle' || typeof index !== 'number') return;

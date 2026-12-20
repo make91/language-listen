@@ -151,8 +151,9 @@ function ended(session) {
   });
 }
 
-// Tuning: a sheet over Listen. Done restarts the session at the card playing
-// with the new settings, so changes apply from the next card.
+// Tuning: a sheet over Listen. On Done, the session playing takes the new
+// settings from its next card on; only another order, a start card or other
+// shown lines start it again, at the card playing.
 function openTuning() {
   if (!current) return;
   const { session, inspection, built, known } = current;
@@ -181,6 +182,15 @@ function openTuning() {
           // Nothing changed: carry on as before. A restart would play the card
           // playing again from its start.
           if (!change && !settingsChanged(session.settings, settings)) return;
+          // Timings, voices, speed and the like: the session playing takes them
+          // from its next line on. Only another order, a start card or other
+          // shown lines (the cards themselves change) need a new session.
+          if (!change && !needsRestart(session.settings, settings)) {
+            session.updateSettings(settings);
+            const { inspection: ins, overrides: ov, built: b, deck: d } = current;
+            saveDeckSession({ deckKey: d.key, packUrl: ins.packUrl, deckName: b.name, cardCount: b.cards.length, overrides: ov, settings: session.settings });
+            return;
+          }
           let overrides = current.overrides;
           // Other shown lines: the deck is built again with them. Your own deck
           // keeps the layout, as Check the sound does.
@@ -203,6 +213,12 @@ function settingsChanged(before, after) {
   if (after.startIndex !== undefined) return true;
   const keys = new Set([...Object.keys(after), 'shuffleSeed']);
   return [...keys].some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+}
+
+// What only a new session can do: another order or shuffle, or a start card.
+function needsRestart(before, after) {
+  if (after.startIndex !== undefined) return true;
+  return before.order !== after.order || (after.order === 'random' && before.shuffleSeed !== after.shuffleSeed);
 }
 
 function restart(settings, overrides) {

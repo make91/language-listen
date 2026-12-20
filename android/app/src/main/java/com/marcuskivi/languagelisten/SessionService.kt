@@ -62,17 +62,19 @@ data class SessionSpec(
     val saveProgress: Boolean,
     /** Where the place is saved: the deck id in order, "deckId#seed" shuffled (session/shuffle.js). */
     val resumeKey: String,
-    val targetFirst: Boolean,
+    // The settings: from the page's settings object by [withSettings], when the session starts and when Tuning
+    // changes them while it plays.
+    val targetFirst: Boolean = true,
     /** False for the 'target-only' direction: the answer is shown on the page and lock screen, never spoken. */
-    val speakAnswer: Boolean,
-    val thinkingMs: Long,
-    val pauseMs: Long,
-    val repeatTarget: Boolean,
-    val repeatDelayMs: Long,
-    val forceTts: Boolean,
-    val deckAudioRate: Float,
-    val target: Voice,
-    val native: Voice,
+    val speakAnswer: Boolean = true,
+    val thinkingMs: Long = 0,
+    val pauseMs: Long = 0,
+    val repeatTarget: Boolean = false,
+    val repeatDelayMs: Long = 0,
+    val forceTts: Boolean = false,
+    val deckAudioRate: Float = 1f,
+    val target: Voice = Voice(null, null, 1f, 1f),
+    val native: Voice = Voice(null, null, 1f, 1f),
     /** Counts carried over when the page restarts a session with new settings (Tuning). */
     val heard: Int = 0,
     val replayed: Int = 0,
@@ -82,6 +84,28 @@ data class SessionSpec(
     val sleepFade: Boolean = true,
 ) {
     data class Voice(val lang: String?, val voiceName: String?, val rate: Float, val pitch: Float)
+
+    /** This spec with the page's settings object (ui/settings.js) in place of its own; the cards and place stay. */
+    fun withSettings(s: JSONObject): SessionSpec {
+        fun voice(prefix: String) = Voice(
+            lang = s.optString("${prefix}Lang").ifBlank { null },
+            voiceName = s.optString("${prefix}VoiceURI").ifBlank { null },
+            rate = s.optDouble("${prefix}TtsRate", 1.0).toFloat(),
+            pitch = s.optDouble("${prefix}Pitch", 1.0).toFloat(),
+        )
+        return copy(
+            targetFirst = s.optString("direction") != "native-to-target",
+            speakAnswer = s.optString("direction") != "target-only",
+            thinkingMs = s.optLong("thinkingMs"),
+            pauseMs = s.optLong("pauseMs"),
+            repeatTarget = s.optBoolean("repeatTarget"),
+            repeatDelayMs = s.optLong("repeatDelayMs"),
+            forceTts = s.optBoolean("forceTts"),
+            deckAudioRate = s.optDouble("deckAudioRate", 1.0).toFloat(),
+            target = voice("target"),
+            native = voice("native"),
+        )
+    }
 }
 
 /**
@@ -219,6 +243,11 @@ class SessionService : Service() {
                 handler.post { jump(i) }
             }
             ACTION_STOP -> handler.post { finish("stopped") }
+            ACTION_SETTINGS -> {
+                val settings = pendingSettings
+                pendingSettings = null
+                if (settings != null) handler.post { applySettings(settings) }
+            }
             else -> if (spec == null) stopSelf()
         }
         // A session needs the page's card list, which a restart would not have.
@@ -556,6 +585,19 @@ class SessionService : Service() {
         next()
     }
 
+    /**
+     * Tuning's changes while the session plays: the card playing keeps the steps it was built with, and the next
+     * card, already prepared with the old settings, is prepared again with the new ones.
+     */
+    private fun applySettings(settings: JSONObject) {
+        val s = spec ?: return
+        spec = s.withSettings(settings)
+        prepared.remove(cardIndex + 1)?.let(::deleteFiles)
+        // A card still being prepared with the old settings is prepared again once it is done (see [prepared]).
+        prepare(cardIndex + 1)
+        publish()
+    }
+
     private fun done() {
         status = "finished"
         endReason = "finished"
@@ -642,6 +684,10 @@ class SessionService : Service() {
         preparing.remove(i)
         if (spec !== s || (i != cardIndex && i != cardIndex + 1)) {
             deleteFiles(built)
+            // Built with settings changed since (Tuning, same deck): again with the new ones. Only now, after its
+            // files are gone, since the new build writes the same file names.
+            val now = spec
+            if (now != null && now.deckId == s.deckId && now.cards === s.cards && (i == cardIndex || i == cardIndex + 1)) prepare(i)
             return
         }
         prepared[i] = built
@@ -1000,6 +1046,7 @@ class SessionService : Service() {
         private const val ACTION_REPLAY = "com.marcuskivi.languagelisten.REPLAY"
         private const val ACTION_SLEEP = "com.marcuskivi.languagelisten.SLEEP"
         private const val ACTION_PAUSE_LIMIT = "com.marcuskivi.languagelisten.PAUSE_LIMIT"
+        private const val ACTION_SETTINGS = "com.marcuskivi.languagelisten.SETTINGS"
         private const val CUSTOM_END = "end"
         private const val EXTRA_MS = "ms"
         private const val EXTRA_FADE = "fade"
@@ -1064,6 +1111,16 @@ class SessionService : Service() {
         fun stop(context: Context) = command(context, ACTION_STOP)
         fun jump(context: Context, index: Int) = command(context, ACTION_JUMP, index)
         fun replay(context: Context) = command(context, ACTION_REPLAY)
+
+        /** Tuning's settings for the session playing; handed over here like [pending], applied on the session thread. */
+        @Volatile
+        private var pendingSettings: JSONObject? = null
+
+        fun updateSettings(context: Context, settings: JSONObject) {
+            if (!running) return
+            pendingSettings = settings
+            context.startService(Intent(context, SessionService::class.java).setAction(ACTION_SETTINGS))
+        }
 
         fun sleep(context: Context, ms: Long, fade: Boolean) {
             if (!running) return

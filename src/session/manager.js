@@ -396,6 +396,18 @@ export class SessionManager extends EventTarget {
     }
   }
 
+  // Tuning's changes to the session playing, without starting it again: the
+  // card playing carries on as it was going, and the next line spoken uses
+  // them (timings, voices, speed, pitch, direction, the repeat, shown lines'
+  // place). Order, its shuffle and a start card change which card comes when,
+  // so those take a new session instead and are left alone here.
+  updateSettings(next) {
+    const { order, shuffleSeed, startIndex, ...rest } = next;
+    Object.assign(this.settings, rest);
+    this.player.rate = this.settings.deckAudioRate ?? 1;
+    this._emitProgress();
+  }
+
   pause() {
     if (this.status !== 'running') return;
     this.status = 'paused';

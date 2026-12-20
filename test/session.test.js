@@ -81,3 +81,20 @@ test('counts carried over from a restarted session keep counting', () => {
   const session = new SessionManager(cards, settings(), null, 'deck', { stats: { heard: 12, replayed: 2, listenedMs: 60_000 } });
   assert.deepEqual(session.sessionStats(), { heard: 12, replayed: 2, listenedMs: 60_000 });
 });
+
+test('Tuning changes reach the session playing, but not its order or place', () => {
+  const session = new SessionManager(cards, settings({ order: 'random', shuffleSeed: 7, pauseMs: 10000, nativeTtsRate: 1 }), null, 'deck');
+  const order = session.queue.map((c) => c.front);
+  session.index = 5;
+  let progress = 0;
+  session.addEventListener('progress', () => progress++);
+  session.updateSettings(settings({ order: 'sequential', shuffleSeed: 9, startIndex: 0, pauseMs: 3000, nativeTtsRate: 1.2, deckAudioRate: 1.5 }));
+  assert.equal(session.settings.pauseMs, 3000);
+  assert.equal(session._sides(session.queue[5]).answer.ttsRate, 1.2, 'the next line spoken uses the new speed');
+  assert.equal(session.player.rate, 1.5);
+  assert.equal(session.settings.order, 'random', 'order and its seed take a new session');
+  assert.equal(session.settings.shuffleSeed, 7);
+  assert.deepEqual(session.queue.map((c) => c.front), order);
+  assert.equal(session.index, 5);
+  assert.ok(progress > 0, 'the screen is told');
+});
