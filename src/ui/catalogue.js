@@ -75,7 +75,7 @@ function packRow(pack, busyId, error) {
 
 // container: an empty element on the first screen.
 // openNative(deckId, {packId, beforeOpen}): parse and open a deck in the app's store.
-// openBytes(blob): parse and open a downloaded deck (website).
+// openBytes(blob, url): parse and open a deck downloaded from url (website).
 // localDecks: [{deckHash, packId}] in the app's store (Android).
 export function renderCatalogue(container, { openNative, openBytes, localDecks = [] }) {
   teardown?.();
@@ -143,7 +143,7 @@ export function renderCatalogue(container, { openNative, openBytes, localDecks =
       const blob = await response.blob();
       busyId = null;
       render();
-      openBytes(blob);
+      openBytes(blob, pack.url);
     } catch {
       busyId = null;
       error = { packId: pack.id, text: `Could not download ${pack.name}. Check the connection and try again.` };

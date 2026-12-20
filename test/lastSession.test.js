@@ -25,6 +25,11 @@ test('round trip keeps the settings and numeric model ids', () => {
   assert.deepEqual(last.overrides.get(1342697561419), MAPPING);
 });
 
+test('a ready-made deck on the website keeps its address', () => {
+  saveLastSession({ deckKey: 'abc', deckName: 'Japanese', cardCount: 10, overrides: new Map(), settings: SETTINGS, packUrl: 'https://example.com/packs/japanese-abc.apkg' });
+  assert.equal(loadLastSession().packUrl, 'https://example.com/packs/japanese-abc.apkg');
+});
+
 test('a later start replaces the earlier one', () => {
   saveLastSession({ deckKey: 'abc', deckName: 'Swedish', cardCount: 10, overrides: new Map(), settings: SETTINGS });
   saveLastSession({ deckKey: 'def', deckName: 'Greek', cardCount: 5, overrides: new Map(), settings: { ...SETTINGS, targetLang: 'el-GR' } });

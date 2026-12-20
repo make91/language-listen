@@ -80,9 +80,12 @@ export async function renderUpload(container, options) {
   }
   const hasPickerButton = isNative || isFileSystemAccessSupported;
   // Offered only while its deck can still be opened without a picker: one of
-  // the Recent decks (a browser file opened without a handle cannot be).
+  // the Recent decks, or on the website a ready-made deck, fetched again from
+  // its address (the browser's cache usually answers). A browser file opened
+  // without a handle cannot be reopened.
   const last = resumeDeck ? loadLastSession() : null;
-  const lastDeck = last && savedDecks.find((d) => d.deckHash === last.deckKey);
+  const lastDeck =
+    last && (savedDecks.find((d) => d.deckHash === last.deckKey) ?? (!isNative && last.packUrl ? { name: last.deckName } : null));
 
   container.innerHTML = `
     <div class="space-y-6">
@@ -137,7 +140,8 @@ export async function renderUpload(container, options) {
   // beforeOpen: runs once the deck has parsed fine, before it opens (an update
   // removes the old version there, so a failed update keeps it).
   // then: where the parsed deck goes (the field mapping screen unless resuming).
-  async function handleFile(file, handle, nativeDeckId, { packId = null, beforeOpen = null, then = onDeckInspected } = {}) {
+  // packUrl: where a catalogue deck was downloaded from (website), so Resume can fetch it again.
+  async function handleFile(file, handle, nativeDeckId, { packId = null, beforeOpen = null, packUrl = null, then = onDeckInspected } = {}) {
     status.textContent = 'Reading deck…';
     try {
       const buffer = nativeDeckId ? await readDeckBytes(nativeDeckId) : await file.arrayBuffer();
@@ -147,6 +151,7 @@ export async function renderUpload(container, options) {
         return;
       }
       status.textContent = '';
+      if (packUrl) inspection.packUrl = packUrl;
       if (beforeOpen) {
         await beforeOpen().catch((err) => console.warn('Language Listen: could not replace the older version.', err));
       }
@@ -230,11 +235,23 @@ export async function renderUpload(container, options) {
     });
   });
 
-  container.querySelector('[data-role="resume-last"]')?.addEventListener('click', () => {
-    openRecent(lastDeck, (inspection) => {
+  container.querySelector('[data-role="resume-last"]')?.addEventListener('click', async () => {
+    const then = (inspection) => {
       closeCatalogue();
       resumeDeck(inspection, last);
-    });
+    };
+    if (lastDeck.deckHash) {
+      openRecent(lastDeck, then);
+      return;
+    }
+    status.textContent = 'Opening…';
+    try {
+      const response = await fetch(last.packUrl);
+      if (!response.ok) throw new Error(`The server answered ${response.status}`);
+      await handleFile(await response.blob(), null, null, { packUrl: last.packUrl, then });
+    } catch {
+      status.textContent = 'Could not download this deck. Check the connection and try again.';
+    }
   });
 
   container.querySelectorAll('[data-role="remove-recent"]').forEach((btn) => {
@@ -254,6 +271,6 @@ export async function renderUpload(container, options) {
       status.textContent = 'Opening…';
       handleFile(null, null, deckId, opts);
     },
-    openBytes: (blob) => handleFile(blob, null),
+    openBytes: (blob, packUrl) => handleFile(blob, null, null, { packUrl }),
   });
 }

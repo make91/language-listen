@@ -9,12 +9,13 @@ const STORAGE_KEY = 'language-listen:last-session';
 // deckKey: the key the home screen's Recent decks use, i.e. the app's stored
 // copy's id in the Android app and the content hash in a browser (in practice
 // the same value: the app names its copies by their SHA-256).
-export function saveLastSession({ deckKey, deckName, cardCount, overrides, settings }) {
+// packUrl: a ready-made deck's address on the website, where it has no stored copy.
+export function saveLastSession({ deckKey, deckName, cardCount, overrides, settings, packUrl = null }) {
   if (!deckKey) return;
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ deckKey, deckName, cardCount, overrides: [...overrides], settings, savedAt: Date.now() })
+      JSON.stringify({ deckKey, deckName, cardCount, overrides: [...overrides], settings, packUrl, savedAt: Date.now() })
     );
   } catch {
     // Non-fatal — the home screen just won't offer to resume.

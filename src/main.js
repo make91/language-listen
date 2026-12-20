@@ -52,6 +52,7 @@ function showSettings(deck, inspection, overrides) {
     onStart: (settings) => {
       saveLastSession({
         deckKey: inspection.deckId ?? inspection.deckHash,
+        packUrl: inspection.packUrl,
         deckName: deck.name,
         cardCount: deck.cards.length,
         overrides,
