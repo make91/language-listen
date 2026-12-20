@@ -133,7 +133,8 @@ function baseSettings(prefs) {
   return {
     direction: prefs.direction ?? 'target-to-native',
     order: prefs.order ?? 'sequential',
-    thinkingMs: (prefs.thinkingSeconds ?? 5) * 1000,
+    // SV only has one gap between sentences, the pause; the thinking time is kept for the other directions.
+    thinkingMs: prefs.direction === 'target-only' ? 0 : (prefs.thinkingSeconds ?? 5) * 1000,
     pauseMs: (prefs.pauseSeconds ?? 10) * 1000,
     repeatTarget: prefs.repeatTarget ?? false,
     repeatDelayMs: (prefs.repeatDelaySeconds ?? 2) * 1000,
@@ -183,7 +184,7 @@ function timeline(s) {
     s.thinkingS > 0 ? block('Think', `${s.thinkingS} s`, gap(s.thinkingS), 'border-2 border-dashed border-ink2 text-ink', true) : '',
     second,
     s.repeat ? block('Again', s.repeatDelayS ? `+${s.repeatDelayS} s` : '', 2.4, 'bg-ink text-bg') : '',
-    s.pauseS > 0 ? block('Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
+    s.pauseS > 0 ? block(s.direction === 'target-only' ? 'Gap' : 'Pause', `${s.pauseS} s`, gap(s.pauseS), 'bg-sea text-ink2', true) : '',
   ];
   return `<div class="flex gap-1 h-12" aria-hidden="true">${parts.join('')}</div>`;
 }
@@ -200,8 +201,8 @@ function englishName(code) {
 
 function stepper(role, value, label) {
   return `
-    <div class="flex items-center justify-between gap-3">
-      <span class="font-semibold">${label}</span>
+    <div data-role="${role}-row" class="flex items-center justify-between gap-3">
+      <span data-role="${role}-label" class="font-semibold">${label}</span>
       <div class="stepper">
         <button type="button" data-step="${role}" data-delta="-1" aria-label="${label}: less">−</button>
         <output data-role="${role}-out">${value} s</output>
@@ -247,7 +248,9 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   const defaults = {
     direction: base.direction ?? 'target-to-native',
     order: base.order ?? 'sequential',
-    thinkingSeconds: Math.round((base.thinkingMs ?? 5000) / 1000),
+    // In SV only the session's thinking time is 0; the remembered one comes back for the other directions.
+    thinkingSeconds:
+      base.direction === 'target-only' ? (prefs.thinkingSeconds ?? 5) : Math.round((base.thinkingMs ?? 5000) / 1000),
     pauseSeconds: Math.round((base.pauseMs ?? 10000) / 1000),
     repeatTarget: base.repeatTarget ?? false,
     repeatDelaySeconds: Math.round((base.repeatDelayMs ?? 2000) / 1000),
@@ -289,7 +292,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         ${stepper('thinking', defaults.thinkingSeconds, 'Thinking time')}
         ${stepper('pause', defaults.pauseSeconds, 'Pause after the answer')}
         <label class="flex items-center justify-between gap-3">
-          <span class="font-semibold">Say the sentence again after the translation</span>
+          <span data-role="repeat-label" class="font-semibold">Say the sentence again after the translation</span>
           <input data-role="repeat-target" type="checkbox" class="switch" ${defaults.repeatTarget ? 'checked' : ''} />
         </label>
         <div data-role="repeat-delay-wrap" class="${defaults.repeatTarget ? '' : 'hidden'}">
@@ -392,9 +395,17 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
   const repeatTargetCheckbox = $('repeat-target');
   const forceTtsCheckbox = $('force-tts');
 
+  // SV only: one gap between sentences. The thinking time is hidden (and
+  // plays as 0) but kept, so it is back when another direction is chosen.
   function drawTimeline() {
+    const only = $('direction').value === 'target-only';
+    $('thinking-row').classList.toggle('hidden', only);
+    const pauseLabel = only ? 'Gap between sentences' : 'Pause after the answer';
+    $('pause-label').textContent = pauseLabel;
+    $('pause-row').querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-label', `${pauseLabel}: ${b.dataset.delta === '1' ? 'more' : 'less'}`));
+    $('repeat-label').textContent = only ? 'Say the sentence twice' : 'Say the sentence again after the translation';
     $('timeline').innerHTML = timeline({
-      thinkingS: Number($('thinking').value),
+      thinkingS: only ? 0 : Number($('thinking').value),
       pauseS: Number($('pause').value),
       repeat: repeatTargetCheckbox.checked,
       repeatDelayS: Number($('repeat-delay').value),
@@ -403,7 +414,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
       nativeName: englishName(nativeLangSelect?.value),
     });
     const note = $('direction-note');
-    note.textContent = $('direction').value === 'target-only' ? 'The translation is shown, not spoken.' : '';
+    note.textContent = $('direction').value === 'target-only' ? 'The translation shows as soon as the sentence ends, without being spoken.' : '';
   }
 
   // − / + steppers, in whole seconds from 0 to 60.
@@ -646,7 +657,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
     const settings = {
       direction,
       order,
-      thinkingMs: thinkingSeconds * 1000,
+      thinkingMs: direction === 'target-only' ? 0 : thinkingSeconds * 1000,
       pauseMs: pauseSeconds * 1000,
       repeatTarget,
       repeatDelayMs: repeatDelaySeconds * 1000,
