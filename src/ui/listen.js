@@ -18,9 +18,10 @@ export function minutes(ms) {
 }
 
 // "This session: 18 cards · 9 min"
+// HTML: the dot gets room of its own, so "3 cards · 2 min" doesn't run together.
 export function sessionLine(stats) {
   const n = stats.heard;
-  return `${n} card${n === 1 ? '' : 's'} · ${minutes(stats.listenedMs)} min`;
+  return `${n} card${n === 1 ? '' : 's'}<span class="mx-2 muted" aria-hidden="true">·</span>${minutes(stats.listenedMs)} min`;
 }
 
 function sleepText(sleep) {
@@ -83,14 +84,14 @@ function rail(settings, phase, elapsed) {
       const labelHtml = `<span class="text-xs ${current ? 'font-bold text-ink' : 'font-semibold muted'}">${label}${current ? ' ●' : ''}</span>`;
       if (current && timedMs[key] > 0) {
         const ms = timedMs[key];
-        return `<div class="flex-1 pt-1.5 relative">
+        return `<div class="flex-1 pt-2.5 relative">
           <div class="rail-track"><div class="rail-fill" style="animation-duration:${ms}ms;animation-delay:${-Math.min(elapsed, ms)}ms"></div></div>
           ${labelHtml}
         </div>`;
       }
       const line = current ? 'border-t-[5px] border-ink rail-speaking' : done ? 'border-t-4 border-ink2' : 'border-t-4 border-line';
       const dotted = key === 'think' && !current ? 'border-dotted' : '';
-      return `<div class="flex-1 pt-1.5 ${line} ${dotted}">${labelHtml}</div>`;
+      return `<div class="flex-1 pt-2.5 ${line} ${dotted}">${labelHtml}</div>`;
     })
     .join('');
 }
@@ -112,11 +113,11 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
       <!-- The deck's name gets a row of its own (2026-12-18), so a long one shows far more than beside the buttons; past the row it ends in "…". -->
       <button data-role="deck-name" class="block w-full mt-1 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button>
 
-      <div class="mt-3 flex items-baseline justify-between gap-3 text-sm">
-        <p><span class="muted">This session:</span> <span data-role="counts" class="font-semibold"></span></p>
+      <div class="mt-4 flex items-baseline justify-between gap-3 text-sm">
+        <p class="flex items-baseline gap-2.5"><span class="muted">This session</span><span data-role="counts" class="font-semibold"></span></p>
         <p data-role="status" class="font-semibold"></p>
       </div>
-      <div data-role="rail" class="mt-2 flex gap-1.5" aria-hidden="true"></div>
+      <div data-role="rail" class="mt-4 flex gap-3" aria-hidden="true"></div>
 
       <div data-role="paused-note" class="hidden mt-4 flex gap-3 rounded-xl bg-sea px-4 py-3" role="status">
         ${icon('pause', 'w-5 h-5 shrink-0 mt-0.5')}
@@ -151,7 +152,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
   function render(progress = session.currentProgress()) {
     const { status, card, phase, promptText, answerText } = progress;
     const stats = session.sessionStats();
-    $('counts').textContent = sessionLine(stats);
+    $('counts').innerHTML = sessionLine(stats);
     $('status').textContent = status === 'paused' ? 'Paused' : status === 'running' ? 'Playing' : status === 'idle' ? '' : 'Ended';
     // Redrawn only when the phase or the card changes, so pausing holds the fill where it is.
     const { thinkingMs, pauseMs, direction } = session.settings;
