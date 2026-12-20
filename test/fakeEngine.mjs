@@ -35,7 +35,8 @@ export function installEngine({ initial = [], prefs = null } = {}) {
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   globalThis.localStorage = dom.window.localStorage;
-  globalThis.navigator = dom.window.navigator;
+  // Node 21+ has a global navigator with only a getter, so plain assignment throws there.
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, writable: true, value: dom.window.navigator });
 
   return {
     dom,
