@@ -4,14 +4,9 @@ import { createPausableDelay } from './scheduler.js';
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from './progress.js';
 import { newSeed, resumeKey, seededShuffle } from './shuffle.js';
 
-// The sleep timer's fade: over its last FADE_MS the volume falls to FADE_FLOOR,
-// and the card that is playing when it runs out finishes at that volume.
-export const FADE_MS = 20_000;
-export const FADE_FLOOR = 0.25;
-
 // options.stats: counts carried over when a session is restarted with new
 // settings mid-listen (Tuning), so "this session" keeps counting.
-// options.sleep: {ms, fade} to start with a sleep timer already set.
+// options.sleep: {ms} to start with a sleep timer already set.
 export class SessionManager extends EventTarget {
   constructor(cards, settings, media, deckHash, { stats = null, sleep = null } = {}) {
     super();
@@ -40,10 +35,9 @@ export class SessionManager extends EventTarget {
     this.stats = { heard: stats?.heard ?? 0, replayed: stats?.replayed ?? 0, listenedMs: stats?.listenedMs ?? 0 };
     this._runningSince = null;
     // Sleep timer: running time left (paused time doesn't count), whether it has run out.
-    this._sleep = null; // {remainingMs, fade, armedAt, fired}
+    this._sleep = null; // {remainingMs, armedAt, fired}
     this._sleepTimeout = null;
-    this._fadeInterval = null;
-    if (sleep?.ms) this._sleep = { remainingMs: sleep.ms, fade: sleep.fade !== false, armedAt: null, fired: false };
+    if (sleep?.ms) this._sleep = { remainingMs: sleep.ms, armedAt: null, fired: false };
   }
 
   // Position within `queue` — the single shared order both the main view
@@ -111,8 +105,7 @@ export class SessionManager extends EventTarget {
   // propagate out of the run loop.
   async _playSafely(segment) {
     try {
-      this.player.audioEl.volume = this._volume();
-      await playSegment(this.player, { ...segment, volume: this._volume() });
+      await playSegment(this.player, segment);
     } catch (err) {
       console.warn('Language Listen: failed to play a card, skipping.', err);
     }
@@ -170,20 +163,19 @@ export class SessionManager extends EventTarget {
 
   // ---- sleep timer: counts playing time only; when it runs out, the card playing finishes and the session ends ----
 
-  // {remainingMs, fade, fired}, or null when there is no timer.
+  // {remainingMs, fired}, or null when there is no timer.
   sleepState() {
     if (!this._sleep) return null;
     const s = this._sleep;
     const live = s.armedAt === null ? 0 : performance.now() - s.armedAt;
-    return { remainingMs: Math.max(0, Math.round(s.remainingMs - live)), fade: s.fade, fired: s.fired };
+    return { remainingMs: Math.max(0, Math.round(s.remainingMs - live)), fired: s.fired };
   }
 
   // ms: null (or 0) turns it off.
-  setSleepTimer(ms, { fade = true } = {}) {
+  setSleepTimer(ms) {
     this._disarmSleep();
-    this._sleep = ms ? { remainingMs: ms, fade, armedAt: null, fired: false } : null;
+    this._sleep = ms ? { remainingMs: ms, armedAt: null, fired: false } : null;
     if (this.status === 'running') this._armSleep();
-    this._applyVolume();
     this._emitProgress();
   }
 
@@ -195,33 +187,18 @@ export class SessionManager extends EventTarget {
       this._disarmSleep();
       s.remainingMs = 0;
       s.fired = true;
-      this._applyVolume();
       this._emitProgress();
     }, s.remainingMs);
-    if (s.fade) this._fadeInterval = setInterval(() => this._applyVolume(), 500);
   }
 
   _disarmSleep() {
     const s = this._sleep;
     clearTimeout(this._sleepTimeout);
-    clearInterval(this._fadeInterval);
     this._sleepTimeout = null;
-    this._fadeInterval = null;
     if (s && s.armedAt !== null) {
       s.remainingMs = Math.max(0, s.remainingMs - (performance.now() - s.armedAt));
       s.armedAt = null;
     }
-  }
-
-  _volume() {
-    const sleep = this.sleepState();
-    if (!sleep?.fade || sleep.remainingMs >= FADE_MS) return 1;
-    return FADE_FLOOR + (1 - FADE_FLOOR) * (sleep.remainingMs / FADE_MS);
-  }
-
-  // Deck audio follows the fade as it plays; speech takes its volume when each sentence starts.
-  _applyVolume() {
-    this.player.audioEl.volume = this._volume();
   }
 
   // phase, when given, marks a transition (e.g. prompt -> answer becoming

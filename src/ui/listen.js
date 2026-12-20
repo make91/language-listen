@@ -229,13 +229,13 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
 }
 
 // The sleep timer: off at the start of every session, with the last length
-// one tap away (decided 2026-12-17). Its fade is a switch in Settings.
+// one tap away (decided 2026-12-17). No fade: the card playing finishes and it stops
+// (the gaps between cards already make the end quiet; fade removed 2026-12-18).
 export function openSleepTimer(session) {
   openSheet(
     (body, close) => {
       const prefs = loadPreferences();
       const last = prefs.sleepLastMinutes ?? 30;
-      const fade = prefs.sleepFade ?? true;
       const sleep = session.sleepState();
       const on = Boolean(sleep);
       body.innerHTML = `
@@ -257,11 +257,10 @@ export function openSleepTimer(session) {
           <div class="flex flex-wrap gap-2" role="group" aria-label="Length">
             ${SLEEP_CHOICES.map((m) => `<button class="chip" data-min="${m}" aria-pressed="false">${m} min</button>`).join('')}
           </div>
-          <p class="text-sm muted">${fade ? 'The last card fades out.' : 'No fade at the end.'} Change it in Settings.</p>
         </div>`;
       const start = (m) => {
         savePreferences({ sleepLastMinutes: m });
-        session.setSleepTimer(m * 60_000, { fade });
+        session.setSleepTimer(m * 60_000);
         close();
       };
       body.querySelector('[data-role="quick"]')?.addEventListener('click', () => start(last));

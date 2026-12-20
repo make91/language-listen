@@ -232,7 +232,7 @@ function restart(settings, overrides) {
   const sleep = session.sleepState();
   startSession(inspection, overrides, settings, {
     stats: session.sessionStats(),
-    sleep: sleep && !sleep.fired ? { ms: sleep.remainingMs, fade: sleep.fade } : null,
+    sleep: sleep && !sleep.fired ? { ms: sleep.remainingMs } : null,
   });
 }
 

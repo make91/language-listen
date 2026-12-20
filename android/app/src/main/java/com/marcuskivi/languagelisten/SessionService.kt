@@ -79,9 +79,8 @@ data class SessionSpec(
     val heard: Int = 0,
     val replayed: Int = 0,
     val listenedMs: Long = 0,
-    /** Sleep timer at the start: playing time in ms (0 for none), and whether its end fades. */
+    /** Sleep timer at the start: playing time in ms (0 for none). */
     val sleepMs: Long = 0,
-    val sleepFade: Boolean = true,
 ) {
     data class Voice(val lang: String?, val voiceName: String?, val rate: Float, val pitch: Float)
 
@@ -170,10 +169,9 @@ class SessionService : Service() {
     private var pausedAt = 0L
 
     // Sleep timer: playing time left in ms (-1: none). Counts down only while playing; when it runs out, the card
-    // playing finishes (at the faded volume) and the session ends.
+    // playing finishes and the session ends.
     private var sleepRemainingMs = -1L
     private var sleepArmedAt = -1L
-    private var sleepFade = true
     private var sleepFired = false
     private var lastSleepMinute = -1L
 
@@ -181,7 +179,6 @@ class SessionService : Service() {
         override fun run() {
             if (sleepRemainingMs < 0 || sleepFired || status != "running") return
             val left = sleepLeft()
-            applyVolume()
             if (left <= 0) {
                 disarmSleep()
                 sleepRemainingMs = 0
@@ -234,8 +231,7 @@ class SessionService : Service() {
             ACTION_REPLAY -> handler.post { replay() }
             ACTION_SLEEP -> {
                 val ms = intent.getLongExtra(EXTRA_MS, 0)
-                val fade = intent.getBooleanExtra(EXTRA_FADE, true)
-                handler.post { setSleep(ms, fade) }
+                handler.post { setSleep(ms) }
             }
             ACTION_PAUSE_LIMIT -> handler.post { pauseLimitReached() }
             ACTION_JUMP -> {
@@ -342,7 +338,6 @@ class SessionService : Service() {
         endReason = null
         pauseReason = null
         sleepRemainingMs = if (s.sleepMs > 0) s.sleepMs else -1
-        sleepFade = s.sleepFade
         sleepFired = false
         sleepArmedAt = -1
         lastSleepMinute = -1
@@ -395,29 +390,14 @@ class SessionService : Service() {
         }
     }
 
-    private fun setSleep(ms: Long, fade: Boolean) {
+    private fun setSleep(ms: Long) {
         if (spec == null) return
         disarmSleep()
         sleepRemainingMs = if (ms > 0) ms else -1
-        sleepFade = fade
         sleepFired = false
         lastSleepMinute = -1
         if (status == "running") armSleep()
-        applyVolume()
         publish()
-    }
-
-    /** The sleep timer's fade: over its last [FADE_MS] the volume falls to [FADE_FLOOR], and stays there. */
-    private fun volume(): Float {
-        if (sleepRemainingMs < 0 || !sleepFade) return 1f
-        val left = if (sleepFired) 0 else maxOf(0, sleepLeft())
-        if (left >= FADE_MS) return 1f
-        return FADE_FLOOR + (1 - FADE_FLOOR) * left.toFloat() / FADE_MS
-    }
-
-    private fun applyVolume() {
-        val v = volume()
-        try { player?.setVolume(v, v) } catch (_: IllegalStateException) {}
     }
 
     private fun alarmIntent(): PendingIntent = PendingIntent.getService(
@@ -507,8 +487,6 @@ class SessionService : Service() {
             p.setDataSource(file.path)
             p.prepare()
             if (rate != 1f) p.playbackParams = p.playbackParams.setSpeed(rate)
-            val v = volume()
-            p.setVolume(v, v)
             p.start()
             playing = true
             val ms = (p.duration / rate).toLong()
@@ -858,7 +836,6 @@ class SessionService : Service() {
             .put("replayed", replayed)
             .put("listenedMs", listenedNow())
             .put("sleepRemainingMs", if (sleepRemainingMs < 0) -1 else maxOf(0, left))
-            .put("sleepFade", sleepFade)
             .put("sleepFired", sleepFired)
             .put("endReason", endReason ?: JSONObject.NULL)
             .put("pauseReason", pauseReason ?: JSONObject.NULL)
@@ -1049,7 +1026,6 @@ class SessionService : Service() {
         private const val ACTION_SETTINGS = "com.marcuskivi.languagelisten.SETTINGS"
         private const val CUSTOM_END = "end"
         private const val EXTRA_MS = "ms"
-        private const val EXTRA_FADE = "fade"
         private const val EXTRA_INDEX = "index"
         private const val CHANNEL = "session"
         private const val NOTIFICATION_ID = 1
@@ -1059,9 +1035,6 @@ class SessionService : Service() {
         /** A session left paused this long ends by itself, whatever paused it (the place is saved). */
         private const val PAUSE_LIMIT_MS = 10 * 60_000L
         private const val SLEEP_TICK_MS = 1_000L
-        /** Kept in step with session/manager.js's FADE_MS and FADE_FLOOR. */
-        private const val FADE_MS = 20_000L
-        private const val FADE_FLOOR = 0.25f
         /** Petrol, the app's colour (style.css --c-pet). */
         private const val ACCENT = 0xFF0E5A66.toInt()
         const val PREFS_RESUME = "resume"
@@ -1122,10 +1095,10 @@ class SessionService : Service() {
             context.startService(Intent(context, SessionService::class.java).setAction(ACTION_SETTINGS))
         }
 
-        fun sleep(context: Context, ms: Long, fade: Boolean) {
+        fun sleep(context: Context, ms: Long) {
             if (!running) return
             context.startService(
-                Intent(context, SessionService::class.java).setAction(ACTION_SLEEP).putExtra(EXTRA_MS, ms).putExtra(EXTRA_FADE, fade),
+                Intent(context, SessionService::class.java).setAction(ACTION_SLEEP).putExtra(EXTRA_MS, ms),
             )
         }
 

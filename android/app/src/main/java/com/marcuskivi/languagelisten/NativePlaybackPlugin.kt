@@ -29,8 +29,8 @@ import java.util.concurrent.TimeUnit
  * `rememberDeck` takes an optional `packId`; `moveResumePosition({from, to})` carries a position over to an update.
  *
  * Session: `startSession({...})` hands the whole session to [SessionService]; `pause()`, `resume()`, `stop()`,
- * `jump({index})`, `replay()`, `setSleepTimer({ms, fade})`, `getState()`; event `progress` with `{index, total, phase,
- * status, deckId, heard, replayed, listenedMs, sleepRemainingMs, sleepFade, sleepFired, endReason, pauseReason}`.
+ * `jump({index})`, `replay()`, `setSleepTimer({ms})`, `getState()`; event `progress` with `{index, total, phase,
+ * status, deckId, heard, replayed, listenedMs, sleepRemainingMs, sleepFired, endReason, pauseReason}`.
  * `getResumePositions()` → `{positions: {key: index}}`, written by the service as cards advance; a key is a deck id
  * (in order) or "deckId#seed" (shuffled).
  *
@@ -238,7 +238,6 @@ class NativePlaybackPlugin : Plugin() {
             replayed = stats?.optInt("replayed") ?: 0,
             listenedMs = stats?.optLong("listenedMs") ?: 0,
             sleepMs = call.data.optLong("sleepMs", 0),
-            sleepFade = call.getBoolean("sleepFade") ?: true,
         ).withSettings(s)
     }
 
@@ -274,12 +273,12 @@ class NativePlaybackPlugin : Plugin() {
         call.resolve()
     }
 
-    /** `{ms, fade}`: playing time until the session ends after the card then playing; 0 turns it off. */
+    /** `{ms}`: playing time until the session ends after the card then playing; 0 turns it off. */
     @PluginMethod
     fun setSleepTimer(call: PluginCall) {
         // Not call.getLong: it gives null for a number that arrives as an Integer (any timer under ~24 days),
         // which read as 0 turned the timer off at every choice. optLong takes any number.
-        SessionService.sleep(context, call.data.optLong("ms", 0), call.getBoolean("fade") ?: true)
+        SessionService.sleep(context, call.data.optLong("ms", 0))
         call.resolve()
     }
 

@@ -4,7 +4,6 @@ import { escapeHtml } from './escapeHtml.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { currentTheme, setTheme } from './theme.js';
-import { loadPreferences, savePreferences } from './preferences.js';
 import { loadCachedIndex } from '../catalogue/catalogue.js';
 
 const PRIVACY_URL = 'https://marcuskivi.com/language-listen/privacy.html';
@@ -22,7 +21,6 @@ export function openAppSettings() {
     (body, close) => {
       function draw() {
         const theme = currentTheme();
-        const fade = loadPreferences().sleepFade ?? true;
         const attribution = loadCachedIndex()?.attribution || TATOEBA;
         body.innerHTML = `
           <div class="space-y-6">
@@ -36,17 +34,6 @@ export function openAppSettings() {
               <div class="flex flex-wrap gap-2" role="group" aria-label="Theme">
                 ${THEMES.map(([value, label]) => `<button class="chip" data-role="theme" data-value="${value}" aria-pressed="${theme === value}">${label}</button>`).join('')}
               </div>
-            </section>
-
-            <section class="space-y-2">
-              <h3 class="label">Sleep timer</h3>
-              <label class="flex items-center justify-between gap-4">
-                <span>
-                  <span class="block font-semibold">Fade out the last card</span>
-                  <span class="block text-sm muted">When the timer runs out, the voice gets quieter through the card that is playing, then stops.</span>
-                </span>
-                <input type="checkbox" role="switch" class="switch" data-role="sleep-fade" ${fade ? 'checked' : ''} />
-              </label>
             </section>
 
             <section class="space-y-2">
@@ -72,7 +59,6 @@ export function openAppSettings() {
             draw();
           })
         );
-        body.querySelector('[data-role="sleep-fade"]').addEventListener('change', (e) => savePreferences({ sleepFade: e.target.checked }));
       }
       draw();
     },

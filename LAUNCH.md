@@ -81,7 +81,7 @@ Things to check (they can't be tested in the container). The release build is sh
 - **Screen off:** start a session, turn the screen off, pocket the phone for 10+ minutes. It keeps going without stalls.
 - **Controls:** Replay, pause/resume, next and End from the notification and the lock screen, in that order, with the language tile as artwork; play/pause and "previous" (replay) from headphones.
 - **Interruptions:** a phone call pauses it and it carries on after; unplugging headphones (or a Bluetooth disconnect) pauses it and Listen says why; another app's music pauses it. Left paused for 10 minutes, it ends by itself and the notification goes.
-- **Sleep timer:** set 15 min; it stops after the card playing once the time is up, fading out when Settings → Fade out the last card is on, and not when it is off. Paused time doesn't count.
+- **Sleep timer:** set 15 min; it stops after the card playing once the time is up, with no fade. Paused time doesn't count.
 - **Resume:** End mid-deck, close the app, open it again: the docked Resume card continues from the same card in one tap, with that deck's own settings. A shuffled deck resumes in the same order. Removing a deck (⋯ on its row) takes its Resume away.
 - **Swiped away:** swipe the app away while it plays: listening carries on, and opening the app again shows Now playing with Pause, and Listen behind it.
 - **Tuning mid-session:** while a card plays, change the speed or the thinking time and tap Done: the card playing carries on without starting again, and the next card has the new speed and rhythm (also with the screen off after Done). Done with nothing changed changes nothing. Changing the order starts again at a card of the new order; the session's card count keeps counting either way.

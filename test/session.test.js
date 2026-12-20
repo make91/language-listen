@@ -15,7 +15,7 @@ globalThis.Audio = class {
     return Promise.resolve();
   }
 };
-const { SessionManager, FADE_FLOOR } = await import('../src/session/manager.js');
+const { SessionManager } = await import('../src/session/manager.js');
 
 const cards = Array.from({ length: 50 }, (_, i) => ({ front: `s${i}`, back: `t${i}`, frontAudio: [], backAudio: [] }));
 const settings = (over = {}) => ({ direction: 'target-to-native', order: 'sequential', ...over });
@@ -67,14 +67,6 @@ test('the sleep timer counts down only while playing', () => {
   assert.equal(session.sleepState().remainingMs, 45 * 60_000, 'not playing yet: nothing counted');
   session.setSleepTimer(null);
   assert.equal(session.sleepState(), null);
-});
-
-test('the fade starts in the last seconds and stops at its floor', () => {
-  const session = new SessionManager(cards, settings(), null, 'deck', { sleep: { ms: 5_000, fade: true } });
-  const v = session._volume();
-  assert.ok(v < 1 && v > FADE_FLOOR, `5 s before the end the volume is part way down (${v})`);
-  session.setSleepTimer(60_000, { fade: false });
-  assert.equal(session._volume(), 1, 'no fade when it is switched off');
 });
 
 test('counts carried over from a restarted session keep counting', () => {

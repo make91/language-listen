@@ -57,7 +57,6 @@ export class NativeSessionManager extends SessionManager {
         resumeKey: this.resumeKey ?? '',
         stats: this.stats,
         sleepMs: sleep ? Math.round(sleep.remainingMs) : 0,
-        sleepFade: sleep ? sleep.fade : true,
       });
     } catch (err) {
       console.warn('Language Listen: the app could not start the session.', err);
@@ -115,7 +114,7 @@ export class NativeSessionManager extends SessionManager {
     if (!n) return super.sleepState();
     if (typeof n.sleepRemainingMs !== 'number' || n.sleepRemainingMs < 0) return null;
     const live = n.status === 'running' && !n.sleepFired ? performance.now() - this._native.at : 0;
-    return { remainingMs: Math.max(0, Math.round(n.sleepRemainingMs - live)), fade: n.sleepFade !== false, fired: Boolean(n.sleepFired) };
+    return { remainingMs: Math.max(0, Math.round(n.sleepRemainingMs - live)), fired: Boolean(n.sleepFired) };
   }
 
   // Why the service paused, when it wasn't the pause button: 'headphones' or 'call'.
@@ -153,14 +152,14 @@ export class NativeSessionManager extends SessionManager {
     NativePlayback.replay();
   }
 
-  setSleepTimer(ms, { fade = true } = {}) {
+  setSleepTimer(ms) {
     // Shown at once; the service's event replaces it.
     this._native = this._native && {
-      state: { ...this._native.state, sleepRemainingMs: ms || -1, sleepFade: fade, sleepFired: false },
+      state: { ...this._native.state, sleepRemainingMs: ms || -1, sleepFired: false },
       at: performance.now(),
     };
-    if (!this._native) this._sleep = ms ? { remainingMs: ms, fade, armedAt: null, fired: false } : null;
-    NativePlayback.setSleepTimer({ ms: ms || 0, fade });
+    if (!this._native) this._sleep = ms ? { remainingMs: ms, armedAt: null, fired: false } : null;
+    NativePlayback.setSleepTimer({ ms: ms || 0 });
     this._emitProgress();
   }
 
