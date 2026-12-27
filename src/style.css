@@ -166,8 +166,9 @@ body::before {
     color: var(--c-ink);
     border-color: var(--c-line);
   }
+  /* Every tap target is at least 48 px, Android's minimum (Play's pre-launch accessibility check flags less). */
   .btn-sm {
-    min-height: 40px;
+    min-height: 48px;
     font-size: 14px;
     padding: 0 0.75rem;
   }
@@ -236,7 +237,7 @@ body::before {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    min-height: 40px;
+    min-height: 48px;
     padding: 0 0.75rem;
     border-radius: 8px;
     border: 1.5px solid var(--c-line);
@@ -292,8 +293,8 @@ body::before {
   .stepper button {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border-radius: 10px;
     border: 1.5px solid var(--c-line);
     font-weight: 700;
@@ -310,7 +311,7 @@ body::before {
 
   .field {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     border-radius: 10px;
     border: 1.5px solid var(--c-line);
     background: var(--c-sf);

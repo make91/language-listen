@@ -112,7 +112,8 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
         <button data-role="tuning" class="icon-btn" aria-label="Tuning">${icon('tune', 'w-6 h-6')}</button>
       </div>
       <!-- The deck's name gets a row of its own (2026-12-18), so a long one shows far more than beside the buttons; past the row it ends in "…". -->
-      <button data-role="deck-name" class="block w-full mt-1 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button>
+      <!-- The screen's heading, for TalkBack's jump-by-heading; padded to a 48 px target, the negative margin keeps the layout. -->
+      <h1><button data-role="deck-name" class="block w-full -my-2 py-3 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button></h1>
 
       <div class="mt-4 flex items-baseline justify-between gap-3 text-sm">
         <p class="flex items-baseline gap-2.5"><span class="muted">This session</span><span data-role="counts" class="font-semibold"></span></p>
@@ -127,7 +128,8 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
         }</div>
       </div>
 
-      <div class="mt-8 space-y-3" aria-live="polite">
+      <!-- Not a live region: TalkBack would read each sentence over the app's own speech. -->
+      <div class="mt-8 space-y-3">
         <p data-role="card-text" class="card-text text-[28px] leading-tight font-semibold break-words"></p>
         <p data-role="reading-prompt" class="card-text text-[17px] text-pet whitespace-pre-line"></p>
         <p data-role="answer-text" class="card-text text-xl border-l-[3px] pl-3 break-words"></p>

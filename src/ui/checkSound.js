@@ -16,9 +16,9 @@ function audioCandidates(model, mapping) {
   return model.fieldHasAudio.map((has, i) => (has && i !== mapping.front && i !== mapping.back ? i : -1)).filter((i) => i >= 0);
 }
 
-function fieldSelect(role, model, selected) {
+function fieldSelect(role, model, selected, label) {
   const options = model.fieldNames.map((name, i) => `<option value="${i}" ${i === selected ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
-  return `<select data-role="${role}" class="field w-auto max-w-[60%] py-1 text-sm font-semibold">${options}</select>`;
+  return `<select data-role="${role}" aria-label="${label}" class="field w-auto max-w-[60%] py-1 text-sm font-semibold">${options}</select>`;
 }
 
 // One row of a side: "Text" or "Sound" and what goes there.
@@ -86,14 +86,14 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start li
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
                 <span class="label">1 · First</span>
                 <p data-role="front-text" class="card-text text-xl">${textOrEmpty(text(mapping.front))}</p>
-                ${part('Text', fieldSelect('front', model, mapping.front))}
+                ${part('Text', fieldSelect('front', model, mapping.front, 'Text of the first side'))}
                 ${part('Sound', frontSound())}
               </li>
               <li class="text-sm muted pl-4">… time to think</li>
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
                 <span class="label">2 · Second</span>
                 <p data-role="back-text" class="card-text text-lg">${textOrEmpty(text(mapping.back))}</p>
-                ${part('Text', fieldSelect('back', model, mapping.back))}
+                ${part('Text', fieldSelect('back', model, mapping.back, 'Text of the second side'))}
                 ${part('Sound', `<span class="text-sm">${model.fieldHasAudio[mapping.back] ? 'Its own recording' : 'Read by the voice'}</span>`)}
               </li>
               <li class="rounded-2xl border-2 border-dashed border-line p-4 space-y-2">
@@ -103,8 +103,8 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start li
                     .map((name, i) =>
                       i === mapping.front || i === mapping.back || !hasTextAt(i)
                         ? ''
-                        : `<label class="flex items-start gap-2">
-                            <input type="checkbox" data-role="shown" value="${i}" class="mt-1.5 accent-[var(--c-pet)]" ${mapping.shown.includes(i) ? 'checked' : ''} />
+                        : `<label class="flex items-start gap-2 min-h-12 py-2.5">
+                            <input type="checkbox" data-role="shown" value="${i}" class="mt-1 accent-[var(--c-pet)]" ${mapping.shown.includes(i) ? 'checked' : ''} />
                             <span class="min-w-0"><span class="font-semibold">${escapeHtml(name)}</span> <span class="muted break-words">${escapeHtml(text(i)) || '—'}</span></span>
                           </label>`
                     )

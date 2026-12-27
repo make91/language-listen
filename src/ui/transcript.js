@@ -22,6 +22,12 @@ const EDGE_PX = 800;
 
 const PHASE_WORDS = { prompt: 'Sentence', think: 'Think', answer: 'Answer', rest: 'Pause' };
 
+// What TalkBack reads before a row's sentence; the visible number (or "Now") is hidden from it. The row's own
+// text is its name, so the sentence is read, not just the number.
+function srNum(index, isCurrent) {
+  return `Card ${index + 1}${isCurrent ? ', now playing' : ''}.`;
+}
+
 function rowClass(isCurrent) {
   return `browse-row flex gap-3 px-2 py-2.5 rounded-lg ${isCurrent ? 'outline-2 outline-ink bg-sea' : 'border-b border-line'}`;
 }
@@ -36,16 +42,17 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
   const blurReading = blurBack && readingHidesWithTranslation(settings);
   const reading = (line) =>
     showReading && readingLine(settings) === line
-      ? `<p class="card-text text-sm text-pet break-words whitespace-pre-line ${blurReading ? 'blur-sm select-none' : ''}" ${readingHidesWithTranslation(settings) ? 'data-blur-with-back' : ''}>${escapeHtml(card.reading)}</p>`
+      ? `<p class="card-text text-sm text-pet break-words whitespace-pre-line ${blurReading ? 'blur-sm select-none' : ''}" ${blurReading ? 'aria-hidden="true"' : ''} ${readingHidesWithTranslation(settings) ? 'data-blur-with-back' : ''}>${escapeHtml(card.reading)}</p>`
       : '';
 
   return `
-    <button data-row-index="${index}" class="${rowClass(isCurrent)} w-full text-left" aria-label="Card ${index + 1}${isCurrent ? ', now playing' : ', play from here'}">
-      <span data-role="num" class="w-12 shrink-0 pt-0.5 text-xs ${isCurrent ? 'font-bold' : 'muted'}">${isCurrent ? 'Now' : index + 1}</span>
+    <button data-row-index="${index}" class="${rowClass(isCurrent)} w-full text-left">
+      <span data-role="sr-num" class="sr-only">${srNum(index, isCurrent)}</span>
+      <span data-role="num" aria-hidden="true" class="w-12 shrink-0 pt-0.5 text-xs ${isCurrent ? 'font-bold' : 'muted'}">${isCurrent ? 'Now' : index + 1}</span>
       <span class="min-w-0 flex-1">
         <span class="block card-text break-words ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(promptText) || '(no text)'}</span>
         ${reading('prompt')}
-        <span data-blur-with-back class="block card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}">${escapeHtml(answerText)}</span>
+        <span data-blur-with-back class="block card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}" ${blurBack ? 'aria-hidden="true"' : ''}>${escapeHtml(answerText)}</span>
         ${reading('answer')}
       </span>
     </button>
@@ -72,7 +79,7 @@ function renderTranscript(container, { session, close }) {
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <form data-role="jump-form" class="flex gap-2">
           <input data-role="jump-input" type="number" inputmode="numeric" min="1" max="${total}" placeholder="Go to card #" aria-label="Go to card number, 1 to ${total}" class="field w-36" />
-          <button class="btn btn-q btn-sm">Go</button>
+          <button class="btn btn-q btn-sm min-w-12">Go</button>
         </form>
         <button data-role="hide-toggle" class="chip" aria-pressed="${hideUpcoming}">${icon('eye', 'w-4 h-4')}Translations ahead: ${hideUpcoming ? 'hidden' : 'shown'}</button>
       </div>
@@ -238,6 +245,8 @@ function renderTranscript(container, { session, close }) {
     for (const el of list.querySelectorAll(`[data-row-index="${rowIndex}"] [data-blur-with-back]`)) {
       el.classList.toggle('blur-sm', !isRevealed(phase));
       el.classList.toggle('select-none', !isRevealed(phase));
+      // A blurred translation is hidden from TalkBack too, or it would read out what the screen keeps hidden.
+      el.toggleAttribute('aria-hidden', !isRevealed(phase));
     }
   }
 
@@ -247,6 +256,7 @@ function renderTranscript(container, { session, close }) {
     row.className = `${rowClass(current)} w-full text-left`;
     const num = row.querySelector('[data-role="num"]');
     num.textContent = current ? 'Now' : String(index + 1);
+    row.querySelector('[data-role="sr-num"]').textContent = srNum(index, current);
     num.className = `w-12 shrink-0 pt-0.5 text-xs ${current ? 'font-bold' : 'muted'}`;
     row.querySelector('.card-text')?.classList.toggle('font-semibold', current);
   }

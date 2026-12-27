@@ -170,7 +170,7 @@ function timeline(s) {
   // A gap is never narrower than its word; the spoken parts give way instead.
   const block = (word, seconds, grow, cls, gapBlock = false) =>
     `<div class="flex flex-col items-center justify-center overflow-hidden rounded-md px-1 leading-tight ${cls}" style="flex:${grow} 1 0;min-width:${gapBlock ? 'max-content' : '0'}">
-      <span class="max-w-full truncate text-xs font-bold">${word}</span>${seconds ? `<span class="text-[11px] font-semibold opacity-80">${seconds}</span>` : ''}
+      <span class="max-w-full truncate text-xs font-bold">${word}</span>${seconds ? `<span class="text-[11px] font-semibold">${seconds}</span>` : ''}
     </div>`;
   const gap = (sec) => Math.min(2.6, Math.max(1.4, sec / 4));
   // Each spoken part by its language, in the order the direction plays them.
@@ -302,7 +302,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
         <div data-role="timeline"></div>
         ${stepper('thinking', defaults.thinkingSeconds, 'Thinking time')}
         ${stepper('pause', defaults.pauseSeconds, 'Pause after the answer')}
-        <label class="flex items-center justify-between gap-3">
+        <label class="flex items-center justify-between gap-3 min-h-12">
           <span data-role="repeat-label" class="font-semibold">Say the sentence again after the translation</span>
           <input data-role="repeat-target" type="checkbox" class="switch" ${defaults.repeatTarget ? 'checked' : ''} />
         </label>
@@ -347,7 +347,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           hasResumePoint
             ? `<div data-role="resume-note" class="flex items-center justify-between gap-3 ${defaults.order === 'sequential' ? '' : 'hidden'}">
                 <span class="text-sm">Starts at card ${resumeCardIndex + 1}, where you stopped.</span>
-                <label class="flex items-center gap-2 text-sm font-semibold"><input data-role="start-over" type="checkbox" class="switch" /> From card 1</label>
+                <label class="flex items-center gap-2 min-h-12 text-sm font-semibold"><input data-role="start-over" type="checkbox" class="switch" /> From card 1</label>
               </div>`
             : ''
         }
@@ -385,7 +385,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           ${stepper('native-pitch', defaults.nativePitch, 'Pitch', PITCH)}
         </div>
         <div class="${hasDeckAudio ? '' : 'hidden'} rounded-xl border border-line p-3 space-y-3">
-          <label class="flex items-center justify-between gap-3">
+          <label class="flex items-center justify-between gap-3 min-h-12">
             <span class="font-semibold">Always use text-to-speech<span class="block text-sm font-normal muted">Ignore this deck's recorded audio</span></span>
             <input data-role="force-tts" type="checkbox" class="switch" ${defaults.forceTts ? 'checked' : ''} />
           </label>
