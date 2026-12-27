@@ -135,7 +135,9 @@ class SessionService : Service() {
     private var spec: SessionSpec? = null
     private var zip: ZipFile? = null
     private var mediaIndex: Map<String, String> = emptyMap()
-    private var tts: TextToSpeech? = null
+    /** Swapped by the worker when the engine has gone away ([reconnectTts]); guarded by [ttsLock]. */
+    @Volatile private var tts: TextToSpeech? = null
+    private val ttsLock = Any()
     @Volatile private var ttsReady = CountDownLatch(1)
     private val rendering = ConcurrentHashMap<String, Pair<CountDownLatch, BooleanArray>>()
     private var player: MediaPlayer? = null
@@ -158,9 +160,9 @@ class SessionService : Service() {
     private var stepEndsBy = 0L
     private var pausedByFocus = false
     /**
-     * Whether this session holds audio focus. Lost focus is never returned by itself after a permanent loss, and since
-     * Android 12 the system keeps a player that lost focus muted until its app asks again: without asking on resume, a
-     * session resumed after another app (Netflix) played on silently, cards advancing with no sound.
+     * Whether this session holds audio focus. A permanent loss removes it from the system's focus stack and nothing gives
+     * it back, so a session resumed without asking again would never hear of the next app that starts playing (and would
+     * play over it).
      */
     private var hasFocus = false
 
@@ -321,28 +323,7 @@ class SessionService : Service() {
                 true
             }
         }
-        // The init callback arrives on the main thread; the worker waits for it.
-        val ready = CountDownLatch(1)
-        ttsReady = ready
-        tts = TextToSpeech(applicationContext) { result ->
-            if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Text-to-speech failed to start ($result)")
-            else Log.i(TAG, "Text-to-speech ready, engine ${tts?.defaultEngine}")
-            ready.countDown()
-        }.apply {
-            setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String) {}
-                override fun onDone(id: String) = rendered(id, true)
-                @Deprecated("Deprecated in Java")
-                override fun onError(id: String) {
-                    Log.w(TAG, "Text-to-speech onError $id")
-                    rendered(id, false)
-                }
-                override fun onError(id: String, code: Int) {
-                    Log.w(TAG, "Text-to-speech onError $id code $code")
-                    rendered(id, false)
-                }
-            })
-        }
+        synchronized(ttsLock) { tts = connectTts() }
 
         heard = s.heard
         replayed = s.replayed
@@ -627,9 +608,11 @@ class SessionService : Service() {
         player?.release()
         player = null
         playing = false
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
+        synchronized(ttsLock) {
+            tts?.stop()
+            tts?.shutdown()
+            tts = null
+        }
         session?.isActive = false
         session?.release()
         session = null
@@ -748,14 +731,69 @@ class SessionService : Service() {
         return out
     }
 
-    private fun render(text: String, voice: SessionSpec.Voice, out: File): Boolean {
-        if (!ttsReady.await(10, TimeUnit.SECONDS)) {
-            Log.w(TAG, "Text-to-speech not ready after 10 s")
-            return false
+    /** A new engine connection; the worker waits on [ttsReady] for it. The init callback arrives on the main thread. */
+    private fun connectTts(): TextToSpeech {
+        val ready = CountDownLatch(1)
+        ttsReady = ready
+        return TextToSpeech(applicationContext) { result ->
+            if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Text-to-speech failed to start ($result)")
+            else Log.i(TAG, "Text-to-speech ready, engine ${tts?.defaultEngine}")
+            ready.countDown()
+        }.apply {
+            setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String) {}
+                override fun onDone(id: String) = rendered(id, true)
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String) {
+                    Log.w(TAG, "Text-to-speech onError $id")
+                    rendered(id, false)
+                }
+                override fun onError(id: String, code: Int) {
+                    Log.w(TAG, "Text-to-speech onError $id code $code")
+                    rendered(id, false)
+                }
+            })
         }
+    }
+
+    /**
+     * The engine runs in its own process, which Android may kill to free memory (or a force-stop does), and
+     * [TextToSpeech] never reconnects by itself: every synthesizeToFile fails from then on, the cards are built with no
+     * clips, and the session goes on through its silences with no sound. So a failure that looks like a lost engine
+     * (refused or timed out, not an error the engine reported) reconnects and tries once more.
+     */
+    private fun render(text: String, voice: SessionSpec.Voice, out: File): Boolean {
         val t = tts ?: run {
             Log.w(TAG, "Text-to-speech is null")
             return false
+        }
+        return when (renderWith(t, text, voice, out)) {
+            Rendered.OK -> true
+            Rendered.FAILED -> false
+            Rendered.LOST -> {
+                Log.w(TAG, "Text-to-speech engine lost; reconnecting")
+                val again = reconnectTts(t) ?: return false
+                val ok = renderWith(again, text, voice, out) == Rendered.OK
+                if (!ok) Log.w(TAG, "Text-to-speech still failing after reconnecting: $text")
+                ok
+            }
+        }
+    }
+
+    /** Replaces [old] unless the session ended or another render replaced it already; null once the session ended. */
+    private fun reconnectTts(old: TextToSpeech): TextToSpeech? = synchronized(ttsLock) {
+        val now = tts ?: return null
+        if (now !== old) return now
+        try { old.shutdown() } catch (_: Exception) {}
+        connectTts().also { tts = it }
+    }
+
+    private enum class Rendered { OK, FAILED, LOST }
+
+    private fun renderWith(t: TextToSpeech, text: String, voice: SessionSpec.Voice, out: File): Rendered {
+        if (!ttsReady.await(10, TimeUnit.SECONDS)) {
+            Log.w(TAG, "Text-to-speech not ready after 10 s")
+            return Rendered.LOST
         }
         val chosen = voice.voiceName?.let { name -> t.voices?.firstOrNull { it.name == name } }
         if (chosen != null) {
@@ -774,13 +812,19 @@ class SessionService : Service() {
         if (queued != TextToSpeech.SUCCESS) {
             rendering.remove(id)
             Log.w(TAG, "synthesizeToFile refused ($queued), engine ${try { t.defaultEngine } catch (e: Exception) { e }}")
-            return false
+            return Rendered.LOST
         }
         val finished = latch.await(RENDER_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         rendering.remove(id)
-        if (!finished) Log.w(TAG, "Rendering timed out: $text")
-        else if (!ok[0] || out.length() <= 44) Log.w(TAG, "Rendering failed: ok=${ok[0]}, ${out.length()} bytes")
-        return finished && ok[0] && out.length() > 44
+        if (!finished) {
+            Log.w(TAG, "Rendering timed out: $text")
+            return Rendered.LOST
+        }
+        if (!ok[0] || out.length() <= 44) {
+            Log.w(TAG, "Rendering failed: ok=${ok[0]}, ${out.length()} bytes")
+            return Rendered.FAILED
+        }
+        return Rendered.OK
     }
 
     private fun rendered(id: String, ok: Boolean) {
