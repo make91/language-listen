@@ -213,6 +213,29 @@ body::before {
   button.row {
     cursor: pointer;
   }
+  /* One of your decks: a single full-width card. The left part plays; the menu is a section at the
+     right edge behind a hairline, so the card lines up with the rows around it. */
+  .deck-card {
+    display: flex;
+    align-items: stretch;
+    background: var(--c-sf);
+    border: 1px solid var(--c-line);
+    border-radius: 10px;
+  }
+  .deck-card > .row {
+    border: 0;
+    border-radius: 9px 0 0 9px;
+  }
+  .deck-more {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    border-left: 1px solid var(--c-line);
+    border-radius: 0 9px 9px 0;
+    color: var(--c-ink);
+    cursor: pointer;
+  }
   /* Opening your own deck: a main feature, so a petrol outline and tile rather than a quiet row. */
   .row-own {
     border: 2px solid var(--c-pet);

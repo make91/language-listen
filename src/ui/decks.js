@@ -146,16 +146,15 @@ export async function renderDecks(container, options) {
     const sub = [lang ? languageName(lang) : '', record ? whereText(record, deck.cardCount) : cardsText(deck.cardCount)].filter(Boolean).join(SEP);
     const playing = active && active.deck.key === deck.deckHash;
     return `
-      <div class="flex items-center gap-2" data-deck="${escapeHtml(deck.deckHash)}">
+      <div class="deck-card" data-deck="${escapeHtml(deck.deckHash)}">
         <button data-role="play-deck" class="row flex-1 min-w-0">
           ${tileHtml(tileText(lang, deck.name), playing)}
           <span class="min-w-0 flex-1">
             <span class="block font-semibold break-words">${escapeHtml(deck.name)}</span>
             <span class="block text-sm muted truncate">${escapeHtml(playing ? 'Playing now' : sub)}${pack?.local === 'outdated' ? `${SEP}<b class="text-ink">update ready</b>` : ''}</span>
           </span>
-          ${icon('play', 'w-6 h-6 shrink-0')}
         </button>
-        <button data-role="deck-more" class="icon-btn shrink-0" aria-label="More for ${escapeHtml(deck.name)}">${icon('more', 'w-6 h-6')}</button>
+        <button data-role="deck-more" class="deck-more" aria-label="More for ${escapeHtml(deck.name)}">${icon('more', 'w-6 h-6')}</button>
       </div>`;
   }
 
