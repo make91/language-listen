@@ -157,15 +157,18 @@ export async function renderDecks(container, options) {
       </button>`;
   }
 
+  // Your own Anki deck: as much the point of the app as the ready-made ones, so it comes first, above both lists.
+  // An action rather than a deck, it stays above the search field that will filter those lists.
   function fileRow() {
     const inner = `
-      ${tileHtml('+')}
+      <span class="tile tile-pet" aria-hidden="true">${icon('file', 'w-6 h-6')}</span>
       <span class="min-w-0 flex-1">
-        <span class="block font-semibold">Open a deck file</span>
+        <span class="block font-semibold">Open your own Anki deck</span>
         <span class="block text-sm muted">An Anki deck file (.apkg)</span>
-      </span>`;
-    if (isNative || isFileSystemAccessSupported) return `<button data-role="pick-file" class="row row-dashed">${inner}</button>`;
-    return `<label class="row row-dashed cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>`;
+      </span>
+      ${icon('chevron', 'w-6 h-6 shrink-0')}`;
+    if (isNative || isFileSystemAccessSupported) return `<button data-role="pick-file" class="row row-own">${inner}</button>`;
+    return `<label class="row row-own cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>`;
   }
 
   function dock(m) {
@@ -220,19 +223,20 @@ export async function renderDecks(container, options) {
           firstRun
             ? `<div>
                 <h2 class="font-display text-[28px] leading-tight">What do you want to hear?</h2>
-                <p class="mt-2 muted">Pick a language. Sentences play one after another, then their translation, so you can put the phone away.</p>
-              </div>`
-            : `<section class="space-y-2">
+                <p class="mt-2 muted">Pick a language, or open an Anki deck of your own. Cards play one after another, front then back, so you can put the phone away.</p>
+              </div>
+              ${fileRow()}`
+            : `${fileRow()}
+              <section class="space-y-2">
                 <h2 class="label">Your decks</h2>
                 ${m.yours.map(deckRow).join('')}
               </section>`
         }
 
         <section class="space-y-2">
-          ${firstRun ? '' : '<h2 class="label">More languages</h2>'}
+          <h2 class="label">${firstRun ? 'Ready-made languages' : 'More languages'}</h2>
           ${note ? `<p class="text-sm muted">${note}</p>` : ''}
           ${m.more.map(packRow).join('')}
-          ${fileRow()}
         </section>
 
         <p data-role="status" class="text-sm font-semibold" role="status">${escapeHtml(status)}</p>

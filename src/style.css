@@ -208,9 +208,9 @@ body::before {
   button.row {
     cursor: pointer;
   }
-  .row-dashed {
-    background: transparent;
-    border-style: dashed;
+  /* Opening your own deck: a main feature, so a petrol outline and tile rather than a quiet row. */
+  .row-own {
+    border: 2px solid var(--c-pet);
   }
 
   /* A language tile: the language in its own script. Yellow when it is the one playing. */
@@ -230,6 +230,10 @@ body::before {
   .tile-on {
     background: var(--c-sig);
     color: var(--c-onsig);
+  }
+  .tile-pet {
+    background: var(--c-pet);
+    color: var(--c-onpet);
   }
 
   /* Chips and segmented controls: selected is solid ink, so state never relies on colour alone. */
