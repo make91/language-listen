@@ -3,13 +3,13 @@
 // One open on top of another is fine (Tuning → Card layout); each closes
 // on its own.
 //
-// It is Ionic's ion-modal as a sheet, as in repos/turnback, for its drag and
-// its animation. Only that one component is loaded, never Ionic's global CSS
+// It is Ionic's ion-modal as a sheet, for its drag and its animation. Only that one component is loaded, never Ionic's global CSS
 // (its body rules would stop the page scrolling); it is styled from style.css
 // through its CSS variables and parts. Every sheet is a fresh ion-modal,
-// removed once dismissed: Ionic can re-enable the drag gesture of a sheet it
-// has dismissed, and a reused element then throws at every touch (see
-// gotchas/turnback_gotchas.md).
+// removed once dismissed: Ionic 9 can re-enable the drag gesture of a sheet it
+// has dismissed (gesture.enable(true) in a raf after its height animation,
+// after destroy() cleared the callbacks), and a reused element then throws
+// "t is not a function" at every touch.
 import { initialize } from '@ionic/core/components';
 import { defineCustomElement } from '@ionic/core/components/ion-modal.js';
 import { pushBackHandler } from './backButton.js';

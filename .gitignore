@@ -4,3 +4,4 @@ dist/
 *.log
 data/
 build/
+__pycache__/

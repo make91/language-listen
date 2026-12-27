@@ -4,7 +4,7 @@
 npm test
 ```
 
-`node --test` over `test/*.test.js`, the same setup as `repos/cliprelay`. Needs `npm install` first (jsdom is a dev dependency).
+`node --test` over `test/*.test.js`. Needs `npm install` first (jsdom is a dev dependency).
 
 These cover the website's voice handling, where every bug so far has been a matter of timing or precedence rather than anything visible in the code:
 

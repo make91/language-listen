@@ -16,9 +16,9 @@
 # Play needs a higher versionCode for every upload: bump "version" in
 # package.json first (versionCode = MAJOR*10000 + MINOR*100 + PATCH).
 #
-# Install the APK from the host:
-#   adb install -r ~/iclaude/repos/anki-stream/build/language-listen-<version>.apk
-# It is signed with the upload key, not this machine's debug key, so the first
+# Install the APK:
+#   adb install -r build/language-listen-<version>.apk
+# It is signed with the upload key, not a debug key, so the first
 # install over a debug build needs the debug build uninstalled.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Android app (Language Listen): build/language-listen.apk (debug). Needs JDK 21 and the
-# Android SDK (platform 35); defaults to the copies in ~/.local/opt, where this
-# container keeps them. Signed with this machine's own debug key, so an APK
-# built on the other machine needs the installed one uninstalled first.
+# Android SDK (platform 35); defaults to the copies in ~/.local/opt (set JAVA_HOME and ANDROID_HOME to use
+# others). Signed with this computer's own debug key, so an APK built on another computer needs the installed
+# one uninstalled first. It installs as com.marcuskivi.languagelisten.debug, beside the Play version.
 #
-# Install from the host:  adb install -r ~/iclaude/repos/anki-stream/build/language-listen.apk
+# Install:  adb install -r build/language-listen.apk
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-21}"

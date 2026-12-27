@@ -19,7 +19,7 @@ Order: steps 1–2 before the first Play release, since the empty first screen i
 ## 1. Hosting
 
 - Index: `https://marcuskivi.com/language-listen/packs/index.json`. **This URL is compiled into every APK and read for years, so it never moves.** A later move to Cloudflare happens behind it (DNS, or a redirect from this path); the deck URLs inside the index can change freely.
-- Decks: `https://marcuskivi.com/language-listen/packs/<id>-<first 12 hex of sha256>.apkg`. The hash in the name means a file never changes once published, so it can be cached forever; `index.json` is `no-cache` (same `.htaccess` pattern as `public/.htaccess`, see `gotchas/apache_cache_headers_gotchas.md`).
+- Decks: `https://marcuskivi.com/language-listen/packs/<id>-<first 12 hex of sha256>.apkg`. The hash in the name means a file never changes once published, so it can be cached forever; `index.json` is `no-cache` (same `.htaccess` pattern as `public/.htaccess`, whose comments say why).
 - **`scripts/deploy` runs `rsync --delete` into `public_html/language-listen/`, which would delete `packs/`.** Before the first pack goes up, protect it: `--filter='P /packs/'` on that rsync. Packs get their own upload script (`scripts/publish-packs`) that copies new deck files first and the index last, so the index never names a file that isn't there yet.
 - Keep old deck files on the server for a few months after an update: an app holding the old index may still ask for them.
 - A build can read `packs/index-test.json` instead (an unlisted file beside the real one) by setting `VITE_PACKS_INDEX_URL` at build time, so new decks can be tried on the phone before they are listed. `/dev/` can't be used: the app has no dev cookie and gets a 403.
@@ -82,7 +82,7 @@ A fixed deck has a new hash, so the app sees a new deck. When the index has a di
 
 ### Voices: show every language, help add a missing voice
 
-Do **not** hide languages the phone has no voice for. Two reasons: voice lists arrive late and in parts (see the `voiceschanged` entry in `gotchas/anki_stream_gotchas.md`; a missing language often appears on reload), and someone who wants to learn a language may not know their phone can download its voice.
+Do **not** hide languages the phone has no voice for. Two reasons: voice lists arrive late and in parts (the browser fires `voiceschanged` again as each set of voices loads, so the first list is often partial; a missing language often appears on reload), and someone who wants to learn a language may not know their phone can download its voice.
 
 - Every pack is listed. Languages with a voice ready come first; the rest are marked "No Swedish voice on this phone yet" with an "Add the voice" button.
 - "Add the voice" opens Android's voice-data screen (`TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA`), falling back to the TTS settings screen (`com.android.settings.TTS_SETTINGS`) if no app handles it. One sentence beside it says what to do there.

@@ -2,8 +2,7 @@
 #
 # The Android app's page runs at https://localhost, so it may only read the index across origins with CORS.
 # Deck files carry their hash in the name and never change: cached for a year. The index changes in place, so it is
-# revalidated on every load; FileETag None because mod_deflate's "-gzip" ETag suffix otherwise defeats the 304
-# (gotchas/apache_cache_headers_gotchas.md in the workspace).
+# revalidated on every load; FileETag None because mod_deflate's "-gzip" ETag suffix otherwise defeats the 304.
 <IfModule mod_headers.c>
   Header set Access-Control-Allow-Origin "*"
 </IfModule>
