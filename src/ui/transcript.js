@@ -28,8 +28,9 @@ function srNum(index, isCurrent) {
   return `Card ${index + 1}${isCurrent ? ', now playing' : ''}.`;
 }
 
+// The current row's outline is drawn inside its edge: outside it, the scrolling list clipped its top at scrollTop 0.
 function rowClass(isCurrent) {
-  return `browse-row flex gap-3 px-2 py-2.5 rounded-lg ${isCurrent ? 'outline-2 outline-ink bg-sea' : 'border-b border-line'}`;
+  return `browse-row flex gap-3 px-2 py-2.5 rounded-lg ${isCurrent ? 'outline-2 -outline-offset-2 outline-ink bg-sea' : 'border-b border-line'}`;
 }
 
 function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
