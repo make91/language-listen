@@ -17,7 +17,7 @@ import { tileText, tileHtml, languageLabel } from './tile.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
 import { loadDeckSessions, clearDeckSession, moveDeckSession } from '../session/deckSessions.js';
-import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
+import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex, clearDeckPositions } from '../session/progress.js';
 import { resumeKey } from '../session/shuffle.js';
 import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
 import { showWorking, showProblem, hideBusy, holdTaps } from './busy.js';
@@ -476,10 +476,26 @@ export async function renderDecks(container, options) {
     );
   }
 
+  // What Remove takes away, said before it does: it can't be undone.
+  function removeText({ deck, pack, record }) {
+    // The place only when there is one: "from the start" is nothing to lose.
+    const where = record ? whereText(record, deck.cardCount) : '';
+    const place = where && !where.endsWith('from the start') ? `your place (${where})` : '';
+    const list = (items) => {
+      const shown = items.filter(Boolean);
+      return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0];
+    };
+    if (isNative) return `Deletes it from this phone, with ${list([place, 'its settings'])}.${pack || deck.packId ? ' You can download it again.' : ''}`;
+    if (deck.packUrl) return `Forgets ${list([place, 'its settings'])}. You can start it again from the languages.`;
+    return `Forgets ${list(['the file', place, 'its settings'])}. The file itself stays where it is.`;
+  }
+
   function openDeckMenu(entry) {
     const { deck, pack } = entry;
     // A ready-made deck's layout is known; only your own decks have one to change.
     const own = !pack && !deck.packId && !deck.packUrl;
+    // The session playing it would only save its place again.
+    const playingThis = Boolean(active && active.deck.key === deck.deckHash);
     openSheet(
       (body, close) => {
         body.innerHTML = `
@@ -502,7 +518,19 @@ export async function renderDecks(container, options) {
                   </button>`
                 : ''
             }
-            <button data-role="remove" class="btn btn-o w-full">Remove${isNative ? ' from this phone' : ''}</button>
+            ${
+              playingThis
+                ? '<p class="text-sm muted">It is playing now. End the session to remove it.</p>'
+                : `<button data-role="remove" class="btn btn-o w-full">Remove${isNative ? ' from this phone' : ''}</button>`
+            }
+            <div data-role="confirm-remove" class="hidden space-y-3 rounded-xl border-2 border-err p-4" role="group" aria-labelledby="confirm-remove-title">
+              <p id="confirm-remove-title" class="font-semibold">Remove this deck?</p>
+              <p class="text-sm">${escapeHtml(removeText(entry))}</p>
+              <div class="flex gap-2">
+                <button data-role="cancel-remove" class="btn btn-o flex-1">Cancel</button>
+                <button data-role="really-remove" class="btn btn-danger flex-1">Remove</button>
+              </div>
+            </div>
             <p data-role="menu-error" class="text-sm font-semibold text-err"></p>
           </div>`;
         body.querySelector('[data-role="close"]').addEventListener('click', close);
@@ -522,10 +550,21 @@ export async function renderDecks(container, options) {
             body.querySelector('[data-role="menu-error"]').textContent = 'Could not download the update. Check the connection and try again.';
           }
         });
-        body.querySelector('[data-role="remove"]').addEventListener('click', async () => {
+        // Remove asks first, in place: the button gives way to what it would remove, with Cancel beside it.
+        const removeBtn = body.querySelector('[data-role="remove"]');
+        const confirmBox = body.querySelector('[data-role="confirm-remove"]');
+        const showConfirm = (on) => {
+          removeBtn?.classList.toggle('hidden', on);
+          confirmBox.classList.toggle('hidden', !on);
+          body.querySelector(on ? '[data-role="cancel-remove"]' : '[data-role="remove"]').focus();
+        };
+        removeBtn?.addEventListener('click', () => showConfirm(true));
+        body.querySelector('[data-role="cancel-remove"]').addEventListener('click', () => showConfirm(false));
+        body.querySelector('[data-role="really-remove"]').addEventListener('click', async () => {
           if (isNative) await NativePlayback.removeDeck({ deckId: deck.deckHash });
           else if (!deck.packUrl) await removeSavedDeck(deck.deckHash);
           clearDeckSession(deck.deckHash);
+          clearDeckPositions(deck.deckHash);
           close();
           renderDecks(container, options);
         });

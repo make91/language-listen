@@ -33,6 +33,14 @@ export function saveResumeCardIndex(deckHash, cardIndex) {
   saveAll(all);
 }
 
+// Every place kept for a deck: in order (its own key) and each shuffle (key#seed).
+export function clearDeckPositions(deckKey) {
+  if (!deckKey) return;
+  const all = loadAll();
+  for (const key of Object.keys(all)) if (key === deckKey || key.startsWith(`${deckKey}#`)) delete all[key];
+  saveAll(all);
+}
+
 export function clearResumeCardIndex(deckHash) {
   if (!deckHash) return;
   const all = loadAll();

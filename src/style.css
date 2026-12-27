@@ -161,6 +161,11 @@ body::before {
     color: var(--c-ink);
     border-color: var(--c-ink);
   }
+  /* Only for the step that can't be undone (Remove, once confirmed). */
+  .btn-danger {
+    background: var(--c-err);
+    color: var(--c-bg);
+  }
   .btn-q {
     background: transparent;
     color: var(--c-ink);

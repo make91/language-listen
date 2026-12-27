@@ -14,6 +14,7 @@ import {
   clearDeckSession,
   moveDeckSession,
 } from '../src/session/deckSessions.js';
+import { saveResumeCardIndex, loadResumeCardIndex, clearDeckPositions } from '../src/session/progress.js';
 
 const SETTINGS = { direction: 'target-to-native', order: 'sequential', targetLang: 'sv-SE', thinkingMs: 5000 };
 const MAPPING = { front: 1, back: 0, audioOnly: [2], shown: [] };
@@ -89,4 +90,14 @@ test('a damaged record is ignored', () => {
   assert.deepEqual(loadDeckSessions(), []);
   localStorage.setItem('language-listen:deck-sessions', 'not json');
   assert.deepEqual(loadDeckSessions(), []);
+});
+
+test('removing a deck forgets every place kept for it, in order and each shuffle, and no other deck\'s', () => {
+  saveResumeCardIndex('abc', 240);
+  saveResumeCardIndex('abc#123', 11);
+  saveResumeCardIndex('abcd', 5);
+  clearDeckPositions('abc');
+  assert.equal(loadResumeCardIndex('abc'), null);
+  assert.equal(loadResumeCardIndex('abc#123'), null);
+  assert.equal(loadResumeCardIndex('abcd'), 5);
 });
