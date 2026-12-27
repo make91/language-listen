@@ -5,7 +5,7 @@ import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { currentTheme, setTheme } from './theme.js';
-import { loadCachedIndex } from '../catalogue/catalogue.js';
+import { loadCachedIndex, catalogueShown, setCatalogueShown } from '../catalogue/catalogue.js';
 import { attributionHtml, TATOEBA_ATTRIBUTION } from './attribution.js';
 
 const PRIVACY_URL = 'https://marcuskivi.com/language-listen/privacy.html';
@@ -40,6 +40,17 @@ export function openAppSettings() {
             </section>
 
             <section class="space-y-2">
+              <h3 class="label text-ink">Decks</h3>
+              <label class="flex items-center gap-3 min-h-12">
+                <span class="flex-1 min-w-0">
+                  <span class="block font-semibold">Show ready-made languages</span>
+                  <span class="block text-sm">Decks of everyday sentences from Tatoeba. Hidden, their list isn't downloaded either.</span>
+                </span>
+                <input data-role="catalogue-shown" type="checkbox" class="switch" ${catalogueShown() ? 'checked' : ''} />
+              </label>
+            </section>
+
+            <section class="space-y-2">
               <h3 class="label text-ink">Credits</h3>
               <p class="text-sm">${attributionHtml(attribution, index?.license)}</p>
               <p class="text-sm">Fonts: Fraunces and Instrument Sans, both under the SIL Open Font License. Sheets: Ionic, under the MIT License.</p>
@@ -65,6 +76,7 @@ export function openAppSettings() {
             </section>
           </div>`;
         body.querySelector('[data-role="close"]').addEventListener('click', close);
+        body.querySelector('[data-role="catalogue-shown"]').addEventListener('change', (event) => setCatalogueShown(event.currentTarget.checked));
         body.querySelectorAll('[data-role="theme"]').forEach((chip) =>
           chip.addEventListener('click', () => {
             setTheme(chip.dataset.value);

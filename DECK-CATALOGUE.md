@@ -59,7 +59,7 @@ The decks are built from [Tatoeba](https://tatoeba.org) sentences with their Eng
 
 ## In the app
 
-- **Fetching.** The app shows the last index it saved at once, then fetches a fresh one. Offline with nothing saved, it says "Connect to the internet to see the ready-made decks"; your own decks still open.
+- **Fetching.** The app shows the last index it saved at once, and fetches a fresh one only when the saved one is more than an hour old (`cachedIndexIsFresh`). With "Show ready-made languages" off in Settings the list isn't shown or fetched at all; ready-made decks already downloaded stay in Your decks, without update checks. Offline with nothing saved, it says "Connect to the internet to see the ready-made decks"; your own decks still open.
 - **Downloading (Android).** A language's sheet shows the size. `DeckStore` streams the file to a temporary file while hashing it, checks the hash, and stores it as `<sha256>.apkg`; the deck then plays offline. A failed download leaves nothing behind and can be retried. The pack `id` is remembered with the deck for updates.
 - **The website** stores no decks: it fetches the chosen deck each time it opens one, and the browser's cache usually serves repeats, since the files are named by hash.
 - **Updates.** When the index has a new `sha256` for a pack `id` already on the device, the deck shows "update ready". Updating downloads the new file and moves the saved session and place across, matched by card number, then removes the old copy. If the new copy fails to open, the old one stays. Nothing nags if you don't update.

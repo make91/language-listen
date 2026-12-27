@@ -86,6 +86,39 @@ export function loadCachedIndex() {
   }
 }
 
+// Whether the saved list was fetched within maxAgeMs: the deck list asks the
+// server at most once an hour (2026-12-23), not every time it is drawn.
+export const INDEX_MAX_AGE_MS = 60 * 60 * 1000;
+export function cachedIndexIsFresh(maxAgeMs = INDEX_MAX_AGE_MS, now = Date.now()) {
+  try {
+    const { fetchedAt } = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') ?? {};
+    return typeof fetchedAt === 'number' && now - fetchedAt >= 0 && now - fetchedAt < maxAgeMs;
+  } catch {
+    return false;
+  }
+}
+
+// Whether the ready-made decks are listed at all (Settings): someone who only
+// plays their own decks can hide them, and then their list isn't fetched either.
+const HIDDEN_KEY = 'language-listen:catalogue-hidden';
+export const CATALOGUE_SHOWN_EVENT = 'language-listen:catalogue-shown';
+export function catalogueShown() {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+export function setCatalogueShown(shown) {
+  try {
+    if (shown) localStorage.removeItem(HIDDEN_KEY);
+    else localStorage.setItem(HIDDEN_KEY, '1');
+  } catch {
+    // Non-fatal: the choice lasts until the page is closed.
+  }
+  globalThis.dispatchEvent?.(new Event(CATALOGUE_SHOWN_EVENT));
+}
+
 function saveCachedIndex(json, url) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ json, url, fetchedAt: Date.now() }));

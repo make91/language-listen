@@ -11,6 +11,10 @@ import {
   loadCachedIndex,
   formatSize,
   INDEX_URL,
+  cachedIndexIsFresh,
+  INDEX_MAX_AGE_MS,
+  catalogueShown,
+  setCatalogueShown,
 } from '../src/catalogue/catalogue.js';
 
 const HASH_A = 'a'.repeat(64);
@@ -145,4 +149,21 @@ test('the licence address is kept only as an https link', () => {
   assert.equal(parseIndex(index([pack()], { license: url }), INDEX_URL).license, url);
   assert.equal(parseIndex(index([pack()], { license: 'javascript:alert(1)' }), INDEX_URL).license, '');
   assert.equal(parseIndex(index([pack()]), INDEX_URL).license, '');
+});
+
+test('a list fetched within the hour is fresh, an older one or none is not', async () => {
+  assert.equal(cachedIndexIsFresh(), false);
+  const ok = async () => ({ ok: true, status: 200, json: async () => index([pack()]) });
+  const before = Date.now();
+  await fetchIndex({ fetchImpl: ok });
+  assert.equal(cachedIndexIsFresh(), true);
+  assert.equal(cachedIndexIsFresh(INDEX_MAX_AGE_MS, before + INDEX_MAX_AGE_MS + 1000), false);
+});
+
+test('the ready-made languages are shown until hidden, and shown again', () => {
+  assert.equal(catalogueShown(), true);
+  setCatalogueShown(false);
+  assert.equal(catalogueShown(), false);
+  setCatalogueShown(true);
+  assert.equal(catalogueShown(), true);
 });

@@ -19,7 +19,7 @@ import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
 import { loadDeckSessions, clearDeckSession, moveDeckSession } from '../session/deckSessions.js';
 import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex, clearDeckPositions } from '../session/progress.js';
 import { resumeKey } from '../session/shuffle.js';
-import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
+import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName, cachedIndexIsFresh, catalogueShown, CATALOGUE_SHOWN_EVENT } from '../catalogue/catalogue.js';
 import { showWorking, showProblem, hideBusy, holdTaps } from './busy.js';
 import { attributionHtml } from './attribution.js';
 
@@ -214,6 +214,7 @@ export async function renderDecks(container, options) {
     if (!alive || !container.isConnected) return;
     const m = model();
     const firstRun = !m.yours.length;
+    const showCatalogue = catalogueShown();
     let note = '';
     if (!index && fetchState === 'loading') note = 'Loading the list of languages…';
     else if (!index && fetchState === 'failed') note = 'Connect to the internet to see the ready-made decks.';
@@ -232,7 +233,7 @@ export async function renderDecks(container, options) {
           firstRun
             ? `<div>
                 <h2 class="font-display text-[28px] leading-tight">What do you want to hear?</h2>
-                <p class="mt-2 muted">Pick a language, or open an Anki deck of your own. Cards play one after another, front then back, so you can put the phone away.</p>
+                <p class="mt-2 muted">${showCatalogue ? 'Pick a language, or open an Anki deck of your own.' : 'Open an Anki deck of your own.'} Cards play one after another, front then back, so you can put the phone away.</p>
               </div>
               ${fileRow()}`
             : `${fileRow()}
@@ -242,11 +243,15 @@ export async function renderDecks(container, options) {
               </section>`
         }
 
-        <section class="space-y-2">
-          <h2 class="label">${firstRun ? 'Ready-made languages' : 'More languages'}</h2>
-          ${note ? `<p class="text-sm muted">${note}</p>` : ''}
-          ${m.more.map(packRow).join('')}
-        </section>
+        ${
+          showCatalogue
+            ? `<section class="space-y-2">
+                <h2 class="label">${firstRun ? 'Ready-made languages' : 'More languages'}</h2>
+                ${note ? `<p class="text-sm muted">${note}</p>` : ''}
+                ${m.more.map(packRow).join('')}
+              </section>`
+            : ''
+        }
 
         <p data-role="status" class="text-sm font-semibold" role="status">${escapeHtml(status)}</p>
       </div>
@@ -662,8 +667,15 @@ export async function renderDecks(container, options) {
   // so turning the network on is enough to see the current list.
   let retry = null;
   let attempts = 0;
+  // At most once an hour (a saved list younger than that is used as it is),
+  // and never while the ready-made languages are hidden in Settings.
   function loadIndex() {
     clearTimeout(retry);
+    if (!catalogueShown()) return;
+    if (index && cachedIndexIsFresh()) {
+      fetchState = 'ok';
+      return;
+    }
     fetchIndex()
       .then((fresh) => {
         index = fresh;
@@ -698,6 +710,13 @@ export async function renderDecks(container, options) {
   }
   window.addEventListener('online', onOnline);
   stops.push(() => window.removeEventListener('online', onOnline));
+  // Shown or hidden from Settings: the list follows at once, fetched if it's shown again.
+  const onCatalogueShown = () => {
+    render();
+    onOnline();
+  };
+  window.addEventListener(CATALOGUE_SHOWN_EVENT, onCatalogueShown);
+  stops.push(() => window.removeEventListener(CATALOGUE_SHOWN_EVENT, onCatalogueShown));
 
   if (isNative) {
     takeRestoredPick = () => {
