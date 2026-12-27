@@ -476,6 +476,34 @@ body::before {
   }
 }
 
+/* A slow start (the voice still getting ready): a thin bar where "Playing" goes, a short stroke sliding across it. */
+.prep-bar {
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+  background: var(--c-line);
+}
+.prep-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--c-ink);
+  animation: prep-slide 1.2s ease-in-out infinite;
+}
+@keyframes prep-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prep-bar::after { animation: none; width: 100%; opacity: 0.45; }
+}
+
 /* Listen's rail: the current phase's progress, kept quiet. A timed silence
    (Think, Pause) fills its bar; a spoken part breathes, slowly. Paused, the
    fill holds and the breathing stops. */

@@ -230,15 +230,15 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
       preparingTimer = setTimeout(() => container.isConnected && render(), PREPARING_NOTICE_MS);
     }
     const slowStart = preparing && performance.now() - preparingSince >= PREPARING_NOTICE_MS - 20;
-    $('status').textContent = slowStart
-      ? 'Getting the voice ready…'
-      : status === 'paused'
-        ? 'Paused'
-        : status === 'running'
-          ? 'Playing'
-          : status === 'idle'
-            ? ''
-            : 'Ended';
+    // In the word's place, about its width, so nothing around it moves.
+    const statusEl = $('status');
+    if (slowStart) {
+      if (!statusEl.querySelector('.prep-bar')) {
+        statusEl.innerHTML = '<span class="prep-bar" role="progressbar" aria-label="Getting the voice ready"></span>';
+      }
+    } else {
+      statusEl.textContent = status === 'paused' ? 'Paused' : status === 'running' ? 'Playing' : status === 'idle' ? '' : 'Ended';
+    }
     // Redrawn only when the phase or the card changes, so pausing holds the fill where it is.
     const { thinkingMs, pauseMs, direction } = session.settings;
     const railKey = `${session.currentCardIndex}|${phase}|${thinkingMs}|${pauseMs}|${direction}`;
