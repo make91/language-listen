@@ -157,6 +157,12 @@ class SessionService : Service() {
     private var playing = false
     private var stepEndsBy = 0L
     private var pausedByFocus = false
+    /**
+     * Whether this session holds audio focus. Lost focus is never returned by itself after a permanent loss, and since
+     * Android 12 the system keeps a player that lost focus muted until its app asks again: without asking on resume, a
+     * session resumed after another app (Netflix) played on silently, cards advancing with no sound.
+     */
+    private var hasFocus = false
 
     // This session's counts: cards heard to the end, replays, playing time (not paused).
     private var heard = 0
@@ -356,6 +362,7 @@ class SessionService : Service() {
             pauseReason = null
             cancelPauseLimit()
             if (wakeLock?.isHeld == false) wakeLock?.acquire(MAX_SESSION_MS)
+            if (!hasFocus) requestFocus()
             armSleep()
         } else {
             if (runningSince >= 0) listenedMs += now - runningSince
@@ -985,14 +992,21 @@ class SessionService : Service() {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
+                hasFocus = false
                 pausedByFocus = false
                 pause("audio")
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (status == "running") {
-                pause("call")
-                pausedByFocus = true
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                hasFocus = false
+                if (status == "running") {
+                    pause("call")
+                    pausedByFocus = true
+                }
             }
-            AudioManager.AUDIOFOCUS_GAIN -> if (pausedByFocus && status == "paused") resume()
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasFocus = true
+                if (pausedByFocus && status == "paused") resume()
+            }
             // Ducking: the system lowers the volume itself.
         }
     }
@@ -1003,12 +1017,15 @@ class SessionService : Service() {
             .setOnAudioFocusChangeListener(focusListener, handler)
             .build()
         focusRequest = req
-        getSystemService(AudioManager::class.java).requestAudioFocus(req)
+        val result = getSystemService(AudioManager::class.java).requestAudioFocus(req)
+        hasFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!hasFocus) Log.w(TAG, "Audio focus not granted ($result)")
     }
 
     private fun abandonFocus() {
         focusRequest?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         focusRequest = null
+        hasFocus = false
     }
 
     companion object {
