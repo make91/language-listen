@@ -5,7 +5,7 @@ import { openSheet } from './sheet.js';
 import { isNative } from '../native/playback.js';
 import { isFileSystemAccessSupported } from '../anki/deckLibrary.js';
 
-// In the app the file has to reach the phone; on the website, the device the page is open on.
+// In the app the file has to reach the phone; on the website, the device the page is open on (webWays).
 const APP_WAYS = `
   <section class="space-y-1">
     <h3 class="font-semibold">Anki on a computer</h3>
@@ -15,15 +15,30 @@ const APP_WAYS = `
     <h3 class="font-semibold">AnkiDroid on this phone</h3>
     <p class="muted">In the deck list, hold your finger on the deck, then choose Export and "Anki Deck Package (.apkg)". Save the file on the phone.</p>
   </section>`;
-const WEB_WAYS = `
+// The website on a computer: Anki is most likely right there, so that alone.
+const COMPUTER_WAYS = `
+  <section class="space-y-1">
+    <h3 class="font-semibold">Anki on this computer</h3>
+    <p class="muted">File, then Export. Pick the deck and the format "Anki Deck Package (.apkg)", and save the file.</p>
+  </section>`;
+// The website on a phone: the file has to reach this phone, unless AnkiDroid is on it already.
+const MOVE_FROM_COMPUTER = `
   <section class="space-y-1">
     <h3 class="font-semibold">Anki on a computer</h3>
-    <p class="muted">File, then Export. Pick the deck and the format "Anki Deck Package (.apkg)", and save the file. If this page is open on another device, move the file to it, for example with a cloud drive or by emailing it to yourself.</p>
-  </section>
-  <section class="space-y-1">
-    <h3 class="font-semibold">AnkiDroid on a phone</h3>
-    <p class="muted">In the deck list, hold your finger on the deck, then choose Export and "Anki Deck Package (.apkg)". Save the file. If this page is open on another device, move the file to it the same way.</p>
+    <p class="muted">File, then Export. Pick the deck and the format "Anki Deck Package (.apkg)", then move the file to this phone, for example with a cloud drive or by emailing it to yourself.</p>
   </section>`;
+const ANKIDROID_HERE = `
+  <section class="space-y-1">
+    <h3 class="font-semibold">AnkiDroid on this phone</h3>
+    <p class="muted">In the deck list, hold your finger on the deck, then choose Export and "Anki Deck Package (.apkg)". Save the file on the phone.</p>
+  </section>`;
+
+function webWays() {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return MOVE_FROM_COMPUTER + ANKIDROID_HERE;
+  if (navigator.userAgentData?.mobile || /iPhone|iPad|iPod|Mobile/i.test(ua)) return MOVE_FROM_COMPUTER;
+  return COMPUTER_WAYS;
+}
 
 export function openDeckFileHelp() {
   return openSheet(
@@ -35,7 +50,7 @@ export function openDeckFileHelp() {
             <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
           </div>
           <p>Language Listen plays a deck from its file, which ends in <b>.apkg</b>. Any of these gives you one:</p>
-          ${isNative ? APP_WAYS : WEB_WAYS}
+          ${isNative ? APP_WAYS : webWays()}
           <section class="space-y-1">
             <h3 class="font-semibold">Shared decks</h3>
             <p class="muted">Decks shared on AnkiWeb download as .apkg files already.</p>
