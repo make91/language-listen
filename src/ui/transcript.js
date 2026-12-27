@@ -3,7 +3,6 @@
 // follows playback like lyrics until you scroll away. Translations ahead stay
 // hidden until spoken, as they are on the card. Tap a line to play from it.
 import { escapeHtml } from './escapeHtml.js';
-import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { loadPreferences, savePreferences } from './preferences.js';
@@ -94,7 +93,7 @@ function renderTranscript(container, { session, close }) {
       <div data-role="list" class="ion-content-scroll-host mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1"></div>
       <button data-role="jump-to-current" class="hidden relative z-10 self-center -mt-14 mb-2 btn btn-sm shadow-lg">↓ Back to now</button>
       <div class="flex items-center gap-3 border-t border-line pt-3">
-        <p data-role="where" class="flex-1 text-sm font-semibold"></p>
+        <p data-role="where" class="flex-1 min-w-0 text-sm font-semibold leading-snug whitespace-pre-line"></p>
         <button data-role="replay" class="icon-btn" aria-label="Replay">${icon('replay', 'w-6 h-6')}</button>
         <button data-role="pause-resume" class="grid place-items-center w-16 h-12 rounded-xl bg-sig text-onsig"></button>
         <button data-role="next" class="icon-btn" aria-label="Next card">${icon('next', 'w-6 h-6')}</button>
@@ -169,7 +168,8 @@ function renderTranscript(container, { session, close }) {
     const paused = status === 'paused';
     $('pause-resume').innerHTML = icon(paused ? 'play' : 'pause', 'w-7 h-7');
     $('pause-resume').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
-    $('where').textContent = `${paused ? 'Paused' : PHASE_WORDS[phase] ?? ''}${SEP}card ${session.currentCardIndex + 1}`;
+    // Two lines, not one with a separator: next to the three buttons a 360 dp screen has no room for both on one line.
+    $('where').textContent = `${paused ? 'Paused' : PHASE_WORDS[phase] ?? ''}\nCard ${session.currentCardIndex + 1}`;
     $('next').disabled = session.currentCardIndex >= total - 1;
   }
   renderControls(session.currentProgress());
