@@ -28,15 +28,16 @@ function langAttr(lang) {
   return lang ? ` lang="${escapeHtml(lang)}"` : '';
 }
 
-// What TalkBack reads before a row's sentence; the visible number (or "Now") is hidden from it. The row's own
-// text is its name, so the sentence is read, not just the number.
-function srNum(index, isCurrent) {
-  return `Card ${index + 1}${isCurrent ? ', now playing' : ''}.`;
+// The row's button, as TalkBack reads it. The button covers the whole row but holds no text: TalkBack reads a
+// button as one flattened label in the default voice, so the sentence and translation sit beside it as plain text,
+// each read in its own language (their lang attributes). Three stops per row: button, sentence, translation.
+function rowLabel(index, isCurrent) {
+  return `Card ${index + 1}, ${isCurrent ? 'now playing' : 'play from here'}`;
 }
 
 // The current row's outline is drawn inside its edge: outside it, the scrolling list clipped its top at scrollTop 0.
 function rowClass(isCurrent) {
-  return `browse-row flex gap-3 px-2 py-2.5 rounded-lg ${isCurrent ? 'outline-2 -outline-offset-2 outline-ink bg-sea' : 'border-b border-line'}`;
+  return `browse-row relative flex gap-3 px-2 py-2.5 ${isCurrent ? 'rounded-lg outline-2 -outline-offset-2 outline-ink bg-sea' : 'border-b border-line'}`;
 }
 
 function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
@@ -53,16 +54,16 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
       : '';
 
   return `
-    <button data-row-index="${index}" class="${rowClass(isCurrent)} w-full text-left">
-      <span data-role="sr-num" class="sr-only">${srNum(index, isCurrent)}</span>
+    <div data-row-index="${index}" class="${rowClass(isCurrent)} w-full text-left">
+      <button data-role="row-play" class="absolute inset-0 rounded-lg" aria-label="${rowLabel(index, isCurrent)}"></button>
       <span data-role="num" aria-hidden="true" class="w-12 shrink-0 pt-0.5 text-xs ${isCurrent ? 'font-bold' : 'muted'}">${isCurrent ? 'Now' : index + 1}</span>
-      <span class="min-w-0 flex-1">
-        <span class="block card-text break-words ${isCurrent ? 'font-semibold' : ''}"${promptText ? langAttr(promptLang) : ''}>${escapeHtml(promptText) || '(no text)'}</span>
+      <div class="min-w-0 flex-1 pointer-events-none">
+        <p class="card-text break-words ${isCurrent ? 'font-semibold' : ''}"${promptText ? langAttr(promptLang) : ''}>${escapeHtml(promptText) || '(no text)'}</p>
         ${reading('prompt')}
-        <span data-blur-with-back class="block card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}" ${blurBack ? 'aria-hidden="true"' : ''}${langAttr(answerLang)}>${escapeHtml(answerText)}</span>
+        <p data-blur-with-back class="card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}" ${blurBack ? 'aria-hidden="true"' : ''}${langAttr(answerLang)}>${escapeHtml(answerText)}</p>
         ${reading('answer')}
-      </span>
-    </button>
+      </div>
+    </div>
   `;
 }
 
@@ -263,7 +264,7 @@ function renderTranscript(container, { session, close }) {
     row.className = `${rowClass(current)} w-full text-left`;
     const num = row.querySelector('[data-role="num"]');
     num.textContent = current ? 'Now' : String(index + 1);
-    row.querySelector('[data-role="sr-num"]').textContent = srNum(index, current);
+    row.querySelector('[data-role="row-play"]').setAttribute('aria-label', rowLabel(index, current));
     num.className = `w-12 shrink-0 pt-0.5 text-xs ${current ? 'font-bold' : 'muted'}`;
     row.querySelector('.card-text')?.classList.toggle('font-semibold', current);
   }
