@@ -8,6 +8,7 @@ import { currentTheme, setTheme } from './theme.js';
 import { loadCachedIndex } from '../catalogue/catalogue.js';
 
 const PRIVACY_URL = 'https://marcuskivi.com/language-listen/privacy.html';
+const SOURCE_URL = 'https://github.com/make91/language-listen';
 const TATOEBA = 'Sentences and translations from Tatoeba (tatoeba.org), licensed CC BY 2.0 FR.';
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
@@ -48,6 +49,14 @@ export function openAppSettings() {
               <a class="row" href="${PRIVACY_URL}" target="_blank" rel="noopener">
                 ${icon('file', 'w-6 h-6 shrink-0')}
                 <span class="flex-1 font-semibold">Privacy policy</span>
+                ${icon('chevron', 'w-6 h-6 shrink-0')}
+              </a>
+              <a class="row" href="${SOURCE_URL}" target="_blank" rel="noopener">
+                ${icon('code', 'w-6 h-6 shrink-0')}
+                <span class="flex-1 min-w-0">
+                  <span class="block font-semibold">Source code</span>
+                  <span class="block text-sm muted">On GitHub, under the MIT License</span>
+                </span>
                 ${icon('chevron', 'w-6 h-6 shrink-0')}
               </a>
               <p class="text-xs muted">Language Listen${VERSION ? ` ${escapeHtml(VERSION)}` : ''}${SEP}Free, with no ads.</p>
