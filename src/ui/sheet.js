@@ -29,8 +29,15 @@ const openSheets = new Set();
 const shown = new Set();
 // Sheets still sliding in: see sheetsPresented().
 const presenting = new Set();
+// Also makes everything but the top sheet inert: the page behind (and a sheet under another) can't be reached by
+// TalkBack's swipes, a keyboard's Tab or a tap, as in a native dialog. Without it, swiping back past a sheet's first
+// item landed on the Listen screen underneath.
 function lockPage() {
   document.documentElement.classList.toggle('sheet-open', shown.size > 0);
+  const top = [...shown].at(-1);
+  const app = document.getElementById('app');
+  if (app) app.inert = shown.size > 0;
+  for (const modal of shown) modal.inert = modal !== top;
 }
 
 // render(body, close): fills the sheet's body; may return a cleanup function.
