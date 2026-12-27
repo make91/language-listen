@@ -33,7 +33,7 @@ The app is free and has **no ads**: the AdMob banner, the "Show ads" switch and 
 ✅ `scripts/build-release` builds `build/language-listen-<version>.aab` (upload this) and `build/language-listen-<version>.apk` (the same build, to install on the phone first), and checks the finished files: signed with the upload key, the native playback plugin kept by R8, and no ad SDK or advertising ID permission (the Data safety form says the app collects nothing).
 - **GitHub Actions** (`.github/workflows/release.yml`) runs the same script. Push a tag `vX.Y.Z` matching `version` in `package.json`, and the `.aab` and `.apk` appear as an artifact on the run's page. **Run workflow** by hand builds the same from any branch.
 - Gradle itself refuses any release task without the key, so Android Studio can't produce an unsigned bundle.
-- **Version:** `versionName` is `version` in `package.json`, and `versionCode` comes from it (0.1.0 → 100, 1.2.3 → 10203). Play needs a higher versionCode for every upload, so bump `version` before each one. ⬜ The first release is 0.1.0; change it to 1.0.0 first if you prefer.
+- **Version:** `versionName` is `version` in `package.json`, and `versionCode` comes from it (1.0.0 → 10000, 1.2.3 → 10203). Play needs a higher versionCode for every upload, so bump `version` before each one. ✅ The first public release is 1.0.0 (a 0.1.0 tag was built on 2026-12-22 but never uploaded, and deleted).
 - The release APK is signed with the upload key and the debug APK with this machine's debug key, so switching between them on the phone needs an uninstall.
 
 ## 4. Closed test: not required
@@ -72,7 +72,7 @@ Google requires a closed test with 12 opted-in testers for 14 days only from **p
 ## 7. Phone test of the release APK
 ⬜ Get the `.apk` from `scripts/build-release` or the workflow's artifact, uninstall any debug build, and install it from the host:
 ```
-adb install -r ~/iclaude/repos/anki-stream/build/language-listen-0.1.0.apk
+adb install -r ~/iclaude/repos/anki-stream/build/language-listen-1.0.0.apk
 ```
 Things to check (they can't be tested in the container). The release build is shrunk by R8, which can break things the debug build doesn't:
 - **Icon:** a white flashcard with a yellow play button on petrol, not the Capacitor default, and not cut off by your launcher's shape. With themed icons on (Android 13+), the one-colour version: the card and the button apart, lines and triangle cut out.
