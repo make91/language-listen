@@ -501,14 +501,8 @@ body::before {
    one button when hidden. */
 #app.cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The columns themselves are set by main.js's showColumns, from which are hidden. */
   height: 100dvh;
-}
-#app.cols.cols-decks {
-  grid-template-columns: 320px minmax(0, 1fr) minmax(0, 1fr);
-}
-#app.cols.cols-decks-hidden {
-  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr);
 }
 .col {
   min-height: 0;
@@ -520,8 +514,22 @@ body::before {
   padding-inline: 1rem;
   border-right: 1px solid var(--c-line);
 }
-.cols-decks-hidden .col-decks {
+/* A hidden column: just the button that shows it again. */
+.col.col-strip {
   padding-inline: 0.75rem;
+  overflow: hidden;
+}
+/* Focus: Listen alone, nothing beside it, so the card's text grows. */
+.cols-focus [data-role='card-text'] {
+  font-size: 44px;
+}
+.cols-focus [data-role='answer-text'].border-ink {
+  font-size: 30px;
+  line-height: 1.25;
+}
+.cols-focus [data-role='reading-prompt'],
+.cols-focus [data-role='reading-answer'] {
+  font-size: 22px;
 }
 .col-transcript {
   display: flex;

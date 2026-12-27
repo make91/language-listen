@@ -72,12 +72,12 @@ export function openTranscript(session) {
 
 // The transcript as a column beside Listen (layout.js): no close button, and
 // none of its own playback controls, since Listen's are right beside it.
-// Returns its cleanup.
-export function renderTranscriptPanel(container, session) {
-  return renderTranscript(container, { session, close: () => {}, panel: true });
+// onHide(): hides the column (a button where the sheet has Close). Returns its cleanup.
+export function renderTranscriptPanel(container, session, { onHide }) {
+  return renderTranscript(container, { session, close: () => {}, panel: true, onHide });
 }
 
-function renderTranscript(container, { session, close, panel = false }) {
+function renderTranscript(container, { session, close, panel = false, onHide = null }) {
   const prefs = loadPreferences();
   let hideUpcoming = prefs.hideUpcomingTranslations ?? true;
   const total = session.queue.length;
@@ -88,7 +88,11 @@ function renderTranscript(container, { session, close, panel = false }) {
     <div class="flex flex-col flex-1 min-h-0">
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-display text-2xl">Transcript</h2>
-        ${panel ? '' : `<button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>`}
+        ${
+          panel
+            ? `<button data-role="hide-transcript" class="icon-btn" aria-label="Hide transcript" aria-expanded="true">${icon('chevron', 'w-6 h-6')}</button>`
+            : `<button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>`
+        }
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <form data-role="jump-form" class="flex gap-2">
@@ -253,6 +257,7 @@ function renderTranscript(container, { session, close, panel = false }) {
   $('replay').addEventListener('click', () => session.replay());
   $('next').addEventListener('click', () => session.jumpToCard(session.currentCardIndex + 1));
   $('close')?.addEventListener('click', close);
+  $('hide-transcript')?.addEventListener('click', () => onHide?.());
 
   // Reveal (or re-hide) the current row's translation to match the phase.
   function updateCurrentRowBlur(rowIndex, phase) {

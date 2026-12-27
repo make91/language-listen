@@ -62,6 +62,7 @@ function showDecks() {
   clearScreen();
   shown = 'decks';
   app.className = PHONE_CLASS;
+  app.style.gridTemplateColumns = '';
   setBackHandler(null);
   window.scrollTo(0, 0);
   renderDecks(app, {
@@ -82,6 +83,7 @@ function showListen() {
   const mode = layoutMode();
   if (mode === 'phone') {
     app.className = PHONE_CLASS;
+    app.style.gridTemplateColumns = '';
     setBackHandler(showDecks);
     leaveScreen = renderListen(app, {
       session: current.session,
@@ -97,7 +99,9 @@ function showListen() {
 }
 
 // Listen and the transcript side by side, and on the widest screens the decks
-// too, in a column that can be hidden (remembered: hidden, it stays hidden).
+// too. Either side column can be hidden to a strip with one button
+// (remembered: hidden, it stays hidden); with nothing showing beside it,
+// Listen has the screen to itself and its card text grows (focus).
 function showColumns(mode) {
   const withDecks = mode === 'desk';
   // Back goes to Decks where they aren't on screen.
@@ -108,8 +112,28 @@ function showColumns(mode) {
     <div class="col col-listen"><div data-role="listen-col" class="flex flex-col min-h-full max-w-xl mx-auto"></div></div>
     <section data-role="transcript-col" class="col col-transcript" aria-label="Transcript"></section>`;
   const $ = (role) => app.querySelector(`[data-role="${role}"]`);
+  const prefs = () => loadPreferences();
+  const decksHidden = () => !withDecks || Boolean(prefs().decksCollapsed);
+  const transcriptHidden = () => Boolean(prefs().transcriptCollapsed);
+  // The grid follows which side columns are open; Listen takes what is left.
+  const arrange = () => {
+    const strip = '72px';
+    const side = 'minmax(0, 1fr)';
+    const cols = [];
+    if (withDecks) cols.push(prefs().decksCollapsed ? strip : '320px');
+    cols.push('minmax(0, 1fr)');
+    cols.push(transcriptHidden() ? strip : side);
+    app.style.gridTemplateColumns = cols.join(' ');
+    app.classList.toggle('cols-focus', decksHidden() && transcriptHidden());
+  };
+  // A hidden column's strip: one button that shows it again, pointing the way it opens.
+  const strip = (col, role, label, onShow, flip) => {
+    col.innerHTML = `<button data-role="${role}" class="icon-btn mt-1" aria-label="${label}" aria-expanded="false">${icon('chevron', `w-6 h-6${flip ? ' rotate-180' : ''}`)}</button>`;
+    col.querySelector(`[data-role="${role}"]`).addEventListener('click', onShow);
+  };
+
   let stopListen = null;
-  const listen = (decksShown) => {
+  const listen = () => {
     stopListen?.();
     stopListen = renderListen($('listen-col'), {
       session: current.session,
@@ -118,43 +142,61 @@ function showColumns(mode) {
       onTuning: openTuning,
       onEnded: () => {},
       inColumn: true,
-      decksShown,
+      decksShown: !decksHidden(),
     });
   };
+
   const decks = () => {
-    const collapsed = Boolean(loadPreferences().decksCollapsed);
-    app.classList.toggle('cols-decks', !collapsed);
-    app.classList.toggle('cols-decks-hidden', collapsed);
     const col = $('decks-col');
-    if (collapsed) {
+    col.classList.toggle('col-strip', decksHidden());
+    if (decksHidden()) {
       closeDecks();
-      col.innerHTML = `<button data-role="expand" class="icon-btn mt-1" aria-label="Show decks" aria-expanded="false">${icon('chevron', 'w-6 h-6')}</button>`;
-      col.querySelector('[data-role="expand"]').addEventListener('click', () => toggleDecks(false));
-    } else {
-      renderDecks(col, {
-        active: { session: current.session, deck: current.deck },
-        onOpen: openDeck,
-        onResume: (inspection, record) => startSession(inspection, record.overrides, { ...record.settings }),
-        // The deck playing is already beside them.
-        onListen: () => {},
-        onSettings: openAppSettings,
-        onLayout: layoutChanged,
-        onCollapse: () => toggleDecks(true),
-      });
+      strip(col, 'expand', 'Show decks', () => toggleDecks(false), false);
+      return;
     }
-    return collapsed;
+    renderDecks(col, {
+      active: { session: current.session, deck: current.deck },
+      onOpen: openDeck,
+      onResume: (inspection, record) => startSession(inspection, record.overrides, { ...record.settings }),
+      // The deck playing is already beside them.
+      onListen: () => {},
+      onSettings: openAppSettings,
+      onLayout: layoutChanged,
+      onCollapse: () => toggleDecks(true),
+    });
   };
   const toggleDecks = (collapsed) => {
     savePreferences({ decksCollapsed: collapsed });
-    listen(!decks());
+    arrange();
+    decks();
+    listen();
     // Keyboard focus stays on the button that took its place.
     $(collapsed ? 'expand' : 'collapse')?.focus();
   };
-  listen(withDecks ? !decks() : false);
-  const stopTranscript = renderTranscriptPanel($('transcript-col'), current.session);
+
+  let stopTranscript = null;
+  const transcript = () => {
+    stopTranscript?.();
+    stopTranscript = null;
+    const col = $('transcript-col');
+    col.classList.toggle('col-strip', transcriptHidden());
+    if (transcriptHidden()) strip(col, 'show-transcript', 'Show transcript', () => toggleTranscript(false), true);
+    else stopTranscript = renderTranscriptPanel(col, current.session, { onHide: () => toggleTranscript(true) });
+  };
+  const toggleTranscript = (collapsed) => {
+    savePreferences({ transcriptCollapsed: collapsed });
+    arrange();
+    transcript();
+    $(collapsed ? 'show-transcript' : 'hide-transcript')?.focus();
+  };
+
+  arrange();
+  if (withDecks) decks();
+  listen();
+  transcript();
   leaveScreen = () => {
     stopListen?.();
-    stopTranscript();
+    stopTranscript?.();
   };
 }
 
