@@ -126,6 +126,11 @@ export class SessionManager extends EventTarget {
     }
   }
 
+  // Playing, but nothing to hear yet (the Android app's engine is still starting). The browser's speech starts at once.
+  preparing() {
+    return false;
+  }
+
   // Builds the same detail shape used for both the 'progress' event and the
   // initial render the UI does before any event has fired.
   currentProgress() {

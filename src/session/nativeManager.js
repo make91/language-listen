@@ -101,6 +101,12 @@ export class NativeSessionManager extends SessionManager {
     document.removeEventListener('visibilitychange', this._onVisible);
   }
 
+  // Until the service's first state arrives, a session just started has nothing to hear yet either.
+  preparing() {
+    if (this.status !== 'running') return false;
+    return this._native ? Boolean(this._native.state.preparing) : true;
+  }
+
   // The service counts; between its events the time is extrapolated while playing.
   sessionStats() {
     const n = this._native?.state;

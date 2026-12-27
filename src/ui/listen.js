@@ -60,6 +60,9 @@ function phases(settings) {
 // began before the app was reopened starts from its beginning.
 const phaseClocks = new WeakMap();
 
+// How long a start may take before Listen says the voice is still getting ready.
+const PREPARING_NOTICE_MS = 700;
+
 function phaseClock(session, key, paused) {
   const now = performance.now();
   let clock = phaseClocks.get(session);
@@ -209,22 +212,44 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     $('lock-hint').remove();
   });
   let ended = false;
+  // A slow start (the Android app's engine connecting, the first sentence being rendered) says so, but only once
+  // it has lasted PREPARING_NOTICE_MS: a quick start shows nothing rather than a flicker.
+  let preparingSince = null;
+  let preparingTimer = null;
 
   function render(progress = session.currentProgress()) {
     const { status, card, phase, promptText, answerText } = progress;
     const stats = session.sessionStats();
     $('counts').innerHTML = sessionLine(stats);
-    $('status').textContent = status === 'paused' ? 'Paused' : status === 'running' ? 'Playing' : status === 'idle' ? '' : 'Ended';
+    const preparing = session.preparing();
+    if (!preparing) {
+      preparingSince = null;
+      clearTimeout(preparingTimer);
+    } else if (preparingSince === null) {
+      preparingSince = performance.now();
+      preparingTimer = setTimeout(() => container.isConnected && render(), PREPARING_NOTICE_MS);
+    }
+    const slowStart = preparing && performance.now() - preparingSince >= PREPARING_NOTICE_MS - 20;
+    $('status').textContent = slowStart
+      ? 'Getting the voice ready…'
+      : status === 'paused'
+        ? 'Paused'
+        : status === 'running'
+          ? 'Playing'
+          : status === 'idle'
+            ? ''
+            : 'Ended';
     // Redrawn only when the phase or the card changes, so pausing holds the fill where it is.
     const { thinkingMs, pauseMs, direction } = session.settings;
     const railKey = `${session.currentCardIndex}|${phase}|${thinkingMs}|${pauseMs}|${direction}`;
-    const clock = phaseClock(session, railKey, status !== 'running');
+    // Nothing to hear yet: the fill waits for the sound.
+    const clock = phaseClock(session, railKey, status !== 'running' || preparing);
     const railEl = $('rail');
     if (railEl.dataset.key !== railKey) {
       railEl.dataset.key = railKey;
       railEl.innerHTML = rail(session.settings, phase, elapsedMs(clock));
     }
-    railEl.classList.toggle('rail-paused', status !== 'running');
+    railEl.classList.toggle('rail-paused', status !== 'running' || preparing);
 
     // A sentence with only a recording has no text to show; the answer's text waits for its turn below.
     // Each side carries its language, so TalkBack reads it in that language; the English placeholders do not.
@@ -294,6 +319,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
   render();
   return () => {
     clearInterval(tick);
+    clearTimeout(preparingTimer);
     session.removeEventListener('progress', onProgress);
   };
 }

@@ -149,6 +149,12 @@ class SessionService : Service() {
      * output awake. So the first clip comes after [WARM_UP_MS] of silence.
      */
     private var warmUp = false
+
+    /**
+     * False from a session's start until its first card's sound actually plays: connecting to the engine and
+     * rendering the first sentence can take a few seconds, and the page says so meanwhile (see [preparing]).
+     */
+    private var soundStarted = false
     private var session: MediaSessionCompat? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusRequest: AudioFocusRequest? = null
@@ -347,6 +353,7 @@ class SessionService : Service() {
         setRunning(true)
         writeSilence(WARM_UP_MS)
         warmUp = true
+        soundStarted = false
         cardIndex = s.startIndex.coerceIn(0, s.cards.size - 1)
         startCard(cardIndex)
     }
@@ -452,6 +459,7 @@ class SessionService : Service() {
             prepare(i)
             return
         }
+        val wasWaiting = waitingFor != null
         waitingFor = null
         current = ready
         val clips = ready.filterIsInstance<Step.Clip>()
@@ -460,6 +468,7 @@ class SessionService : Service() {
         steps.clear()
         steps.addAll(ready)
         prepare(i + 1)
+        if (wasWaiting) publish() // no longer preparing
         if (status == "running") next()
     }
 
@@ -479,6 +488,10 @@ class SessionService : Service() {
                 play(silenceFile(WARM_UP_MS), 1f)
             } else {
                 play(step.file, step.rate)
+                if (!soundStarted) {
+                    soundStarted = true
+                    publish()
+                }
             }
             is Step.Silence -> {
                 warmUp = false // silence wakes the output as well
@@ -921,6 +934,9 @@ class SessionService : Service() {
 
     // ---- what the page, the lock screen and the notification see ----
 
+    /** Playing, but with nothing to hear yet: the first sound is still being made, or the card waits for its audio. */
+    private fun preparing() = status == "running" && (!soundStarted || waitingFor != null)
+
     private fun publish() {
         val s = spec
         val total = s?.cards?.size ?: 0
@@ -938,6 +954,7 @@ class SessionService : Service() {
             .put("sleepFired", sleepFired)
             .put("endReason", endReason ?: JSONObject.NULL)
             .put("pauseReason", pauseReason ?: JSONObject.NULL)
+            .put("preparing", preparing())
         if (s != null) lastDeckId = s.deckId
         lastState = json.toString()
         try {
