@@ -379,6 +379,15 @@ body::before {
   html.sheet-open body {
     overflow: hidden;
   }
+  /* The scrollbar's room is kept while a sheet hides it, or the page behind
+     would widen by its width and shift sideways. Not for the columns, where
+     the page itself never scrolls. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html:has(#app.cols) {
+    scrollbar-gutter: auto;
+  }
   .sheet-full {
     height: 100%;
     display: flex;
