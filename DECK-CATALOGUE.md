@@ -14,7 +14,7 @@ Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-
 
 Scope: the Android app first. The website can get the catalogue later without storing decks itself: it fetches the chosen deck from the server each time it opens one (Marcus, 2026-11-18: the decks are small), and the browser's HTTP cache usually serves repeats, since deck files are named by hash and cached forever. The web's Recent decks would remember a pack by its `id`, beside the file handles it keeps for picked decks.
 
-Order: steps 1–2 before the first Play release (LAUNCH.md), since the empty first screen is what a new user meets first. Step 3 continues after launch.
+Order: steps 1–2 before the first Play release, since the empty first screen is what a new user meets first. Step 3 continues after launch.
 
 ## 1. Hosting
 

@@ -112,7 +112,7 @@ data class SessionSpec(
  * so it keeps going with the screen off while the WebView is frozen. It mirrors the browser's run loop in
  * session/manager.js step for step: prompt, thinking gap, answer, optional repeat of the target side, pause.
  *
- * Proven by the screen-off proof of concept (poc/screen-off, 81 minutes untouched with the screen off): speech is
+ * Proven by a screen-off proof of concept (81 minutes untouched with the screen off; in git history under poc/screen-off): speech is
  * rendered to files with [TextToSpeech.synthesizeToFile], gaps are real silence (WAV files of zeros), and all of it
  * plays through one [MediaPlayer]. Here the next card is prepared on a worker thread while the current one plays
  * (clips pulled out of the deck with [ZipFile], speech rendered), so the gaps stay exact.

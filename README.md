@@ -33,11 +33,14 @@ Play needs a higher `versionCode` for every upload. It comes from `version` in `
 
 - `scripts/deploy` — website to `/dev/language-listen/`, and with `public` to `/language-listen/`.
 - `scripts/publish-packs` — the deck catalogue.
-- Google Play: see [LAUNCH.md](LAUNCH.md) for what's left and how.
 
 ## More
 
-- [LAUNCH.md](LAUNCH.md) — the Play release checklist.
 - [DECK-CATALOGUE.md](DECK-CATALOGUE.md) — how the ready-made decks are built and served.
 - [store/README.md](store/README.md) — store texts and graphics.
-- [project-plan.md](project-plan.md) — the original plan.
+
+## License
+
+The code is under the [MIT License](LICENSE).
+
+The sentences in `tools/smart-deck/pairs/` and the card orders built from them in `tools/smart-deck/orders/` come from [Tatoeba](https://tatoeba.org) and are licensed [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), as are the ready-made decks made from them. The app shows the same attribution.
