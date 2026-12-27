@@ -7,6 +7,7 @@ import { openSheet } from './sheet.js';
 import { currentTheme, setTheme } from './theme.js';
 import { loadCachedIndex, catalogueShown, setCatalogueShown } from '../catalogue/catalogue.js';
 import { attributionHtml, TATOEBA_ATTRIBUTION } from './attribution.js';
+import { offerPlayApp, PLAY_URL } from './playStore.js';
 
 const PRIVACY_URL = 'https://marcuskivi.com/language-listen/privacy.html';
 const SOURCE_URL = 'https://github.com/make91/language-listen';
@@ -59,6 +60,18 @@ export function openAppSettings() {
             <section class="space-y-2">
               <h3 class="label text-ink">About</h3>
               <p class="text-sm">Opens Anki deck files (.apkg). Language Listen is not affiliated with Anki or AnkiWeb.</p>
+              ${
+                offerPlayApp()
+                  ? `<a class="row" href="${PLAY_URL}" target="_blank" rel="noopener">
+                      ${icon('download', 'w-6 h-6 shrink-0')}
+                      <span class="flex-1 min-w-0">
+                        <span class="block font-semibold">Get the Android app</span>
+                        <span class="block text-sm">On Google Play. Keeps playing with the screen off</span>
+                      </span>
+                      ${icon('chevron', 'w-6 h-6 shrink-0')}
+                    </a>`
+                  : ''
+              }
               <a class="row" href="${PRIVACY_URL}" target="_blank" rel="noopener">
                 ${icon('file', 'w-6 h-6 shrink-0')}
                 <span class="flex-1 font-semibold">Privacy policy</span>

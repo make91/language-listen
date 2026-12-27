@@ -12,6 +12,7 @@ import { openTranscript } from './transcript.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { isNative } from '../native/playback.js';
 import { hintDue, dismissHint } from './hints.js';
+import { offerPlayApp, PLAY_URL } from './playStore.js';
 
 // Sets or clears an element's lang (cleared, it reads as the page's English).
 function setLang(el, lang) {
@@ -160,6 +161,22 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
             </div>`
           : ''
       }
+      ${
+        // The website's counterpart: where its limit shows, the app that doesn't have it.
+        offerPlayApp() && hintDue('play-app')
+          ? `<div data-role="play-hint" class="mt-4 flex gap-3 rounded-xl border-2 border-pet px-4 py-3">
+              ${icon('lock', 'w-5 h-5 shrink-0 mt-0.5 text-pet')}
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold">Listening with the screen off?</p>
+                <p class="text-sm muted">On Android, the app keeps playing with the screen off. Pause or skip from the lock screen or your headphones.</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <a href="${PLAY_URL}" target="_blank" rel="noopener" class="btn btn-sm">Get it on Google Play</a>
+                  <button data-role="play-hint-ok" class="btn btn-o btn-sm">Got it</button>
+                </div>
+              </div>
+            </div>`
+          : ''
+      }
 
       <!-- Not a live region: TalkBack would read each sentence over the app's own speech. -->
       <div class="mt-8 space-y-3">
@@ -183,6 +200,10 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
 
   const $ = (role) => container.querySelector(`[data-role="${role}"]`);
   const pauseBtn = $('pause-resume');
+  $('play-hint-ok')?.addEventListener('click', () => {
+    dismissHint('play-app');
+    $('play-hint').remove();
+  });
   $('lock-hint-ok')?.addEventListener('click', () => {
     dismissHint('lock-phone');
     $('lock-hint').remove();
