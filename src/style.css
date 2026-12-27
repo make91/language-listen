@@ -558,6 +558,12 @@ ion-modal.side-modal::part(content) {
   padding-top: calc(var(--safe-top) + 12px);
   height: 100%;
 }
+/* A plain modal wraps its content in Ionic's .ion-page, which Ionic's global
+   CSS (not loaded) would size to the panel; unsized it grew to the content's
+   whole height and the panel clipped it instead of the body scrolling. */
+ion-modal.side-modal .ion-page {
+  height: 100%;
+}
 ion-modal.side-modal .sheet {
   height: 100%;
   max-height: none;
