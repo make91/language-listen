@@ -1,0 +1,32 @@
+# French words with more than one meaning, keyed by the word as written (lower case). Format as in senses/sv.tsv:
+# word <TAB> label <TAB> English clues, separated by | [<TAB> headword].
+temps	weather	weather
+livre	pound	pound*
+livres	pounds	pound*
+pêche	peach	peach*
+vol	theft	theft|steal*|stole*|stolen|robbery|robbed|burglar*
+bois	wood	wood*|forest*
+tour	tower	tower*
+glace	mirror	mirror*
+glace	ice cream	ice cream|ice-cream
+langue	tongue	tongue*|!mother
+feu	traffic light	traffic light*|red light|green light|light turns|light turned
+pièce	coin	coin*
+pièce	play	the play|a play|plays|theater|theatre
+carte	map	map|maps
+carte	menu	menu*
+été	summer	summer*
+suis	follow	follow*
+lit	reads	read*|!bed*
+vers	verse, worm	verse*|worm*
+court	short	short*|brief
+sens	sense, meaning	sense|senses|meaning|direction|!feel*|!felt|!I sense|!you sense|!we sense|!they sense
+avocat	avocado	avocado*
+marche	walk	walk*
+son	sound	the sound|a sound|sound of|sound travels|this sound|that sound|what sound|no sound
+est	east	the east|east wind|east winds|head east|heading east|east germany|east of|east coast|east side|eastward*|go east|went east|due east
+pas	step	a step|one step|the step|first step|footstep*|his steps|her steps|my steps|your steps
+souris	smile	smil*
+cher	dear	dear|darling|!expensive
+avions	planes	plane*|airplane*|aircraft
+porte	wears, carries	wear*|carr*|!door*

@@ -1,0 +1,40 @@
+# Spanish words with more than one meaning, keyed by the word as written (lower case). Format as in senses/sv.tsv:
+# word <TAB> label <TAB> English clues, separated by | [<TAB> headword].
+banco	bench	bench*
+carta	menu	menu*
+carta	card	card|cards
+vela	sail	sail*
+muñeca	wrist	wrist*
+cola	queue	queu*|in line|line up|stand in line
+vino	wine	wine*
+como	I eat	I eat|I don't eat|I'm eating|I never eat|I only eat|I always eat|I usually eat|I often eat|I rarely eat|I sometimes eat|I barely eat|I hardly eat
+mañana	morning	morning*|!tomorrow
+tiempo	weather	weather
+lengua	tongue	tongue*|!mother
+planta	floor	floor*|storey|upstairs|downstairs
+sobre	envelope	envelope*
+real	royal	royal
+cuarto	quarter	quarter*
+cuarto	fourth	fourth
+papa	potato	potato*
+cura	priest	priest*
+llama	flame	flame*
+llama	the animal	llama*
+traje	brought	brought|bring
+pila	battery	batter*
+copa	cup	cup|cups|trophy
+nada	swims	swims|swim|!nothing|!anything
+sal	leave	get out|leave|go out|come out|out of here|out of my way|outside|!salt
+rico	delicious	delicious|tasty|tastes
+listo	clever	clever|smart|bright|intelligent
+cerca	fence	fence*
+hoja	sheet	sheet*|page*|piece of paper
+hoja	blade	blade*
+tarde	afternoon	afternoon*|evening*
+cara	expensive	expensive|pricey|pricy|costly
+solo	alone	alone|lonely|lonesome|by himself|by herself|by myself|by yourself|by themselves|by ourselves|on my own|on his own|!just|!only
+carrera	career	career*
+derecho	straight	straight
+bajo	short, low	short|low
+estación	season	season*
+bajo	bass	bass

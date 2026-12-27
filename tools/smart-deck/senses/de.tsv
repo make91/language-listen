@@ -1,0 +1,32 @@
+# German words with more than one meaning, keyed by the word lower-cased, as the German analysis keeps it; a noun
+# gets its capitalised headword in the fourth column, as "New words" shows it. Format as in senses/sv.tsv:
+# word <TAB> label <TAB> English clues, separated by | [<TAB> headword]. Words differing only by the capital
+# (morgen/Morgen, weg/Weg, arm/Arm) are one word to the analysis, so they are told apart here too.
+schloss	castle	castle*|palace*	Schloss
+kiefer	pine	pine*	Kiefer
+strauß	ostrich	ostrich*	Strauß
+bank	bench	bench*	Bank
+leiter	leader	leader*|boss|manager|director|warden|chief|head of	Leiter
+see	sea	sea|seas|!lake*	See
+steuer	wheel	wheel|steering|helm|driving|!tax*	Steuer
+ball	dance	dance|ball gown|ballroom	Ball
+birne	bulb	bulb*	Birne
+hahn	tap	tap|faucet	Hahn
+gericht	dish	dish*|meal*|food	Gericht
+decke	ceiling	ceiling*	Decke
+flügel	grand piano	piano*	Flügel
+blatt	sheet	sheet*|page*|piece of paper|newspaper*	Blatt
+fall	fall	the fall|his fall|a fall	Fall
+stock	stick	stick|sticks|cane|canes|staff|!floor*	Stock
+kater	hangover	hangover*	Kater
+morgen	morning	morning*|!tomorrow	Morgen
+weg	way, path	way|path*|road|trail	Weg
+arm	arm	arm|arms|hug|hugs|hugged	Arm
+reich	empire	empire|reich	Reich
+fest	party	party|parties|festival*|feast*|celebration*	Fest
+recht	right	right|rights|correct|law|justice|!all right|!incorrect
+laut	according to	according
+tor	fool	fool*|stupid|idiot	Tor
+erde	soil	soil|dirt|ground|!earth	Erde
+reich	pass (reichen)	pass me|pass the|hand me
+laut	sound	a sound|any sound|no sound|make a sound	Laut

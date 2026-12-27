@@ -119,10 +119,6 @@ ABBREVIATION_DE = abbreviation_pattern(ABBREVIATIONS_DE)
 INITIALISM = re.compile(r"(?<![\w.])((?:[A-ZÅÄÖΑ-Ω]\.){2,})")
 # English titles once written out: never count them as words to learn.
 TITLE_WORDS = {"mister", "missis", "miss", "mount"}
-# Names that only ever start a sentence in the source decks, so the name rule (capitalised mid-sentence) never sees
-# them; "kr" is from "f.Kr.". Check the names printout after adding a source: a frequency list can't catch these,
-# since subtitles say "Charles" more often than "lagom".
-SENTENCE_START_NAMES = {"charles", "fitzgerald", "josef", "kristi", "kr", "rob", "lincoln"}
 
 # (Swedish field, English field) by lower-cased field names, per note type layout seen in the source decks.
 # The 6786-note deck labels its fields the other way round: "sentence" is the English, "translation" the Swedish.
@@ -305,6 +301,31 @@ def tokens(text):
     return out
 
 
+def english_names(pairs, loose=False):
+    """Per pair, the words its English has as names: capitalised mid-sentence, or at the start when the English
+    sentences write that word as a name elsewhere; a possessive's base too (Tom's → tom). German finds its names
+    this way. [loose] also takes a capitalised word the English sentences never write in lower case, though they
+    never show it mid-sentence either ("Michael is reading a book." in a pool too small for a second Michael): the
+    other languages' rule for a name at a sentence's start, which also asks the target language for no lower case."""
+    en_cap, en_lower = collections.Counter(), collections.Counter()
+    for _, en in pairs:
+        for word, cap in tokens(en):
+            if cap:
+                en_cap[word] += 1
+        for m in WORD.finditer(en):
+            if m.group(0).islower():
+                en_lower[m.group(0).lower()] += 1
+    en_names = {w for w in en_cap if en_cap[w] >= 2 and en_lower[w] * 20 <= en_cap[w]}
+    out = []
+    for _, en in pairs:
+        here = {
+            w for m, (w, cap) in zip(WORD.finditer(en), tokens(en))
+            if cap or (m.group(0)[0].isupper() and (w in en_names or (loose and not en_lower[w])))
+        }
+        out.append(here | {w[:-2] for w in here if w.endswith(("'s", "’s"))})
+    return out
+
+
 def analyse_swedish(pairs, questions="?", not_names=frozenset(), names=None):
     """Per pair: {words, content, key}; plus each word's display form and the names found. Also Greek's, through
     analyse_greek: both split on letters and find names by their capitals. [not_names] are words that look like
@@ -326,14 +347,24 @@ def analyse_swedish(pairs, questions="?", not_names=frozenset(), names=None):
     # [names] given (German, whose nouns all have capitals): that set instead of the rule.
     if names is None:
         names = {w for w in cap_mid if lower[w] * 20 <= cap_mid[w]} - not_names
-    names = set(names) | TITLE_WORDS | SENTENCE_START_NAMES
+    names = set(names) | TITLE_WORDS
+    en_names = english_names(pairs, loose=True)
     out = []
-    for (sv, _), toks in zip(pairs, tokenised):
+    for (sv, _), toks, en_here in zip(pairs, tokenised, en_names):
         words = [w for w, _ in toks]
         # Which occurrence is the name goes by its own capital: "Tom" is the name and "tom" (empty) a word, which
         # Swedish writes in lower case 16 times against 6,008 "Tom". A lower-case form seen fewer than 3 times in
         # the whole pool is a typo for the name ("μαίρη" once) and stays a name.
-        is_name = [w in names and not (m.group(0).islower() and lower[w] >= 3) for w, m in zip(words, WORD.finditer(sv))]
+        # A name that only ever starts a sentence ("Bill, avaa ovi.") never shows the mid-sentence capital the rule
+        # above needs. It is a name here when the English has it as one ("Bill, answer the door.") and this
+        # language (nearly) never writes it in lower case: English capitalises April, Monday and Swedish too, where
+        # Swedish, Spanish, French and Finnish don't, and those stay words to learn.
+        is_name = [
+            (w in names and not (m.group(0).islower() and lower[w] >= 3))
+            or (not cap and m.group(0)[0].isupper() and w in en_here and lower[w] < 3 and w not in not_names)
+            for (w, cap), m in zip(toks, WORD.finditer(sv))
+        ]
+        names.update(w for w, n in zip(words, is_name) if n)
         # A question stays apart from the statement ("Var?" where, "Var." was), but "!" is only tone of voice:
         # "Olen!" and "Olen." were the deck's first two cards.
         # Names and numbers go into the key as one placeholder, so "Jag är Lin." and "Jag är Maria." are the same
@@ -417,20 +448,10 @@ def analyse_german(pairs):
     ("Der Richter kam." / "The judge came."), and a word that is a name only elsewhere (Mit for MIT, Seine for the
     river) stays a word. In the English, a word counts as a name when capitalised mid-sentence, or at its start if
     the English sentences write it as a name elsewhere. New words show as German writes them (Haus, not haus)."""
-    en_cap, en_lower = collections.Counter(), collections.Counter()
-    for _, en in pairs:
-        for word, cap in tokens(en):
-            if cap:
-                en_cap[word] += 1
-        for m in WORD.finditer(en):
-            if m.group(0).islower():
-                en_lower[m.group(0).lower()] += 1
-    en_names = {w for w in en_cap if en_cap[w] >= 2 and en_lower[w] * 20 <= en_cap[w]}
     out, names = [], set()
     forms = collections.defaultdict(collections.Counter)
-    for de, en in pairs:
-        en_here = {w for m, (w, cap) in zip(WORD.finditer(en), tokens(en)) if cap or (m.group(0)[0].isupper() and w in en_names)}
-        en_here |= {w[:-2] for w in en_here if w.endswith(("'s", "’s"))} | DE_NAMES
+    for (de, _), en_here in zip(pairs, english_names(pairs)):
+        en_here = en_here | DE_NAMES
         toks = list(zip(WORD.finditer(de), tokens(de)))
         words = [w for _, (w, _) in toks]
         # German writes a name's possessive without an apostrophe: Toms, Marias.
@@ -727,6 +748,10 @@ def rank_senses(ranks, analysed, got):
         if not tagged.endswith(")"):
             continue  # a corrected lemma: an ordinary word with its own rank
         word = tagged.rsplit(" (", 1)[0]
+        # A German headword is capitalised (Morgen) where the ranks and the plain word are lower case (morgen):
+        # looked up as written, every German noun meaning ranked last and was never taught.
+        if word not in ranks and word not in plain:
+            word = word.lower()
         base = ranks.get(word, UNRANKED)
         ranks[tagged] = base if base == UNRANKED else int(base * max(1.0, plain[word] / n))
 
