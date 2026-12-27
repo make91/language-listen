@@ -11,6 +11,7 @@ import { openSheet } from './sheet.js';
 import { openTranscript } from './transcript.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { isNative } from '../native/playback.js';
+import { hintDue, dismissHint } from './hints.js';
 
 // Sets or clears an element's lang (cleared, it reads as the page's English).
 function setLang(el, lang) {
@@ -135,6 +136,19 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
         }</div>
       </div>
 
+      ${
+        isNative && hintDue('lock-phone')
+          ? `<div data-role="lock-hint" class="mt-4 flex gap-3 rounded-xl border-2 border-pet px-4 py-3">
+              ${icon('lock', 'w-5 h-5 shrink-0 mt-0.5 text-pet')}
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold">You can lock the phone now</p>
+                <p class="text-sm muted">It keeps playing with the screen off. Pause or skip from the lock screen or your headphones.</p>
+                <button data-role="lock-hint-ok" class="btn btn-o btn-sm mt-2">Got it</button>
+              </div>
+            </div>`
+          : ''
+      }
+
       <!-- Not a live region: TalkBack would read each sentence over the app's own speech. -->
       <div class="mt-8 space-y-3">
         <p data-role="card-text" class="card-text text-[28px] leading-tight font-semibold break-words"></p>
@@ -157,6 +171,10 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
 
   const $ = (role) => container.querySelector(`[data-role="${role}"]`);
   const pauseBtn = $('pause-resume');
+  $('lock-hint-ok')?.addEventListener('click', () => {
+    dismissHint('lock-phone');
+    $('lock-hint').remove();
+  });
   let ended = false;
 
   function render(progress = session.currentProgress()) {

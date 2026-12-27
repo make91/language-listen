@@ -12,6 +12,7 @@ import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet, sheetsPresented } from './sheet.js';
 import { openCheckSound } from './checkSound.js';
+import { openDeckFileHelp } from './deckFileHelp.js';
 import { tileText, tileHtml, languageLabel } from './tile.js';
 import { isNative, NativePlayback, readDeckBytes } from '../native/playback.js';
 import { getVoiceAvailability, onLanguagesChanged } from '../audio/voices.js';
@@ -167,8 +168,9 @@ export async function renderDecks(container, options) {
         <span class="block text-sm muted">An Anki deck file (.apkg)</span>
       </span>
       ${icon('chevron', 'w-6 h-6 shrink-0')}`;
-    if (isNative || isFileSystemAccessSupported) return `<button data-role="pick-file" class="row row-own">${inner}</button>`;
-    return `<label class="row row-own cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>`;
+    const help = `<button data-role="file-help" class="flex items-center gap-2 min-h-12 -mt-1 px-1 text-sm font-semibold text-pet">${icon('help', 'w-5 h-5 shrink-0')}How do I get an Anki deck file?</button>`;
+    if (isNative || isFileSystemAccessSupported) return `<div><button data-role="pick-file" class="row row-own">${inner}</button>${help}</div>`;
+    return `<div><label class="row row-own cursor-pointer">${inner}<input type="file" accept=".apkg" class="hidden" data-role="file-input" /></label>${help}</div>`;
   }
 
   function dock(m) {
@@ -529,6 +531,7 @@ export async function renderDecks(container, options) {
   function bind(m) {
     const $ = (role) => container.querySelector(`[data-role="${role}"]`);
     $('settings').addEventListener('click', onSettings);
+    $('file-help').addEventListener('click', openDeckFileHelp);
     container.querySelectorAll('[data-deck]').forEach((rowEl) => {
       const entry = m.yours.find((e) => e.deck.deckHash === rowEl.dataset.deck);
       rowEl.querySelector('[data-role="play-deck"]').addEventListener('click', () => {
