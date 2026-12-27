@@ -53,7 +53,7 @@ export function openDeckFileHelp() {
           ${isNative ? APP_WAYS : webWays()}
           <section class="space-y-1">
             <h3 class="font-semibold">Shared decks</h3>
-            <p class="muted">Decks shared on AnkiWeb download as .apkg files already.</p>
+            <p class="muted">Decks shared on <a href="https://ankiweb.net/shared/decks" target="_blank" rel="noopener" class="font-semibold text-pet underline underline-offset-2">AnkiWeb</a> download as .apkg files already.</p>
           </section>
           <p>Then ${isNative ? 'tap' : 'choose'} <b>Open your own Anki deck</b> and pick the file.${
             isNative || isFileSystemAccessSupported ? '' : ' This browser can\'t keep the file for you, so pick it again on your next visit.'
