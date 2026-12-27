@@ -1,130 +1,75 @@
-# Deck catalogue: ready-made decks downloaded in the app
+# Deck catalogue: the ready-made decks
 
-Plan agreed 2026-11-18. Built the same day, except the items under **Not built yet** below; not yet tried on a phone, nothing published. Goal: someone who installs Language Listen without an Anki deck can pick a language and start listening. The app reads an index of decks from marcuskivi.com, downloads the chosen one once, and plays it from the device from then on. Adding or fixing a language is an index change, never an app update.
+Someone without an Anki deck can pick a language and start listening. The app reads an index of decks from marcuskivi.com, downloads the chosen deck once, and plays it from the device after that. Adding or fixing a language changes the index, never the app.
 
-## Status (2026-11-18)
+The decks are built from [Tatoeba](https://tatoeba.org) sentences with their English translations (CC BY 2.0 FR), 10,000 sentences per language, ordered so that each card brings in about one new word.
 
-Built: the index and pack scripts (`tools/packs/catalogue.json`, `scripts/build-packs`, `scripts/publish-packs`), `packs/` protected in `scripts/deploy`, the catalogue logic (`src/catalogue/catalogue.js`, tested in `test/catalogue.test.js`) and screen (`src/ui/catalogue.js`, since the 2026-12-17 redesign part of `src/ui/decks.js`: More languages and the language sheet), download, update and voice helpers in `DeckStore.kt` / `NativePlaybackPlugin.kt`, and the privacy policy section. The website gets the catalogue too, fetching each deck when opened. Checked in headless Chromium on the website; the APK builds.
+## Where things are
 
-`scripts/build-packs` repacks each deck compressed: about 1 MB each instead of 3, and the same hash on every rebuild while the content is unchanged.
+| What | Where |
+|---|---|
+| Deck builder | `tools/smart-deck/build-tatoeba <lang>` → `build/smart-<language>.apkg` (see the script's header) |
+| Sentence snapshots and card orders | `tools/smart-deck/pairs/<lang>.tsv`, `tools/smart-deck/orders/<deck>.tsv` (committed, so a build is reproducible) |
+| Which decks are listed | `tools/packs/catalogue.json` |
+| Index and pack build | `scripts/build-packs` → `build/packs/` |
+| Upload | `scripts/publish-packs test\|public` |
+| Index logic (parsing, cache, voices, updates) | `src/catalogue/catalogue.js`, tested in `test/catalogue.test.js` |
+| Screens | `src/ui/decks.js` (the language picker and a language's sheet) |
+| Download and storage on Android | `DeckStore.kt`, `NativePlaybackPlugin.kt` (`downloadPack`, `installVoice`) |
 
-**Not built:** the interstitial ad before a download was planned here, and dropped on 2026-12-17 when the app went ad-free.
+## Hosting
 
-**Next:** `scripts/build-packs`, `scripts/publish-packs test`, then a debug APK built with `VITE_PACKS_INDEX_URL=https://marcuskivi.com/language-listen/packs/index-test.json scripts/build-apk` and the phone checks in §5. Then `scripts/publish-packs public` and `scripts/deploy public` (for the privacy page). Publishing needs asking each time.
+- Index: `https://marcuskivi.com/language-listen/packs/index.json`. **This URL is compiled into every APK and read for years, so it never moves.** A move to another host happens behind it (DNS, or a redirect from this path). The deck URLs inside the index can change freely.
+- Decks: `packs/<id>-<first 12 hex of sha256>.apkg` beside the index. A published file never changes, so it is cached forever; `index.json` is `no-cache` (`tools/packs/htaccess`, published as `packs/.htaccess`).
+- `scripts/publish-packs` uploads the deck files first and the index last, so the index never names a file that isn't there yet. It deletes nothing: an app holding an older index may still ask for an older file. `scripts/deploy` protects `packs/` from its `rsync --delete`.
+- `scripts/publish-packs test` writes `packs/index-test.json` instead, an unlisted index. A build made with `VITE_PACKS_INDEX_URL=https://marcuskivi.com/language-listen/packs/index-test.json` reads it, so new decks can be tried on a phone before they are listed.
 
-Scope: the Android app first. The website can get the catalogue later without storing decks itself: it fetches the chosen deck from the server each time it opens one (Marcus, 2026-11-18: the decks are small), and the browser's HTTP cache usually serves repeats, since deck files are named by hash and cached forever. The web's Recent decks would remember a pack by its `id`, beside the file handles it keeps for picked decks.
-
-Order: steps 1–2 before the first Play release, since the empty first screen is what a new user meets first. Step 3 continues after launch.
-
-## 1. Hosting
-
-- Index: `https://marcuskivi.com/language-listen/packs/index.json`. **This URL is compiled into every APK and read for years, so it never moves.** A later move to Cloudflare happens behind it (DNS, or a redirect from this path); the deck URLs inside the index can change freely.
-- Decks: `https://marcuskivi.com/language-listen/packs/<id>-<first 12 hex of sha256>.apkg`. The hash in the name means a file never changes once published, so it can be cached forever; `index.json` is `no-cache` (same `.htaccess` pattern as `public/.htaccess`, whose comments say why).
-- **`scripts/deploy` runs `rsync --delete` into `public_html/language-listen/`, which would delete `packs/`.** Before the first pack goes up, protect it: `--filter='P /packs/'` on that rsync. Packs get their own upload script (`scripts/publish-packs`) that copies new deck files first and the index last, so the index never names a file that isn't there yet.
-- Keep old deck files on the server for a few months after an update: an app holding the old index may still ask for them.
-- A build can read `packs/index-test.json` instead (an unlisted file beside the real one) by setting `VITE_PACKS_INDEX_URL` at build time, so new decks can be tried on the phone before they are listed. `/dev/` can't be used: the app has no dev cookie and gets a 403.
-
-## 2. Index format
+## Index format
 
 ```json
 {
   "format": 1,
-  "updated": "2026-11-18",
-  "attribution": "Sentences and translations from Tatoeba (https://tatoeba.org), CC BY 2.0 FR.",
+  "updated": "2026-12-22",
+  "attribution": "Sentences and translations from Tatoeba (tatoeba.org), licensed CC BY 2.0 FR.",
   "packs": [
     {
       "id": "swedish",
       "lang": "sv",
       "name": "Swedish",
-      "description": "10,000 everyday sentences, one new word at a time",
+      "description": "Everyday sentences, one new word at a time",
       "cards": 10000,
-      "bytes": 2715866,
+      "bytes": 859400,
       "sha256": "…64 hex…",
-      "url": "swedish-1a2b3c4d5e6f.apkg",
+      "url": "swedish-86d38e20eb6a.apkg",
       "source": "tatoeba"
     }
   ]
 }
 ```
 
-- `format` is bumped only on a change old apps can't read. An app skips an index with a higher `format`, and also skips any pack entry missing a field it needs, so a mistake in one entry never empties the list.
-- `id` is stable across updates of the same language's deck ("swedish"); `sha256` identifies the exact file. The app verifies the download against it before importing.
+- Generated by `scripts/build-packs` from `tools/packs/catalogue.json` and the built decks (card count, size and hash read from the files), never written by hand.
+- `format` is bumped only for a change old apps can't read. An app ignores an index with a higher `format` and keeps showing its saved one.
+- An entry missing a field the app needs (`id`, `lang`, `name`, `url`, a valid `sha256`) is skipped on its own, so one mistake never empties the list.
+- `id` stays the same across updates of a language's deck; `sha256` identifies the exact file, and the app checks the download against it.
 - `url` is relative to the index.
-- `lang` is the BCP-47 code matched against the phone's TTS voices (same matching as `src/audio/voices.js`).
-- The translation side is English for every pack for now; add a `base` field when that stops being true.
-- The index is generated by a script from `tools/smart-deck/build/` (name, card count, size and hash read from the files), never written by hand.
+- `lang` is the BCP-47 code matched against the phone's text-to-speech voices.
+- The translation side is English for every pack. Add a `base` field when that stops being true.
+- `scripts/build-packs` repacks each deck deflate-compressed with fixed timestamps (about 1 MB instead of 3), so an unchanged deck keeps its hash and isn't offered as an update. It also writes the attribution into the deck's description, which the player shows.
 
-## 3. In the app
+## In the app
 
-### Where it appears
+- **Fetching.** The app shows the last index it saved at once, then fetches a fresh one. Offline with nothing saved, it says "Connect to the internet to see the ready-made decks"; your own decks still open.
+- **Downloading (Android).** A language's sheet shows the size. `DeckStore` streams the file to a temporary file while hashing it, checks the hash, and stores it as `<sha256>.apkg`; the deck then plays offline. A failed download leaves nothing behind and can be retried. The pack `id` is remembered with the deck for updates.
+- **The website** stores no decks: it fetches the chosen deck each time it opens one, and the browser's cache usually serves repeats, since the files are named by hash.
+- **Updates.** When the index has a new `sha256` for a pack `id` already on the device, the deck shows "update ready". Updating downloads the new file and moves the saved session and place across, matched by card number, then removes the old copy. If the new copy fails to open, the old one stays. Nothing nags if you don't update.
+- **Voices.** Every language is listed, including those the phone has no voice for, since voice lists arrive late and in parts and a learner may not know their phone can download a voice. Languages with a voice come first. For the others the sheet explains how to add one, with a button to Android's voice download screen (or the text-to-speech settings when the engine has no such voice). Voices are checked again when the app comes back to the foreground. A deck can be downloaded without a voice.
+- **Credit.** The index's `attribution` line is shown under the language list, in a language's sheet and in the app settings.
 
-The first screen (`src/ui/upload.js`) gets a "Download a deck" list beside the existing file picker. With no decks on the device, the list comes first and the picker becomes the secondary "Open your own Anki deck" option. With decks on the device, Recent decks stay on top as now.
+## Adding a language
 
-### Fetching the index
+1. Build it with `tools/smart-deck/build-tatoeba <lang>`. A new language needs a case in that script, a FrequencyWords list for it, and usually its own fixes in `build_deck.py` (names, lemmatising, a `senses/<lang>.tsv` meanings list). Tatoeba needs roughly 30,000 sentences with English translations for a full 10,000-card deck.
+2. Check it by ear: listen to the first 50 cards, or have a speaker read the start of the `.tsv`. Look for very short "new words" that are really fragments or names.
+3. Add it to `tools/packs/catalogue.json`, then run `scripts/build-packs` and `scripts/publish-packs test`, and try it in a test build.
+4. `scripts/publish-packs public`.
 
-- Fetch on opening the screen. Keep the last good index on the device (with its fetch time) and show it at once, then replace it when the fresh one arrives.
-- Offline with no saved index: show a short "Connect to the internet to see the ready-made decks" line. The picker and Recent decks still work. The screen is never empty because of the network.
-
-### Downloading
-
-- Show the size before downloading ("Swedish · 10,000 sentences · 2.7 MB").
-- Download natively into `files/decks/` through `DeckStore` (`android/.../DeckStore.kt`): stream to a temp file while hashing, check the hash against the index, then rename to `<sha256>.apkg` and `remember()` it like a picked file. It then appears in Recent decks and plays offline. Remember the pack `id` beside the deck too, for updates.
-- A pack already on the device (same `sha256`) shows "Open", not "Download".
-- A failed or cancelled download leaves nothing behind (the temp file is deleted) and offers "Try again".
-
-### Updates
-
-A fixed deck has a new hash, so the app sees a new deck. When the index has a different `sha256` for a pack `id` the device already holds:
-
-- the old deck stays and keeps playing; its row shows "Update available";
-- taking the update downloads the new file, copies the resume position across by card number (approximate if the fix reordered cards, which is acceptable), then removes the old copy and its position;
-- declining is fine: nothing nags.
-
-### Voices: show every language, help add a missing voice
-
-Do **not** hide languages the phone has no voice for. Two reasons: voice lists arrive late and in parts (the browser fires `voiceschanged` again as each set of voices loads, so the first list is often partial; a missing language often appears on reload), and someone who wants to learn a language may not know their phone can download its voice.
-
-- Every pack is listed. Languages with a voice ready come first; the rest are marked "No Swedish voice on this phone yet" with an "Add the voice" button.
-- "Add the voice" opens Android's voice-data screen (`TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA`), falling back to the TTS settings screen (`com.android.settings.TTS_SETTINGS`) if no app handles it. One sentence beside it says what to do there.
-- Re-check voices when the app comes back to the foreground (`@capacitor/app`'s `resume`, already a dependency) and keep listening for late voices as `onLanguagesChanged()` does now, so the mark clears without a restart.
-- `getVoices()` in `NativePlaybackPlugin.kt` currently drops voices flagged `KEY_FEATURE_NOT_INSTALLED`. Report them separately (`installable: true`) so the message can be precise: "Your phone can download this voice" versus "Your speech engine has no Swedish voice; Google's Speech Services has one" for engines that don't offer it at all.
-- Downloading a deck is allowed without a voice. Starting a session without one shows the same message and button instead of failing.
-- English must have a voice too (translations). It almost always does; handle it with the same message if not.
-
-### Credit and privacy
-
-- Tatoeba's CC BY 2.0 FR requires attribution: show the index's `attribution` line under the catalogue list, and in the player for a downloaded Tatoeba deck.
-- `public/privacy.html`: add that the app fetches the deck list and deck files from marcuskivi.com, which sees the phone's IP address like any web server, and what the server logs keep. Redeploy it (public) before the release that ships the catalogue.
-
-## 4. Languages
-
-Counted from Tatoeba's full export on 2026-11-18 (sentences with at least one English translation). A full 10,000-card deck has worked from about 30,000 (Greek: 30,822). The builder also needs a FrequencyWords list for the language.
-
-**First release:** the four decks already built from Tatoeba: Finnish, Greek, Japanese, Swedish (`smart-swedish-tatoeba`). **Added 2026-12-18, before the Play release:** Spanish, French, German (`build-tatoeba es|fr|de`; German finds names through the English, French splits elisions off, see the gotchas). Built and in `tools/packs/catalogue.json`; published once checked by ear. The AnkiWeb-based `smart-swedish` deck is **never** published: its sentences are not ours to redistribute.
-
-**Next, in batches,** each checked before it goes into the index (listen to the first 50 cards, or have a speaker read the start of the `.tsv`; grep for one- and two-letter new words, as in the gotchas):
-
-| Batch | Languages | Sentences with English |
-|---|---|---|
-| A | ~~Spanish, French, German~~ (done 2026-12-18), Italian, Portuguese, Russian | 262k–716k |
-| B | Dutch, Polish, Turkish, Ukrainian, Danish, Czech | 44k–661k |
-| C | Hungarian, Hebrew, Romanian, Arabic | 32k–173k |
-
-That makes 20. Each language will probably need its own fixes in `build_deck.py`, as every one so far has (name rules, lemmatising, `senses/<lang>.tsv`).
-
-**Later or with extra work:**
-
-- Mandarin (66k): needs a word splitter first, as Japanese needed fugashi.
-- Serbian (33k): Tatoeba mixes Cyrillic and Latin; pick one and convert.
-- Macedonian (78k), Armenian (33k), Tagalog (38k), Esperanto (391k): enough sentences, TTS voice coverage unchecked.
-- Slovak, Vietnamese, Indonesian (22k–24k): smaller decks.
-- Ruled out: no FrequencyWords list (Berber, Kabyle, Marathi, Latin) or constructed languages (Toki Pona, Klingon, Lingua Franca Nova).
-
-## Later: advanced decks
-
-Each deck is 10,000 sentences built for someone starting from zero (since 2026-11-19 with spaced hearings: about 2,500–3,750 new words each). Advanced decks would continue from where a deck ends: build with the first deck's words counted as already known, so the second deck starts at its first unknown word, and list it as its own pack ("Swedish 2"). Not designed further yet.
-
-## 5. Tests
-
-- Website-side logic (index parsing, skipping bad entries, ordering by voice availability, update detection) as `node --test` tests in `test/`, like the existing voice tests.
-- On the phone: first run with no decks; download, then airplane mode and play; a corrupt download (wrong hash) is rejected; an update with position carried over; a language without a voice, install it, return to the app and see the mark clear.
+Possible next languages: Italian, Portuguese, Russian, Dutch, Polish, Turkish, Ukrainian, Danish, Czech, Hungarian, Hebrew, Romanian and Arabic all have enough sentences. Mandarin needs a word splitter first, as Japanese needed fugashi.
