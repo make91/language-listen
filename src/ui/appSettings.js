@@ -32,21 +32,21 @@ export function openAppSettings() {
             </div>
 
             <section class="space-y-2">
-              <h3 class="label">Appearance</h3>
+              <h3 class="label text-ink">Appearance</h3>
               <div class="flex flex-wrap gap-2" role="group" aria-label="Theme">
                 ${THEMES.map(([value, label]) => `<button class="chip" data-role="theme" data-value="${value}" aria-pressed="${theme === value}">${label}</button>`).join('')}
               </div>
             </section>
 
             <section class="space-y-2">
-              <h3 class="label">Credits</h3>
+              <h3 class="label text-ink">Credits</h3>
               <p class="text-sm">${escapeHtml(attribution)}</p>
-              <p class="text-sm muted">Fonts: Fraunces and Instrument Sans, both under the SIL Open Font License. Sheets: Ionic, under the MIT License.</p>
+              <p class="text-sm">Fonts: Fraunces and Instrument Sans, both under the SIL Open Font License. Sheets: Ionic, under the MIT License.</p>
             </section>
 
             <section class="space-y-2">
-              <h3 class="label">About</h3>
-              <p class="text-sm muted">Opens Anki deck files (.apkg). Language Listen is not affiliated with Anki or AnkiWeb.</p>
+              <h3 class="label text-ink">About</h3>
+              <p class="text-sm">Opens Anki deck files (.apkg). Language Listen is not affiliated with Anki or AnkiWeb.</p>
               <a class="row" href="${PRIVACY_URL}" target="_blank" rel="noopener">
                 ${icon('file', 'w-6 h-6 shrink-0')}
                 <span class="flex-1 font-semibold">Privacy policy</span>
@@ -56,7 +56,7 @@ export function openAppSettings() {
                 ${icon('code', 'w-6 h-6 shrink-0')}
                 <span class="flex-1 min-w-0">
                   <span class="block font-semibold">Source code</span>
-                  <span class="block text-sm muted">On GitHub, under the MIT License</span>
+                  <span class="block text-sm">On GitHub, under the MIT License</span>
                 </span>
                 ${icon('chevron', 'w-6 h-6 shrink-0')}
               </a>
