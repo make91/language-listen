@@ -68,9 +68,12 @@ function cardsText(n) {
 //   onLayout(inspection, overrides): your own deck's card layout, changed from
 //     its menu (Card layout has saved it already).
 //   onSettings(): the Settings sheet.
+//   onCollapse(): set when the decks are a column beside Listen (layout.js):
+//     a button hides the column, and there is no Now playing dock, since
+//     Listen is right beside them.
 export async function renderDecks(container, options) {
   teardown?.();
-  const { active, onOpen, onResume, onListen, onSettings, onLayout } = options;
+  const { active, onOpen, onResume, onListen, onSettings, onLayout, onCollapse = null } = options;
   let alive = true;
   const stops = [];
   teardown = () => {
@@ -213,12 +216,15 @@ export async function renderDecks(container, options) {
     let note = '';
     if (!index && fetchState === 'loading') note = 'Loading the list of languages…';
     else if (!index && fetchState === 'failed') note = 'Connect to the internet to see the ready-made decks.';
-    const dockHtml = dock(m);
+    const dockHtml = onCollapse ? '' : dock(m);
     container.innerHTML = `
       <div class="space-y-6 ${dockHtml ? 'pb-36' : 'pb-6'}">
         <div class="flex items-center justify-between gap-3 pt-1">
           <h1 class="font-display text-xl">Language Listen</h1>
-          <button data-role="settings" class="icon-btn" aria-label="Settings">${icon('gear', 'w-6 h-6')}</button>
+          <span class="flex gap-2">
+            <button data-role="settings" class="icon-btn" aria-label="Settings">${icon('gear', 'w-6 h-6')}</button>
+            ${onCollapse ? `<button data-role="collapse" class="icon-btn" aria-label="Hide decks" aria-expanded="true">${icon('chevron', 'w-6 h-6 rotate-180')}</button>` : ''}
+          </span>
         </div>
 
         ${
@@ -531,6 +537,7 @@ export async function renderDecks(container, options) {
   function bind(m) {
     const $ = (role) => container.querySelector(`[data-role="${role}"]`);
     $('settings').addEventListener('click', onSettings);
+    $('collapse')?.addEventListener('click', onCollapse);
     $('file-help').addEventListener('click', openDeckFileHelp);
     container.querySelectorAll('[data-deck]').forEach((rowEl) => {
       const entry = m.yours.find((e) => e.deck.deckHash === rowEl.dataset.deck);

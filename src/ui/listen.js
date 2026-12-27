@@ -108,20 +108,32 @@ function rail(settings, phase, elapsed) {
 // session: a SessionManager (or the native one). deck: {name, tile}.
 // onDecks(): back to Decks, the session keeps playing. onTuning(): open Tuning.
 // onEnded(session): the session is over (End, the deck's end, the sleep timer).
-export function renderListen(container, { session, deck, onDecks, onTuning, onEnded }) {
+// inColumn: Listen is one column of several (layout.js), the transcript beside
+// it, so its controls stay at the column's foot rather than the screen's and
+// there is no Transcript button. decksShown: the decks are on screen beside it
+// already, so no way back to them is needed either.
+export function renderListen(container, { session, deck, onDecks, onTuning, onEnded, inColumn = false, decksShown = false }) {
   container.innerHTML = `
-    <div class="flex flex-col min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] pb-44">
+    <div class="flex flex-col ${inColumn ? 'flex-1 pb-6' : 'min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] pb-44'}">
       <div class="flex items-center gap-2 pt-1">
-        <button data-role="to-decks" class="flex items-center gap-1 min-h-12 -ml-1 pr-2 mr-auto font-semibold">
+        ${
+          decksShown
+            ? '<span class="mr-auto"></span>'
+            : `<button data-role="to-decks" class="flex items-center gap-1 min-h-12 -ml-1 pr-2 mr-auto font-semibold">
           ${icon('chevron', 'w-6 h-6 shrink-0 rotate-180')}Decks
-        </button>
+        </button>`
+        }
         <button data-role="timer" class="icon-btn flex items-center justify-center w-auto min-w-12 px-2 gap-1 font-bold" aria-label="Sleep timer">${icon('timer', 'w-6 h-6')}<span data-role="timer-min" class="empty:hidden"></span></button>
         <button data-role="end" class="btn btn-o btn-sm">End</button>
         <button data-role="tuning" class="icon-btn" aria-label="Tuning">${icon('tune', 'w-6 h-6')}</button>
       </div>
       <!-- The deck's name gets a row of its own (2026-12-18), so a long one shows far more than beside the buttons; past the row it ends in "…". -->
       <!-- The screen's heading, for TalkBack's jump-by-heading; padded to a 48 px target, the negative margin keeps the layout. -->
-      <h1><button data-role="deck-name" class="block w-full -my-2 py-3 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button></h1>
+      <h1>${
+        decksShown
+          ? `<span class="block py-1 font-display text-xl leading-tight truncate">${escapeHtml(deck.name)}</span>`
+          : `<button data-role="deck-name" class="block w-full -my-2 py-3 text-left font-display text-xl leading-tight truncate" aria-label="Decks: ${escapeHtml(deck.name)}">${escapeHtml(deck.name)}</button>`
+      }</h1>
 
       <div class="mt-4 flex items-baseline justify-between gap-3 text-sm">
         <p class="flex items-baseline gap-2.5"><span class="muted">This session</span><span data-role="counts" class="font-semibold"></span></p>
@@ -159,13 +171,13 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
       <p data-role="sleep-note" class="mt-6 text-sm font-semibold"></p>
     </div>
 
-    <div class="fixed bottom-0 left-0 right-0 z-20 bg-bg/95 backdrop-blur border-t border-line pb-[var(--safe-bottom)]">
-      <div class="mx-auto max-w-lg px-4 pt-4 pb-2 flex items-center justify-between gap-4">
-        <button data-role="replay" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight">${icon('replay', 'w-7 h-7')}Replay</button>
-        <button data-role="pause-resume" class="flex flex-col items-center justify-center gap-0.5 w-24 h-24 rounded-full bg-sig text-onsig text-xs font-bold shadow-[inset_0_-4px_0_rgba(0,0,0,0.15)]"></button>
-        <button data-role="next" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight disabled:opacity-40 disabled:border-dashed">${icon('next', 'w-7 h-7')}Next</button>
+    <div class="${inColumn ? 'sticky' : 'fixed left-0 right-0'} bottom-0 z-20 bg-bg/95 backdrop-blur border-t border-line pb-[var(--safe-bottom)]">
+      <div class="mx-auto max-w-lg px-4 pt-4 ${inColumn ? 'pb-4' : 'pb-2'} flex items-center justify-between gap-4">
+        <button data-role="replay" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight" aria-keyshortcuts="ArrowLeft">${icon('replay', 'w-7 h-7')}Replay</button>
+        <button data-role="pause-resume" class="flex flex-col items-center justify-center gap-0.5 w-24 h-24 rounded-full bg-sig text-onsig text-xs font-bold shadow-[inset_0_-4px_0_rgba(0,0,0,0.15)]" aria-keyshortcuts="Space"></button>
+        <button data-role="next" class="grid place-items-center w-16 h-16 rounded-2xl border-[1.5px] border-ink text-xs font-bold leading-tight disabled:opacity-40 disabled:border-dashed" aria-keyshortcuts="ArrowRight">${icon('next', 'w-7 h-7')}Next</button>
       </div>
-      <button data-role="transcript" class="mx-auto mb-1 flex items-center gap-2 min-h-12 px-4 text-sm font-semibold">${icon('list', 'w-5 h-5')}Transcript</button>
+      ${inColumn ? '' : `<button data-role="transcript" class="mx-auto mb-1 flex items-center gap-2 min-h-12 px-4 text-sm font-semibold">${icon('list', 'w-5 h-5')}Transcript</button>`}
     </div>
   `;
 
@@ -252,11 +264,11 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
   // Skips the rest of the card (its repeat too) and moves to the next one.
   $('next').addEventListener('click', () => session.jumpToCard(session.currentCardIndex + 1));
   $('end').addEventListener('click', () => session.stop());
-  $('to-decks').addEventListener('click', onDecks);
-  $('deck-name').addEventListener('click', onDecks);
+  $('to-decks')?.addEventListener('click', onDecks);
+  $('deck-name')?.addEventListener('click', onDecks);
   $('tuning').addEventListener('click', onTuning);
   $('timer').addEventListener('click', () => openSleepTimer(session));
-  $('transcript').addEventListener('click', () => openTranscript(session));
+  $('transcript')?.addEventListener('click', () => openTranscript(session));
 
   render();
   return () => {

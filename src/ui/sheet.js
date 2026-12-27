@@ -10,9 +10,35 @@
 // has dismissed (gesture.enable(true) in a raf after its height animation,
 // after destroy() cleared the callbacks), and a reused element then throws
 // "t is not a function" at every touch.
-import { initialize } from '@ionic/core/components';
+import { initialize, createAnimation } from '@ionic/core/components';
 import { defineCustomElement } from '@ionic/core/components/ion-modal.js';
 import { pushBackHandler } from './backButton.js';
+import { sideSheets } from './layout.js';
+
+// A side sheet (wide screens, layout.js) slides in from the right; Ionic's own
+// animation for a plain modal rises from below. Instant under reduce-motion.
+function slideFromRight(baseEl) {
+  const root = baseEl.shadowRoot;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const backdrop = createAnimation()
+    .addElement(root.querySelector('ion-backdrop'))
+    .fromTo('opacity', '0.01', 'var(--backdrop-opacity)')
+    .beforeStyles({ 'pointer-events': 'none' })
+    .afterClearStyles(['pointer-events']);
+  // Opacity too: Ionic's stylesheet starts a plain modal's wrapper at nearly 0, for its own fade.
+  const wrapper = createAnimation()
+    .addElement(root.querySelector('.modal-wrapper'))
+    .keyframes([
+      { offset: 0, opacity: 1, transform: 'translateX(100%)' },
+      { offset: 1, opacity: 1, transform: 'translateX(0)' },
+    ]);
+  return createAnimation()
+    .addElement(baseEl)
+    .easing('cubic-bezier(0.32, 0.72, 0, 1)')
+    .duration(still ? 0 : 280)
+    .addAnimation([backdrop, wrapper]);
+}
+const slideToRight = (baseEl) => slideFromRight(baseEl).direction('reverse');
 
 let defined = false;
 function define() {
@@ -49,18 +75,24 @@ function lockPage() {
 export function openSheet(render, { full = false, label = '', onClose = null } = {}) {
   define();
   const modal = document.createElement('ion-modal');
-  modal.className = `sheet-modal${full ? ' sheet-modal-full' : ''}`;
-  Object.assign(modal, {
-    // Open (1) or gone (0): the drag has no stop halfway.
-    breakpoints: [0, 1],
-    initialBreakpoint: 1,
-    handle: true,
-    showBackdrop: true,
-    backdropBreakpoint: 0,
-    backdropDismiss: true,
-    expandToScroll: false,
-    htmlAttributes: label ? { 'aria-label': label } : undefined,
-  });
+  const htmlAttributes = label ? { 'aria-label': label } : undefined;
+  if (sideSheets()) {
+    modal.className = 'side-modal';
+    Object.assign(modal, { showBackdrop: true, backdropDismiss: true, enterAnimation: slideFromRight, leaveAnimation: slideToRight, htmlAttributes });
+  } else {
+    modal.className = `sheet-modal${full ? ' sheet-modal-full' : ''}`;
+    Object.assign(modal, {
+      // Open (1) or gone (0): the drag has no stop halfway.
+      breakpoints: [0, 1],
+      initialBreakpoint: 1,
+      handle: true,
+      showBackdrop: true,
+      backdropBreakpoint: 0,
+      backdropDismiss: true,
+      expandToScroll: false,
+      htmlAttributes,
+    });
+  }
   const body = document.createElement('div');
   body.className = `sheet ion-content-scroll-host${full ? ' sheet-full' : ''}`;
   body.dataset.role = 'sheet-body';

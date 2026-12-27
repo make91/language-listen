@@ -26,8 +26,15 @@ import { saveFieldMapping } from './anki/fieldMappingStore.js';
 import { openAppSettings } from './ui/appSettings.js';
 import { openEndSummary } from './ui/endSummary.js';
 import { tileText } from './ui/tile.js';
+import { layoutMode, onLayoutModeChange } from './ui/layout.js';
+import { renderTranscriptPanel } from './ui/transcript.js';
+import { icon } from './ui/icons.js';
+import { loadPreferences, savePreferences } from './ui/preferences.js';
 
 const app = document.getElementById('app');
+// One screen at a time (phone), or columns side by side: see ui/layout.js.
+const PHONE_CLASS = app.className;
+let shown = 'decks'; // the screen on show: 'decks' | 'listen'
 
 // The session playing (or paused), with what it was built from:
 // {session, deck: {key, name, tile}, inspection, overrides, built, known}.
@@ -47,7 +54,14 @@ const isLive = (session) => session.status === 'running' || session.status === '
 const isKnown = (inspection) => Boolean(inspection.packId || inspection.packUrl);
 
 function showDecks() {
+  // On a wide screen the decks are a column beside Listen while a session lasts.
+  if (layoutMode() === 'desk' && current && isLive(current.session)) {
+    savePreferences({ decksCollapsed: false });
+    return showListen();
+  }
   clearScreen();
+  shown = 'decks';
+  app.className = PHONE_CLASS;
   setBackHandler(null);
   window.scrollTo(0, 0);
   renderDecks(app, {
@@ -63,17 +77,117 @@ function showDecks() {
 function showListen() {
   if (!current) return showDecks();
   clearScreen();
-  setBackHandler(showDecks);
+  shown = 'listen';
   window.scrollTo(0, 0);
-  leaveScreen = renderListen(app, {
-    session: current.session,
-    deck: current.deck,
-    onDecks: showDecks,
-    onTuning: openTuning,
-    // The router watches every session for its end (see watchEnd).
-    onEnded: () => {},
-  });
+  const mode = layoutMode();
+  if (mode === 'phone') {
+    app.className = PHONE_CLASS;
+    setBackHandler(showDecks);
+    leaveScreen = renderListen(app, {
+      session: current.session,
+      deck: current.deck,
+      onDecks: showDecks,
+      onTuning: openTuning,
+      // The router watches every session for its end (see watchEnd).
+      onEnded: () => {},
+    });
+    return;
+  }
+  showColumns(mode);
 }
+
+// Listen and the transcript side by side, and on the widest screens the decks
+// too, in a column that can be hidden (remembered: hidden, it stays hidden).
+function showColumns(mode) {
+  const withDecks = mode === 'desk';
+  // Back goes to Decks where they aren't on screen.
+  setBackHandler(withDecks ? null : showDecks);
+  app.className = 'cols';
+  app.innerHTML = `
+    ${withDecks ? '<div data-role="decks-col" class="col col-decks"></div>' : ''}
+    <div class="col col-listen"><div data-role="listen-col" class="flex flex-col min-h-full max-w-xl mx-auto"></div></div>
+    <section data-role="transcript-col" class="col col-transcript" aria-label="Transcript"></section>`;
+  const $ = (role) => app.querySelector(`[data-role="${role}"]`);
+  let stopListen = null;
+  const listen = (decksShown) => {
+    stopListen?.();
+    stopListen = renderListen($('listen-col'), {
+      session: current.session,
+      deck: current.deck,
+      onDecks: showDecks,
+      onTuning: openTuning,
+      onEnded: () => {},
+      inColumn: true,
+      decksShown,
+    });
+  };
+  const decks = () => {
+    const collapsed = Boolean(loadPreferences().decksCollapsed);
+    app.classList.toggle('cols-decks', !collapsed);
+    app.classList.toggle('cols-decks-hidden', collapsed);
+    const col = $('decks-col');
+    if (collapsed) {
+      closeDecks();
+      col.innerHTML = `<button data-role="expand" class="icon-btn mt-1" aria-label="Show decks" aria-expanded="false">${icon('chevron', 'w-6 h-6')}</button>`;
+      col.querySelector('[data-role="expand"]').addEventListener('click', () => toggleDecks(false));
+    } else {
+      renderDecks(col, {
+        active: { session: current.session, deck: current.deck },
+        onOpen: openDeck,
+        onResume: (inspection, record) => startSession(inspection, record.overrides, { ...record.settings }),
+        // The deck playing is already beside them.
+        onListen: () => {},
+        onSettings: openAppSettings,
+        onLayout: layoutChanged,
+        onCollapse: () => toggleDecks(true),
+      });
+    }
+    return collapsed;
+  };
+  const toggleDecks = (collapsed) => {
+    savePreferences({ decksCollapsed: collapsed });
+    listen(!decks());
+    // Keyboard focus stays on the button that took its place.
+    $(collapsed ? 'expand' : 'collapse')?.focus();
+  };
+  listen(withDecks ? !decks() : false);
+  const stopTranscript = renderTranscriptPanel($('transcript-col'), current.session);
+  leaveScreen = () => {
+    stopListen?.();
+    stopTranscript();
+  };
+}
+
+// A window resized across a layout's edge (or a tablet turned): the same
+// screen again, laid out for the new size.
+onLayoutModeChange(() => {
+  if (shown === 'listen' && current) showListen();
+  else showDecks();
+});
+
+// Keys for a keyboard (the website, a tablet with one): Space plays and pauses,
+// ← replays, → goes to the next card, as on the lock screen. Not while typing,
+// and not while a sheet is open; Space on a focused button presses that button.
+document.addEventListener('keydown', (event) => {
+  if (!current || !isLive(current.session)) return;
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (document.documentElement.classList.contains('sheet-open')) return;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('input, textarea, select, [contenteditable]')) return;
+  const session = current.session;
+  if (event.key === ' ') {
+    if (target?.closest('button, a, label, summary, [role="button"]')) return;
+    event.preventDefault();
+    if (session.status === 'paused') session.resume();
+    else session.pause();
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    session.replay();
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    if (session.currentCardIndex < session.queue.length - 1) session.jumpToCard(session.currentCardIndex + 1);
+  }
+});
 
 // A deck opened for the first time.
 async function openDeck(inspection, { known }) {

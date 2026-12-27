@@ -70,7 +70,14 @@ export function openTranscript(session) {
   return openSheet((body, close) => renderTranscript(body, { session, close }), { full: true, label: 'Transcript' });
 }
 
-function renderTranscript(container, { session, close }) {
+// The transcript as a column beside Listen (layout.js): no close button, and
+// none of its own playback controls, since Listen's are right beside it.
+// Returns its cleanup.
+export function renderTranscriptPanel(container, session) {
+  return renderTranscript(container, { session, close: () => {}, panel: true });
+}
+
+function renderTranscript(container, { session, close, panel = false }) {
   const prefs = loadPreferences();
   let hideUpcoming = prefs.hideUpcomingTranslations ?? true;
   const total = session.queue.length;
@@ -81,7 +88,7 @@ function renderTranscript(container, { session, close }) {
     <div class="flex flex-col flex-1 min-h-0">
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-display text-2xl">Transcript</h2>
-        <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
+        ${panel ? '' : `<button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>`}
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <form data-role="jump-form" class="flex gap-2">
@@ -92,7 +99,7 @@ function renderTranscript(container, { session, close }) {
       </div>
       <div data-role="list" class="ion-content-scroll-host mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1"></div>
       <button data-role="jump-to-current" class="hidden relative z-10 self-center -mt-14 mb-2 btn btn-sm shadow-lg">↓ Back to now</button>
-      <div class="flex items-center gap-3 border-t border-line pt-3">
+      <div class="${panel ? 'hidden' : 'flex'} items-center gap-3 border-t border-line pt-3">
         <p data-role="where" class="flex-1 min-w-0 text-sm font-semibold leading-snug whitespace-pre-line"></p>
         <button data-role="replay" class="icon-btn" aria-label="Replay">${icon('replay', 'w-6 h-6')}</button>
         <button data-role="pause-resume" class="grid place-items-center w-16 h-12 rounded-xl bg-sig text-onsig"></button>
@@ -245,7 +252,7 @@ function renderTranscript(container, { session, close }) {
   $('pause-resume').addEventListener('click', () => (session.status === 'paused' ? session.resume() : session.pause()));
   $('replay').addEventListener('click', () => session.replay());
   $('next').addEventListener('click', () => session.jumpToCard(session.currentCardIndex + 1));
-  $('close').addEventListener('click', close);
+  $('close')?.addEventListener('click', close);
 
   // Reveal (or re-hide) the current row's translation to match the phase.
   function updateCurrentRowBlur(rowIndex, phase) {
