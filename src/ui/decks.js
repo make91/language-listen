@@ -21,6 +21,7 @@ import { loadResumeCardIndex, saveResumeCardIndex, clearResumeCardIndex, clearDe
 import { resumeKey } from '../session/shuffle.js';
 import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName } from '../catalogue/catalogue.js';
 import { showWorking, showProblem, hideBusy, holdTaps } from './busy.js';
+import { attributionHtml } from './attribution.js';
 
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
@@ -248,7 +249,6 @@ export async function renderDecks(container, options) {
         </section>
 
         <p data-role="status" class="text-sm font-semibold" role="status">${escapeHtml(status)}</p>
-        <p class="text-xs muted">Free, with no ads.${index?.attribution ? ` ${escapeHtml(index.attribution)}` : ''}</p>
       </div>
       ${
         dockHtml
@@ -442,7 +442,7 @@ export async function renderDecks(container, options) {
               <button data-role="get" class="btn w-full" ${busy ? 'disabled' : ''}>${
                 busy ? 'Downloading…' : isNative ? `${icon('download', 'w-5 h-5')}Download${pack.bytes ? `${SEP}${formatSize(pack.bytes)}` : ''}` : `${icon('play', 'w-5 h-5')}Start listening`
               }</button>
-              ${index?.attribution ? `<p class="text-xs muted">${escapeHtml(index.attribution)}</p>` : ''}
+              ${index?.attribution ? `<p class="text-xs muted">${attributionHtml(index.attribution, index.license)}</p>` : ''}
             </div>`;
           body.querySelector('[data-role="close"]').addEventListener('click', close);
           body.querySelector('[data-role="add-voice"]')?.addEventListener('click', () =>

@@ -6,10 +6,10 @@ import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { currentTheme, setTheme } from './theme.js';
 import { loadCachedIndex } from '../catalogue/catalogue.js';
+import { attributionHtml, TATOEBA_ATTRIBUTION } from './attribution.js';
 
 const PRIVACY_URL = 'https://marcuskivi.com/language-listen/privacy.html';
 const SOURCE_URL = 'https://github.com/make91/language-listen';
-const TATOEBA = 'Sentences and translations from Tatoeba (tatoeba.org), licensed CC BY 2.0 FR.';
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
 const THEMES = [
@@ -23,7 +23,8 @@ export function openAppSettings() {
     (body, close) => {
       function draw() {
         const theme = currentTheme();
-        const attribution = loadCachedIndex()?.attribution || TATOEBA;
+        const index = loadCachedIndex();
+        const attribution = index?.attribution || TATOEBA_ATTRIBUTION;
         body.innerHTML = `
           <div class="space-y-6">
             <div class="flex items-center justify-between gap-3">
@@ -40,7 +41,7 @@ export function openAppSettings() {
 
             <section class="space-y-2">
               <h3 class="label text-ink">Credits</h3>
-              <p class="text-sm">${escapeHtml(attribution)}</p>
+              <p class="text-sm">${attributionHtml(attribution, index?.license)}</p>
               <p class="text-sm">Fonts: Fraunces and Instrument Sans, both under the SIL Open Font License. Sheets: Ionic, under the MIT License.</p>
             </section>
 

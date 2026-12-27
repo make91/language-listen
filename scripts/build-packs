@@ -23,8 +23,8 @@ FORMAT = 1  # src/catalogue/catalogue.js INDEX_FORMAT
 
 
 def with_credit(collection: bytes, credit: str) -> bytes:
-    """The collection with [credit] as its decks' description, which the player shows (CC BY asks for credit
-    wherever the sentences are used). SQLite rewrites the same bytes for the same input, so it stays deterministic."""
+    """The collection with [credit] as its decks' description, which Anki shows (CC BY asks for credit, and the
+    licence's address, with every copy). SQLite rewrites the same bytes for the same input, so it stays deterministic."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "collection"
         path.write_bytes(collection)
@@ -82,7 +82,7 @@ def main() -> int:
         if not source.is_file():
             print(f"missing {entry['source']}: run tools/smart-deck/build first", file=sys.stderr)
             return 1
-        data = repack(source, catalogue["attribution"])
+        data = repack(source, f"{catalogue['attribution']} {catalogue['license']}")
         sha = hashlib.sha256(data).hexdigest()
         filename = f"{entry['id']}-{sha[:12]}.apkg"
         (OUT / filename).write_bytes(data)
@@ -94,6 +94,7 @@ def main() -> int:
         "format": FORMAT,
         "updated": datetime.date.today().isoformat(),
         "attribution": catalogue["attribution"],
+        "license": catalogue["license"],
         "packs": packs,
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n")

@@ -38,7 +38,7 @@ function isPack(entry) {
   );
 }
 
-// Returns {packs, attribution, updated}, or null for an index this app can't
+// Returns {packs, attribution, license, updated}, or null for an index this app can't
 // read. A malformed entry is dropped on its own, so one mistake in the index
 // never empties the whole list. Pack URLs are resolved against the index's.
 export function parseIndex(json, baseUrl = indexUrl()) {
@@ -69,6 +69,8 @@ export function parseIndex(json, baseUrl = indexUrl()) {
   return {
     packs,
     attribution: typeof json.attribution === 'string' ? json.attribution : '',
+    // The licence's address, linked from the credit: only an https link, since it becomes a link in the page.
+    license: typeof json.license === 'string' && /^https:\/\//.test(json.license) ? json.license : '',
     updated: typeof json.updated === 'string' ? json.updated : '',
   };
 }

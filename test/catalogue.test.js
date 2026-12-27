@@ -139,3 +139,10 @@ test('sizes', () => {
   assert.equal(formatSize(1.2 * 1024 * 1024), '1.2 MB');
   assert.equal(formatSize(null), '');
 });
+
+test('the licence address is kept only as an https link', () => {
+  const url = 'https://creativecommons.org/licenses/by/2.0/fr/';
+  assert.equal(parseIndex(index([pack()], { license: url }), INDEX_URL).license, url);
+  assert.equal(parseIndex(index([pack()], { license: 'javascript:alert(1)' }), INDEX_URL).license, '');
+  assert.equal(parseIndex(index([pack()]), INDEX_URL).license, '');
+});

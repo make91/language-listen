@@ -31,6 +31,7 @@ The decks are built from [Tatoeba](https://tatoeba.org) sentences with their Eng
   "format": 1,
   "updated": "2026-12-22",
   "attribution": "Sentences and translations from Tatoeba (tatoeba.org), licensed CC BY 2.0 FR.",
+  "license": "https://creativecommons.org/licenses/by/2.0/fr/",
   "packs": [
     {
       "id": "swedish",
@@ -54,7 +55,7 @@ The decks are built from [Tatoeba](https://tatoeba.org) sentences with their Eng
 - `url` is relative to the index.
 - `lang` is the BCP-47 code matched against the phone's text-to-speech voices.
 - The translation side is English for every pack. Add a `base` field when that stops being true.
-- `scripts/build-packs` repacks each deck deflate-compressed with fixed timestamps (about 1 MB instead of 3), so an unchanged deck keeps its hash and isn't offered as an update. It also writes the attribution into the deck's description, which the player shows.
+- `scripts/build-packs` repacks each deck deflate-compressed with fixed timestamps (about 1 MB instead of 3), so an unchanged deck keeps its hash and isn't offered as an update. It also writes the attribution and the licence's address into each deck's description, which Anki shows (Language Listen itself doesn't).
 
 ## In the app
 
@@ -63,7 +64,7 @@ The decks are built from [Tatoeba](https://tatoeba.org) sentences with their Eng
 - **The website** stores no decks: it fetches the chosen deck each time it opens one, and the browser's cache usually serves repeats, since the files are named by hash.
 - **Updates.** When the index has a new `sha256` for a pack `id` already on the device, the deck shows "update ready". Updating downloads the new file and moves the saved session and place across, matched by card number, then removes the old copy. If the new copy fails to open, the old one stays. Nothing nags if you don't update.
 - **Voices.** Every language is listed, including those the phone has no voice for, since voice lists arrive late and in parts and a learner may not know their phone can download a voice. Languages with a voice come first. For the others the sheet explains how to add one, with a button to Android's voice download screen (or the text-to-speech settings when the engine has no such voice). Voices are checked again when the app comes back to the foreground. A deck can be downloaded without a voice.
-- **Credit.** The index's `attribution` line is shown under the language list, in a language's sheet and in the app settings.
+- **Credit.** The index's `attribution` line is shown in a language's sheet and in the app settings, its "CC BY 2.0 FR" linked to the index's `license` address (only an https link is taken).
 
 ## Adding a language
 
