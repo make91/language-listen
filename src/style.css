@@ -363,8 +363,12 @@ body::before {
     width: 40px;
     top: 8px;
   }
+  /* Capped at the sheet's own --max-height less the handle strip: the wrapper's
+     height is auto, so nothing else stops a long body growing past the screen,
+     where it was clipped instead of scrolled. */
   .sheet {
     min-height: 0;
+    max-height: calc(100dvh - var(--safe-top) - 12px - 20px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.25rem 1rem calc(1rem + var(--safe-bottom));
