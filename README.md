@@ -1,12 +1,10 @@
 # Language Listen
 
-Plays Anki decks hands-free, with the screen off: hear a card's front, a pause, then its back, card after card. For walks, runs and transit. Anki itself won't do this.
+Plays Anki decks hands-free, with the screen off: hear a card's front, a pause, then its back, card after card. For walks, runs and transit. Anki's own apps can auto-advance and read cards aloud, but only with the screen on and the app open.
 
 - **Android app** (`com.marcuskivi.languagelisten`): Capacitor 8. A native foreground service (`SessionService`) renders speech to files and plays the whole session, so it keeps going with the screen off. Free, with no ads.
 - **Website**: https://marcuskivi.com/language-listen/ — the same page, but in the browser it only plays while the screen is on.
 - **Ready-made decks**: a catalogue of sentence decks built from Tatoeba (`tools/smart-deck/`, `tools/packs/`), downloaded in the app.
-
-"Anki" is a trademark, so it stays out of the app's name. The folder is still called `anki-stream`.
 
 ## Develop
 
