@@ -23,6 +23,11 @@ const EDGE_PX = 800;
 
 const PHASE_WORDS = { prompt: 'Sentence', think: 'Think', answer: 'Answer', rest: 'Pause' };
 
+// A side's language as a lang attribute (empty when the session has none), for TalkBack's voice.
+function langAttr(lang) {
+  return lang ? ` lang="${escapeHtml(lang)}"` : '';
+}
+
 // What TalkBack reads before a row's sentence; the visible number (or "Now") is hidden from it. The row's own
 // text is its name, so the sentence is read, not just the number.
 function srNum(index, isCurrent) {
@@ -35,7 +40,7 @@ function rowClass(isCurrent) {
 }
 
 function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
-  const { promptText, answerText } = session.textForCard(card);
+  const { promptText, answerText, promptLang, answerLang } = session.textForCard(card);
   const isCurrent = index === currentIndex;
   // The current row's answer isn't revealed until playback reaches it, as on the card.
   const blurBack = hideUpcoming && (index > currentIndex || (isCurrent && !isRevealed(phase)));
@@ -52,9 +57,9 @@ function renderRow(session, card, index, currentIndex, hideUpcoming, phase) {
       <span data-role="sr-num" class="sr-only">${srNum(index, isCurrent)}</span>
       <span data-role="num" aria-hidden="true" class="w-12 shrink-0 pt-0.5 text-xs ${isCurrent ? 'font-bold' : 'muted'}">${isCurrent ? 'Now' : index + 1}</span>
       <span class="min-w-0 flex-1">
-        <span class="block card-text break-words ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(promptText) || '(no text)'}</span>
+        <span class="block card-text break-words ${isCurrent ? 'font-semibold' : ''}"${promptText ? langAttr(promptLang) : ''}>${escapeHtml(promptText) || '(no text)'}</span>
         ${reading('prompt')}
-        <span data-blur-with-back class="block card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}" ${blurBack ? 'aria-hidden="true"' : ''}>${escapeHtml(answerText)}</span>
+        <span data-blur-with-back class="block card-text text-sm muted break-words ${blurBack ? 'blur-sm select-none' : ''}" ${blurBack ? 'aria-hidden="true"' : ''}${langAttr(answerLang)}>${escapeHtml(answerText)}</span>
         ${reading('answer')}
       </span>
     </button>

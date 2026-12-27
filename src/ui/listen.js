@@ -12,6 +12,12 @@ import { openTranscript } from './transcript.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { isNative } from '../native/playback.js';
 
+// Sets or clears an element's lang (cleared, it reads as the page's English).
+function setLang(el, lang) {
+  if (lang) el.lang = lang;
+  else el.removeAttribute('lang');
+}
+
 export const SLEEP_CHOICES = [15, 30, 45, 60, 90];
 
 export function minutes(ms) {
@@ -170,9 +176,14 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     railEl.classList.toggle('rail-paused', status !== 'running');
 
     // A sentence with only a recording has no text to show; the answer's text waits for its turn below.
-    $('card-text').textContent = card ? promptText || '(a recording, no text)' : '';
+    // Each side carries its language, so TalkBack reads it in that language; the English placeholders do not.
+    const langs = card ? session.textForCard(card) : {};
+    const cardText = $('card-text');
+    cardText.textContent = card ? promptText || '(a recording, no text)' : '';
+    setLang(cardText, promptText ? langs.promptLang : '');
     const revealed = isRevealed(phase);
     const answer = $('answer-text');
+    setLang(answer, card && revealed ? langs.answerLang : '');
     if (card && revealed) {
       answer.textContent = answerText;
       answer.className = 'card-text text-xl border-l-[3px] border-ink pl-3 break-words';

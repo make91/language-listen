@@ -87,9 +87,11 @@ export class SessionManager extends EventTarget {
 
   // For UI that needs to show a card's text without playing it (e.g. the
   // Browse list) — respects the same Direction setting as actual playback.
+  // The languages are for the text's lang attribute, so TalkBack reads each
+  // side in its own language rather than in the page's English.
   textForCard(card) {
     const { prompt, answer } = this._sides(card);
-    return { promptText: prompt.text, answerText: answer.text };
+    return { promptText: prompt.text, answerText: answer.text, promptLang: prompt.lang || '', answerLang: answer.lang || '' };
   }
 
   // Deck audio is decompressed on demand (see anki/parser.js's media
