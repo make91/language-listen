@@ -5,6 +5,7 @@
 // (decided 2026-12-17): this session's cards and minutes instead.
 import { icon } from './icons.js';
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { readingLine, readingVisible, isRevealed } from './reading.js';
 import { openSheet } from './sheet.js';
 import { openTranscript } from './transcript.js';
@@ -191,7 +192,7 @@ export function renderListen(container, { session, deck, onDecks, onTuning, onEn
     note.classList.toggle('hidden', !paused);
     if (paused) {
       const reason = PAUSE_REASONS[session.pauseReason?.()];
-      $('paused-title').textContent = reason ? `Paused · ${reason}` : 'Paused';
+      $('paused-title').textContent = reason ? `Paused${SEP}${reason}` : 'Paused';
     }
     const isLastCard = session.currentCardIndex >= session.queue.length - 1;
     $('next').disabled = isLastCard;
@@ -259,7 +260,7 @@ export function openSleepTimer(session) {
           ${
             on
               ? '<button data-role="off" class="btn btn-o w-full">Turn off</button>'
-              : `<button data-role="quick" class="btn w-full">${icon('timer', 'w-5 h-5')}Start · ${last} min</button>`
+              : `<button data-role="quick" class="btn w-full">${icon('timer', 'w-5 h-5')}Start${SEP}${last} min</button>`
           }
           <div class="flex flex-wrap gap-2" role="group" aria-label="Length">
             ${SLEEP_CHOICES.map((m) => `<button class="chip" data-min="${m}" aria-pressed="false">${m} min</button>`).join('')}

@@ -3,6 +3,7 @@
 // follows playback like lyrics until you scroll away. Translations ahead stay
 // hidden until spoken, as they are on the card. Tap a line to play from it.
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { loadPreferences, savePreferences } from './preferences.js';
@@ -162,7 +163,7 @@ function renderTranscript(container, { session, close }) {
     const paused = status === 'paused';
     $('pause-resume').innerHTML = icon(paused ? 'play' : 'pause', 'w-7 h-7');
     $('pause-resume').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
-    $('where').textContent = `${paused ? 'Paused' : PHASE_WORDS[phase] ?? ''} · card ${session.currentCardIndex + 1}`;
+    $('where').textContent = `${paused ? 'Paused' : PHASE_WORDS[phase] ?? ''}${SEP}card ${session.currentCardIndex + 1}`;
     $('next').disabled = session.currentCardIndex >= total - 1;
   }
   renderControls(session.currentProgress());

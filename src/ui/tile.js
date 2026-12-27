@@ -3,6 +3,7 @@
 // as the lock screen's artwork (SessionService.tileBitmap).
 import { baseLanguage } from '../catalogue/catalogue.js';
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 
 const GLYPHS = {
   ja: '日',
@@ -42,7 +43,7 @@ export function languageLabel(code) {
     const english = new Intl.DisplayNames(['en'], { type: 'language' }).of(base);
     const own = new Intl.DisplayNames([base], { type: 'language' }).of(base);
     if (!own || own.toLowerCase() === english.toLowerCase()) return english;
-    return `${own.charAt(0).toLocaleUpperCase(base) + own.slice(1)} · ${english}`;
+    return `${own.charAt(0).toLocaleUpperCase(base) + own.slice(1)}${SEP}${english}`;
   } catch {
     return code;
   }

@@ -1,6 +1,7 @@
 // Settings: what you set once for the whole app (theme, how the sleep timer
 // ends), and the credits. Per-deck choices live in Tuning.
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { currentTheme, setTheme } from './theme.js';
@@ -49,7 +50,7 @@ export function openAppSettings() {
                 <span class="flex-1 font-semibold">Privacy policy</span>
                 ${icon('chevron', 'w-6 h-6 shrink-0')}
               </a>
-              <p class="text-xs muted">Language Listen${VERSION ? ` ${escapeHtml(VERSION)}` : ''} · Free, with no ads.</p>
+              <p class="text-xs muted">Language Listen${VERSION ? ` ${escapeHtml(VERSION)}` : ''}${SEP}Free, with no ads.</p>
             </section>
           </div>`;
         body.querySelector('[data-role="close"]').addEventListener('click', close);

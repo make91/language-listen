@@ -1,5 +1,6 @@
 import { getAvailableLanguages, onLanguagesChanged } from '../audio/voices.js';
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { loadPreferences, savePreferences } from './preferences.js';
 import { loadResumeCardIndex, clearResumeCardIndex } from '../session/progress.js';
 import { App } from '@capacitor/app';
@@ -291,7 +292,7 @@ export function renderSettings(container, { deck, languageHint, deckHash, onStar
           ${onBack ? '<button data-role="back" class="icon-btn shrink-0" aria-label="Back">←</button>' : ''}
           <div class="min-w-0">
             <h2 class="font-display text-2xl">Tuning</h2>
-            <p class="text-sm muted break-words">${escapeHtml(deck.name)} · ${deck.cards.length.toLocaleString('en-US')} card${deck.cards.length === 1 ? '' : 's'}</p>
+            <p class="text-sm muted break-words">${escapeHtml(deck.name)}${SEP}${deck.cards.length.toLocaleString('en-US')} card${deck.cards.length === 1 ? '' : 's'}</p>
           </div>
         </div>
         <button data-role="start" class="btn btn-sm shrink-0">${escapeHtml(doneLabel)}</button>

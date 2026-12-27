@@ -3,6 +3,7 @@
 // Keep going is the main action. After the 10-minute pause limit there is no
 // summary: the session just closes, and Decks offers Resume.
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { minutes } from './listen.js';
@@ -38,7 +39,7 @@ export function openEndSummary(session, deck, { onKeepGoing, onClose = null }) {
           <div class="flex items-start justify-between gap-3">
             <div>
               <p class="label">${escapeHtml(deck.name)}</p>
-              <h2 class="font-display text-[28px] leading-tight">${stats.heard} card${stats.heard === 1 ? '' : 's'} · ${minutes(stats.listenedMs)} min</h2>
+              <h2 class="font-display text-[28px] leading-tight">${stats.heard} card${stats.heard === 1 ? '' : 's'}${SEP}${minutes(stats.listenedMs)} min</h2>
             </div>
             <button data-role="close" class="icon-btn shrink-0" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
           </div>

@@ -6,6 +6,7 @@
 // deck: the sentence's text in "translation", its recording in "Front"). Seen once per deck; afterwards Tuning → Card layout and the deck menu open it.
 // Ready-made decks skip it: their layout is known.
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
 import { initialMapping, saveFieldMapping } from '../anki/fieldMappingStore.js';
@@ -72,7 +73,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start li
               <h2 class="font-display text-2xl">Card layout</h2>
               <button data-role="close" class="icon-btn" aria-label="Close">${icon('close', 'w-6 h-6')}</button>
             </div>
-            <p class="muted">${escapeHtml(deckName)} · ${cardCount.toLocaleString('en-US')} card${cardCount === 1 ? '' : 's'}. We guessed which field is which. Change a slot if it's wrong.</p>
+            <p class="muted">${escapeHtml(deckName)}${SEP}${cardCount.toLocaleString('en-US')} card${cardCount === 1 ? '' : 's'}. We guessed which field is which. Change a slot if it's wrong.</p>
 
             ${
               models.length > 1
@@ -84,14 +85,14 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start li
 
             <ol class="space-y-3">
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
-                <span class="label">1 · First</span>
+                <span class="label">1${SEP}First</span>
                 <p data-role="front-text" class="card-text text-xl">${textOrEmpty(text(mapping.front))}</p>
                 ${part('Text', fieldSelect('front', model, mapping.front, 'Text of the first side'))}
                 ${part('Sound', frontSound())}
               </li>
               <li class="text-sm muted pl-4">… time to think</li>
               <li class="rounded-2xl bg-sf border border-line p-4 space-y-2">
-                <span class="label">2 · Second</span>
+                <span class="label">2${SEP}Second</span>
                 <p data-role="back-text" class="card-text text-lg">${textOrEmpty(text(mapping.back))}</p>
                 ${part('Text', fieldSelect('back', model, mapping.back, 'Text of the second side'))}
                 ${part('Sound', `<span class="text-sm">${model.fieldHasAudio[mapping.back] ? 'Its own recording' : 'Read by the voice'}</span>`)}
@@ -115,7 +116,7 @@ export function openCheckSound(inspection, { onConfirm, confirmLabel = 'Start li
 
             <div class="flex items-center justify-between gap-2">
               <button data-role="prev" class="icon-btn" aria-label="Previous card" ${noteAt === 0 ? 'disabled' : ''}>${icon('back', 'w-6 h-6')}</button>
-              <span class="text-sm font-semibold">Card ${noteAt + 1} of ${notes.length.toLocaleString('en-US')}${models.length > 1 ? ` · ${escapeHtml(model.name)}` : ''}</span>
+              <span class="text-sm font-semibold">Card ${noteAt + 1} of ${notes.length.toLocaleString('en-US')}${models.length > 1 ? `${SEP}${escapeHtml(model.name)}` : ''}</span>
               <button data-role="next" class="icon-btn" aria-label="Next card" ${noteAt >= notes.length - 1 ? 'disabled' : ''}>${icon('chevron', 'w-6 h-6')}</button>
             </div>
           </div>

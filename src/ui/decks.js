@@ -8,6 +8,7 @@ import { App } from '@capacitor/app';
 import { inspectApkg } from '../anki/parser.js';
 import { isFileSystemAccessSupported, saveDeckHandle, listSavedDecks, removeSavedDeck } from '../anki/deckLibrary.js';
 import { escapeHtml } from './escapeHtml.js';
+import { SEP } from './sep.js';
 import { icon } from './icons.js';
 import { openSheet, sheetsPresented } from './sheet.js';
 import { openCheckSound } from './checkSound.js';
@@ -50,7 +51,7 @@ function whereText(record, cardCount) {
   const key = resumeKey(record.deckKey, record.settings);
   const index = loadResumeCardIndex(key);
   const card = typeof index === 'number' && index > 0 && index < (cardCount ?? Infinity) ? `card ${index + 1}` : 'from the start';
-  return record.settings.order === 'random' ? `shuffled · ${card}` : card;
+  return record.settings.order === 'random' ? `shuffled${SEP}${card}` : card;
 }
 
 function cardsText(n) {
@@ -124,7 +125,7 @@ export async function renderDecks(container, options) {
   }
 
   function deckRow({ deck, record, pack, lang }) {
-    const sub = [lang ? languageName(lang) : '', record ? whereText(record, deck.cardCount) : cardsText(deck.cardCount)].filter(Boolean).join(' · ');
+    const sub = [lang ? languageName(lang) : '', record ? whereText(record, deck.cardCount) : cardsText(deck.cardCount)].filter(Boolean).join(SEP);
     const playing = active && active.deck.key === deck.deckHash;
     return `
       <div class="flex items-center gap-2" data-deck="${escapeHtml(deck.deckHash)}">
@@ -132,7 +133,7 @@ export async function renderDecks(container, options) {
           ${tileHtml(tileText(lang, deck.name), playing)}
           <span class="min-w-0 flex-1">
             <span class="block font-semibold break-words">${escapeHtml(deck.name)}</span>
-            <span class="block text-sm muted truncate">${escapeHtml(playing ? 'Playing now' : sub)}${pack?.local === 'outdated' ? ' · <b class="text-ink">update ready</b>' : ''}</span>
+            <span class="block text-sm muted truncate">${escapeHtml(playing ? 'Playing now' : sub)}${pack?.local === 'outdated' ? `${SEP}<b class="text-ink">update ready</b>` : ''}</span>
           </span>
           ${icon('play', 'w-6 h-6 shrink-0')}
         </button>
@@ -150,7 +151,7 @@ export async function renderDecks(container, options) {
         ${tileHtml(tileText(pack.lang, pack.name))}
         <span class="min-w-0 flex-1">
           <span class="block font-semibold break-words">${escapeHtml(own)}</span>
-          <span class="block text-sm muted truncate">${escapeHtml(parts.filter(Boolean).join(' · '))}</span>
+          <span class="block text-sm muted truncate">${escapeHtml(parts.filter(Boolean).join(SEP))}</span>
         </span>
         ${icon('chevron', 'w-6 h-6 shrink-0')}
       </button>`;
@@ -176,7 +177,7 @@ export async function renderDecks(container, options) {
           <button data-role="now-playing" class="flex items-center gap-3 min-w-0 flex-1 text-left">
             ${tileHtml(active.deck.tile, true)}
             <span class="min-w-0">
-              <span class="block text-xs opacity-80 truncate">${paused ? 'Paused' : 'Now playing'} · ${escapeHtml(active.deck.name)}</span>
+              <span class="block text-xs opacity-80 truncate">${paused ? 'Paused' : 'Now playing'}${SEP}${escapeHtml(active.deck.name)}</span>
               <span class="block card-text font-semibold truncate">${escapeHtml(p.promptText || active.deck.name)}</span>
             </span>
           </button>
@@ -187,7 +188,7 @@ export async function renderDecks(container, options) {
     if (!last) return '';
     const deck = openable(last);
     const lang = last.settings.targetLang;
-    const sub = [languageName(lang ?? ''), whereText(last, deck.cardCount ?? last.cardCount)].filter(Boolean).join(' · ');
+    const sub = [languageName(lang ?? ''), whereText(last, deck.cardCount ?? last.cardCount)].filter(Boolean).join(SEP);
     return `
       <button data-role="resume-last" class="w-full flex items-center gap-3 rounded-2xl bg-pet text-onpet p-3 text-left">
         ${tileHtml(tileText(lang, deck.name ?? last.deckName), true)}
@@ -427,7 +428,7 @@ export async function renderDecks(container, options) {
               ${voiceBlock}
               ${error ? `<p class="text-sm font-semibold text-err" role="alert">${escapeHtml(error)}</p>` : ''}
               <button data-role="get" class="btn w-full" ${busy ? 'disabled' : ''}>${
-                busy ? 'Downloading…' : isNative ? `${icon('download', 'w-5 h-5')}Download${pack.bytes ? ` · ${formatSize(pack.bytes)}` : ''}` : `${icon('play', 'w-5 h-5')}Start listening`
+                busy ? 'Downloading…' : isNative ? `${icon('download', 'w-5 h-5')}Download${pack.bytes ? `${SEP}${formatSize(pack.bytes)}` : ''}` : `${icon('play', 'w-5 h-5')}Start listening`
               }</button>
               ${index?.attribution ? `<p class="text-xs muted">${escapeHtml(index.attribution)}</p>` : ''}
             </div>`;
@@ -477,7 +478,7 @@ export async function renderDecks(container, options) {
             </div>
             ${
               isNative && pack?.local === 'outdated'
-                ? `<button data-role="update" class="btn w-full">${icon('download', 'w-5 h-5')}Update to the new version${pack.bytes ? ` · ${formatSize(pack.bytes)}` : ''}</button>
+                ? `<button data-role="update" class="btn w-full">${icon('download', 'w-5 h-5')}Update to the new version${pack.bytes ? `${SEP}${formatSize(pack.bytes)}` : ''}</button>
                    <p class="text-sm muted">Your place is kept.</p>`
                 : ''
             }
@@ -588,7 +589,7 @@ export async function renderDecks(container, options) {
       if (p.status === 'stopped' || p.status === 'finished') return;
       const paused = p.status === 'paused';
       dockEl.querySelector('.card-text').textContent = p.promptText || active.deck.name;
-      dockEl.querySelector('.text-xs').textContent = `${paused ? 'Paused' : 'Now playing'} · ${active.deck.name}`;
+      dockEl.querySelector('.text-xs').textContent = `${paused ? 'Paused' : 'Now playing'}${SEP}${active.deck.name}`;
       const toggle = container.querySelector('[data-role="now-toggle"]');
       toggle.innerHTML = icon(paused ? 'play' : 'pause', 'w-7 h-7');
       toggle.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
