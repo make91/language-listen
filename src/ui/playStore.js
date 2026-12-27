@@ -2,11 +2,11 @@
 // can't keep playing with the screen off, the app can. Not in the app itself,
 // and not on iPhones and iPads, which can't install it.
 //
-// PLAY_LIVE stays false until the app is published on Google Play (the link
-// shows "not found" before that); set it to true, build and deploy that day.
+// PLAY_LIVE stayed false until the app was published on Google Play (the link
+// shows "not found" before that). Published 2026-12-23; true since.
 import { isNative } from '../native/playback.js';
 
-export const PLAY_LIVE = false;
+export const PLAY_LIVE = true;
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.marcuskivi.languagelisten';
 
 function isApple() {
