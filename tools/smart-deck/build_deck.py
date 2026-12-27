@@ -756,6 +756,20 @@ def rank_senses(ranks, analysed, got):
         ranks[tagged] = base if base == UNRANKED else int(base * max(1.0, plain[word] / n))
 
 
+# One word in quotes: « », " ", “ ”, „ “, ' ' or ’.
+QUOTED_WORD = re.compile(r"[«\"“”„‘’']\s*([^\W\d_][\w'’-]+)\s*[»\"“”‘’']")
+
+
+def quotes_a_foreign_word(target, en, words, content):
+    """True when the sentence quotes a single word that is a name to the analysis and the English quotes the very
+    same word: a sentence about a foreign word (Kan du inte skriva "Pfirsichbäumchen"?, « Okonatta », είναι η
+    κατάλληλη λέξη.), which the voice reads as gibberish. A quoted name the English doesn't quote ("City" hat gegen
+    "United" verloren.) or quotes differently stays."""
+    names = {w for w in words if w not in content}
+    en_quoted = {m.group(1).lower() for m in QUOTED_WORD.finditer(en)}
+    return any((w := m.group(1).lower()) in names and w in en_quoted for m in QUOTED_WORD.finditer(target))
+
+
 def one_per_english(sentences, ranks):
     """Keeps one sentence per English translation, and returns (kept, how many were dropped).
 
@@ -1016,7 +1030,7 @@ def main():
     rank_senses(ranks, analysed, sense_counts)
 
     seen, sentences = set(), []
-    duplicates = too_long = no_words = digits = 0
+    duplicates = too_long = no_words = digits = foreign = 0
     for (target, en), a in zip(pairs, analysed):
         if a["key"] in seen:
             duplicates += 1
@@ -1030,6 +1044,9 @@ def main():
             continue
         if re.search(r"\d", target):
             digits += 1
+            continue
+        if quotes_a_foreign_word(target, en, a["words"], a["content"]):
+            foreign += 1
             continue
         names_in = sum(1 for w in a["words"] if w not in a["content"])
         sentences.append({"text": target, "en": en, "words": a["content"], "length": len(a["words"]), "names": names_in})
@@ -1100,7 +1117,7 @@ def main():
     per_sentence = collections.Counter(min(len(nw), 4) for _, nw in order)
     vocab = sum(len(nw) for _, nw in order)
     print(f"read: {sum(per_source.values())} pairs " + ", ".join(f"{k}: {v}" for k, v in per_source.items()))
-    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers, {digits} with digits, {same_english} with the same English as another")
+    print(f"removed: {fragments} fragments (--min-words-from), {duplicates} duplicates (same but for names/numbers), {too_long} longer than {max_words} words, {no_words} only names/numbers, {digits} with digits, {foreign} about a quoted foreign word, {same_english} with the same English as another")
     print(f"names (never unknown): {len(names)}, e.g. {', '.join(sorted(names)[:8])}")
     print(f"ordered {len(order) + (0 if not args.limit else 0)} of {len(sentences)} sentences; {trimmed} trimmed (repetition, or over {args.max_new} new words)"
           + (f"; cut at --limit {args.limit}" if args.limit else ""))
