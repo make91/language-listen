@@ -29,7 +29,7 @@ lang="${1:-}"
 case "$lang" in
   ja) code=jpn; out=smart-japanese; extra=() ;;
   # Swedish ranks words by the OpenSubtitles list, like the AnkiWeb-based deck (tools/smart-deck/build).
-  sv) code=swe; out=smart-swedish-tatoeba; extra=(--freq data/sv_50k.txt --name "Swedish sentences (Tatoeba): one new word at a time") ;;
+  sv) code=swe; out=smart-swedish-tatoeba; extra=(--freq data/sv_50k.txt) ;;
   # Greek likewise ranks words by the OpenSubtitles list for Greek.
   el) code=ell; out=smart-greek; extra=(--freq data/el_50k.txt) ;;
   # Finnish ranks dictionary forms by the OpenSubtitles list, each form's count added to its dictionary form.
