@@ -326,14 +326,21 @@ class SessionService : Service() {
         ttsReady = ready
         tts = TextToSpeech(applicationContext) { result ->
             if (result != TextToSpeech.SUCCESS) Log.w(TAG, "Text-to-speech failed to start ($result)")
+            else Log.i(TAG, "Text-to-speech ready, engine ${tts?.defaultEngine}")
             ready.countDown()
         }.apply {
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String) {}
                 override fun onDone(id: String) = rendered(id, true)
                 @Deprecated("Deprecated in Java")
-                override fun onError(id: String) = rendered(id, false)
-                override fun onError(id: String, code: Int) = rendered(id, false)
+                override fun onError(id: String) {
+                    Log.w(TAG, "Text-to-speech onError $id")
+                    rendered(id, false)
+                }
+                override fun onError(id: String, code: Int) {
+                    Log.w(TAG, "Text-to-speech onError $id code $code")
+                    rendered(id, false)
+                }
             })
         }
 
@@ -456,6 +463,9 @@ class SessionService : Service() {
         }
         waitingFor = null
         current = ready
+        val clips = ready.filterIsInstance<Step.Clip>()
+        Log.i(TAG, "Card $i starts: ${clips.size} clips (${clips.sumOf { it.file.length() }} bytes), ${ready.size} steps, status $status")
+        if (clips.isEmpty()) Log.w(TAG, "Card $i has no audio at all")
         steps.clear()
         steps.addAll(ready)
         prepare(i + 1)
@@ -497,6 +507,7 @@ class SessionService : Service() {
             p.start()
             playing = true
             val ms = (p.duration / rate).toLong()
+            Log.i(TAG, "Playing ${file.name}: ${file.length()} bytes, ${p.duration} ms, rate $rate")
             stepEndsBy = SystemClock.elapsedRealtime() + ms
             handler.postDelayed(stall, ms + STALL_SLACK_MS)
         } catch (e: Exception) {
@@ -517,6 +528,7 @@ class SessionService : Service() {
         status = "paused"
         handler.removeCallbacks(stall)
         if (playing) player?.pause()
+        Log.i(TAG, "Paused ($reason), card $cardIndex, playing $playing")
         setRunning(false)
         pauseReason = reason
         publish()
@@ -524,6 +536,7 @@ class SessionService : Service() {
 
     private fun resume() {
         if (status != "paused") return
+        logAudioState("Resume")
         status = "running"
         setRunning(true)
         pausedByFocus = false
@@ -715,11 +728,17 @@ class SessionService : Service() {
     private fun clips(s: SessionSpec, side: Side, card: Int, first: Int): List<Step.Clip> {
         if (!s.forceTts && side.audio.isNotEmpty()) {
             val files = side.audio.mapIndexedNotNull { k, name -> extract(name, File(sessionDir(), "c$card-${first + k}-${safeExt(name)}")) }
-            if (files.isNotEmpty()) return files.map { Step.Clip(it, s.deckAudioRate) }
+            if (files.isNotEmpty()) {
+                Log.i(TAG, "Card $card: ${files.size} deck audio files")
+                return files.map { Step.Clip(it, s.deckAudioRate) }
+            }
+            Log.w(TAG, "Card $card: deck audio listed but not extracted (${side.audio})")
         }
         if (side.text.isBlank()) return emptyList()
         val out = File(sessionDir(), "c$card-$first.wav")
-        return if (render(side.text, side.voice, out)) listOf(Step.Clip(out, 1f)) else emptyList()
+        val ok = render(side.text, side.voice, out)
+        Log.i(TAG, "Card $card: text-to-speech ${if (ok) "ok, ${out.length()} bytes" else "FAILED"} (${side.voice.lang})")
+        return if (ok) listOf(Step.Clip(out, 1f)) else emptyList()
     }
 
     private fun extract(name: String, out: File): File? {
@@ -730,8 +749,14 @@ class SessionService : Service() {
     }
 
     private fun render(text: String, voice: SessionSpec.Voice, out: File): Boolean {
-        if (!ttsReady.await(10, TimeUnit.SECONDS)) return false
-        val t = tts ?: return false
+        if (!ttsReady.await(10, TimeUnit.SECONDS)) {
+            Log.w(TAG, "Text-to-speech not ready after 10 s")
+            return false
+        }
+        val t = tts ?: run {
+            Log.w(TAG, "Text-to-speech is null")
+            return false
+        }
         val chosen = voice.voiceName?.let { name -> t.voices?.firstOrNull { it.name == name } }
         if (chosen != null) {
             t.voice = chosen
@@ -745,13 +770,16 @@ class SessionService : Service() {
         val latch = CountDownLatch(1)
         val ok = BooleanArray(1)
         rendering[id] = latch to ok
-        if (t.synthesizeToFile(text, Bundle(), out, id) != TextToSpeech.SUCCESS) {
+        val queued = t.synthesizeToFile(text, Bundle(), out, id)
+        if (queued != TextToSpeech.SUCCESS) {
             rendering.remove(id)
+            Log.w(TAG, "synthesizeToFile refused ($queued), engine ${try { t.defaultEngine } catch (e: Exception) { e }}")
             return false
         }
         val finished = latch.await(RENDER_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         rendering.remove(id)
         if (!finished) Log.w(TAG, "Rendering timed out: $text")
+        else if (!ok[0] || out.length() <= 44) Log.w(TAG, "Rendering failed: ok=${ok[0]}, ${out.length()} bytes")
         return finished && ok[0] && out.length() > 44
     }
 
@@ -990,6 +1018,7 @@ class SessionService : Service() {
     }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        Log.i(TAG, "Audio focus change $change, status $status")
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasFocus = false
@@ -1008,6 +1037,19 @@ class SessionService : Service() {
                 if (pausedByFocus && status == "paused") resume()
             }
             // Ducking: the system lowers the volume itself.
+        }
+    }
+
+    /** For diagnosing silent sessions: volume, mute, output devices and the engine connection. */
+    private fun logAudioState(at: String) {
+        try {
+            val am = getSystemService(AudioManager::class.java)
+            val outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).joinToString { "${it.type}" }
+            Log.i(TAG, "$at: music volume ${am.getStreamVolume(AudioManager.STREAM_MUSIC)}/${am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}, " +
+                "muted ${am.isStreamMute(AudioManager.STREAM_MUSIC)}, mode ${am.mode}, focus held $hasFocus, outputs [$outs], " +
+                "card $cardIndex, playing $playing, prepared ${prepared.keys}, tts ${tts != null}")
+        } catch (e: Exception) {
+            Log.w(TAG, "$at: cannot read audio state: $e")
         }
     }
 
