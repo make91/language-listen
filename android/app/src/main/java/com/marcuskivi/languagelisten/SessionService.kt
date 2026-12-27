@@ -141,6 +141,14 @@ class SessionService : Service() {
     @Volatile private var ttsReady = CountDownLatch(1)
     private val rendering = ConcurrentHashMap<String, Pair<CountDownLatch, BooleanArray>>()
     private var player: MediaPlayer? = null
+
+    /**
+     * True until the session's first sound. An output that has been quiet for a few seconds is on standby (a Bluetooth
+     * headset idles too), and waking it swallows the first 100 ms or so of whatever plays: the first card's sentence
+     * lost its start, while every later card was fine, since the gaps between them are real silence that keeps the
+     * output awake. So the first clip comes after [WARM_UP_MS] of silence.
+     */
+    private var warmUp = false
     private var session: MediaSessionCompat? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusRequest: AudioFocusRequest? = null
@@ -337,6 +345,8 @@ class SessionService : Service() {
         lastSleepMinute = -1
         status = "running"
         setRunning(true)
+        writeSilence(WARM_UP_MS)
+        warmUp = true
         cardIndex = s.startIndex.coerceIn(0, s.cards.size - 1)
         startCard(cardIndex)
     }
@@ -462,8 +472,18 @@ class SessionService : Service() {
                 publish()
                 next()
             }
-            is Step.Clip -> play(step.file, step.rate)
-            is Step.Silence -> play(silenceFile(step.ms), 1f)
+            is Step.Clip -> if (warmUp) {
+                // The session's first sound: wake the output with silence first (see [warmUp]).
+                warmUp = false
+                steps.addFirst(step)
+                play(silenceFile(WARM_UP_MS), 1f)
+            } else {
+                play(step.file, step.rate)
+            }
+            is Step.Silence -> {
+                warmUp = false // silence wakes the output as well
+                play(silenceFile(step.ms), 1f)
+            }
             is Step.Advance -> {
                 heard++
                 if (sleepFired) {
@@ -1135,6 +1155,7 @@ class SessionService : Service() {
         private const val MAX_SESSION_MS = 6 * 60 * 60_000L
         private const val RENDER_TIMEOUT_MS = 15_000L
         private const val STALL_SLACK_MS = 10_000L
+        private const val WARM_UP_MS = 300L
         /** A session left paused this long ends by itself, whatever paused it (the place is saved). */
         private const val PAUSE_LIMIT_MS = 10 * 60_000L
         private const val SLEEP_TICK_MS = 1_000L
