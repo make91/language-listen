@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The debug build installs beside the Play version; this tells them apart in the launcher. -->
+    <string name="app_name">Language Listen debug</string>
+    <string name="title_activity_main">Language Listen debug</string>
+</resources>
