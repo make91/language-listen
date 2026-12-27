@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResult
@@ -25,7 +26,9 @@ import java.util.concurrent.TimeUnit
  *
  * Decks: `importDeck()` → `{deckId}` (system file picker, copied into [DeckStore]; the page then fetches
  * the copy through Capacitor's file URL), `rememberDeck({deckId, name, cardCount})`, `listDecks()` → `{decks}`,
- * `removeDeck({deckId})`. Catalogue decks (DECK-CATALOGUE.md): `downloadPack({url, sha256})` → `{deckId}`, and
+ * `removeDeck({deckId})`. A deck file opened from another app (a file manager, a download, an attachment: the
+ * manifest's intent filters) is copied in the same way and arrives as the event `deckOpened`, `{deckId}` or `{error,
+ * code}`, held until the page listens. Catalogue decks (DECK-CATALOGUE.md): `downloadPack({url, sha256})` → `{deckId}`, and
  * `rememberDeck` takes an optional `packId`; `moveResumePosition({from, to})` carries a position over to an update.
  *
  * Session: `startSession({...})` hands the whole session to [SessionService]; `pause()`, `resume()`, `stop()`,
@@ -48,6 +51,44 @@ class NativePlaybackPlugin : Plugin() {
 
     override fun load() {
         SessionService.listener = listener
+        // Started by opening a deck file: the intent that launched the activity.
+        activity?.intent?.let { takeOpenedDeck(it) }
+    }
+
+    // Opened again with a deck file while running (the activity is singleTask).
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        takeOpenedDeck(intent)
+    }
+
+    /**
+     * A deck file handed over by another app: VIEW carries it as the intent's data, SEND as EXTRA_STREAM. Copied in
+     * off the main thread, then announced to the page as `deckOpened` (retained, so a page still loading gets it).
+     * The intent's data is cleared, so the same file isn't imported again when the activity is recreated.
+     */
+    private fun takeOpenedDeck(intent: Intent) {
+        val uri: Uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND ->
+                if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        } ?: return
+        intent.action = null
+        intent.data = null
+        intent.removeExtra(Intent.EXTRA_STREAM)
+        Thread {
+            val event = try {
+                val id = DeckStore.import(context, uri)
+                DeckStore.pruneUnremembered(context, keep = id)
+                JSObject().put("deckId", id)
+            } catch (e: DeckStore.NotADeck) {
+                JSObject().put("error", e.message).put("code", "NOT_A_DECK")
+            } catch (e: Exception) {
+                JSObject().put("error", "Could not read the file: ${e.message}").put("code", "UNREADABLE")
+            }
+            notifyListeners("deckOpened", event, true)
+        }.start()
     }
 
     override fun handleOnDestroy() {
@@ -81,6 +122,8 @@ class NativePlaybackPlugin : Plugin() {
                 val id = DeckStore.import(context, uri)
                 DeckStore.pruneUnremembered(context, keep = id)
                 call.resolve(JSObject().put("deckId", id))
+            } catch (e: DeckStore.NotADeck) {
+                call.reject("Not an Anki deck file", "NOT_A_DECK")
             } catch (e: Exception) {
                 call.reject("Could not read the chosen file: ${e.message}")
             }

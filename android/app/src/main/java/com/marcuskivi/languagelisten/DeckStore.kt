@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -30,8 +31,28 @@ object DeckStore {
     /** Copies [uri] in while hashing it; returns the deck id (its SHA-256 in hex). Slow for big decks: not on the main thread. */
     fun import(context: Context, uri: Uri): String {
         val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open the chosen file")
-        val (id, tmp) = input.use { copyIn(context, it) }
+        val (id, tmp) = BufferedInputStream(input).use { buffered ->
+            if (!looksLikeZip(buffered)) throw NotADeck()
+            copyIn(context, buffered)
+        }
         return keep(context, id, tmp)
+    }
+
+    /** A file that isn't an Anki deck: one opened from another app may be any file at all (see the manifest). */
+    class NotADeck : Exception("Not an Anki deck file")
+
+    /** An .apkg is a zip file, which starts "PK\u0003\u0004"; checked before anything is copied. */
+    private fun looksLikeZip(input: BufferedInputStream): Boolean {
+        input.mark(4)
+        val head = ByteArray(4)
+        var read = 0
+        while (read < 4) {
+            val n = input.read(head, read, 4 - read)
+            if (n < 0) break
+            read += n
+        }
+        input.reset()
+        return read == 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte() && head[2] == 3.toByte() && head[3] == 4.toByte()
     }
 
     /**

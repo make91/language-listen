@@ -44,7 +44,7 @@ export function openAppSettings() {
               <label class="flex items-center gap-3 min-h-12">
                 <span class="flex-1 min-w-0">
                   <span class="block font-semibold">Show ready-made languages</span>
-                  <span class="block text-sm">Decks of everyday sentences from Tatoeba. Hidden, their list isn't downloaded either.</span>
+                  <span class="block text-sm">Decks of everyday sentences from Tatoeba.</span>
                 </span>
                 <input data-role="catalogue-shown" type="checkbox" class="switch" ${catalogueShown() ? 'checked' : ''} />
               </label>

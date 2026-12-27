@@ -23,6 +23,8 @@ import { loadCachedIndex, fetchIndex, describePacks, formatSize, languageName, c
 import { showWorking, showProblem, hideBusy, holdTaps } from './busy.js';
 import { attributionHtml } from './attribution.js';
 
+const NOT_A_DECK = 'That file isn\'t an Anki deck. Language Listen opens Anki deck files (.apkg).';
+
 const APKG_PICKER_OPTIONS = {
   types: [{ description: 'Anki deck', accept: { 'application/octet-stream': ['.apkg'] } }],
 };
@@ -40,11 +42,22 @@ export function closeDecks() {
 // until a Decks screen takes it (Capacitor holds the event until a listener).
 let restoredPick = null; // { deckId } or { error }
 let takeRestoredPick = null;
+// Asked for when a deck arrives with no Decks screen to take it: main.js shows one.
+export const DECKS_WANTED_EVENT = 'language-listen:decks-wanted';
+function arrived(pick) {
+  restoredPick = pick;
+  if (takeRestoredPick) takeRestoredPick();
+  else window.dispatchEvent(new Event(DECKS_WANTED_EVENT));
+}
 if (isNative) {
   App.addListener('appRestoredResult', (event) => {
     if (event.pluginId !== 'NativePlayback' || event.methodName !== 'importDeck') return;
-    restoredPick = event.success ? { deckId: event.data?.deckId } : { error: event.error };
-    takeRestoredPick?.();
+    arrived(event.success ? { deckId: event.data?.deckId } : { error: event.error });
+  });
+  // A deck file opened from another app (a file manager, a download, an attachment): already copied in by the
+  // native side, it opens as if picked here.
+  NativePlayback.addListener('deckOpened', (event) => {
+    arrived(event.deckId ? { deckId: event.deckId } : { error: { code: event.code, message: event.error } });
   });
 }
 
@@ -612,7 +625,7 @@ export async function renderDecks(container, options) {
           setStatus('Copying the deck…', { working: true });
           ({ deckId } = await NativePlayback.importDeck());
         } catch (err) {
-          setStatus(err?.code === 'CANCELLED' ? '' : 'Could not read the chosen file.');
+          setStatus(err?.code === 'CANCELLED' ? '' : err?.code === 'NOT_A_DECK' ? NOT_A_DECK : 'Could not read the chosen file.');
           return;
         }
         await readDeck(null, null, deckId, { then: (inspection) => onOpen(inspection, { known: false }) });
@@ -723,6 +736,7 @@ export async function renderDecks(container, options) {
       const pick = restoredPick;
       restoredPick = null;
       if (pick?.deckId) readDeck(null, null, pick.deckId, { then: (inspection) => onOpen(inspection, { known: false }) });
+      else if (pick?.error?.code === 'NOT_A_DECK') setStatus(NOT_A_DECK);
       else if (pick && pick.error?.code !== 'CANCELLED') setStatus('Could not read the chosen file.');
     };
     stops.push(() => {

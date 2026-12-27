@@ -22,6 +22,27 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Opening an .apkg from another app, as AnkiDroid does. A file manager's content link whose path ends in
+                 .apkg, whatever type it says it is (.apkg has no registered type). DeckStore checks it is a zip. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern="/.*\\.apkg" />
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern="/.*\\..*\\.apkg" />
+            </intent-filter>
+            <!-- Apps that hide the file name (Gmail and the like) give only a type: the Anki deck types and the generic
+                 binary one. Any other file of that type is turned away (NOT_A_DECK) before it's copied. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/apkg" />
+                <data android:mimeType="application/vnd.anki" />
+                <data android:mimeType="application/x-apkg" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
         </activity>
 
         <!-- The listening session: keeps playing with the screen off (see SessionService). -->

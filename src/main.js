@@ -17,7 +17,7 @@ import { isNative, NativePlayback, readDeckBytes, syncResumePositions } from './
 import { setBackHandler, startBackButton } from './ui/backButton.js';
 import { closeAllSheets, openSheet } from './ui/sheet.js';
 import { startTheme } from './ui/theme.js';
-import { renderDecks, closeDecks } from './ui/decks.js';
+import { renderDecks, closeDecks, DECKS_WANTED_EVENT } from './ui/decks.js';
 import { renderListen } from './ui/listen.js';
 import { renderSettings, defaultSettings } from './ui/settings.js';
 import { openCheckSound } from './ui/checkSound.js';
@@ -199,6 +199,10 @@ function showColumns(mode) {
     stopTranscript?.();
   };
 }
+
+// A deck file opened from another app while no Decks screen is showing (Listen, or the decks column hidden):
+// Decks, which then opens it.
+window.addEventListener(DECKS_WANTED_EVENT, () => showDecks());
 
 // A window resized across a layout's edge (or a tablet turned): the same
 // screen again, laid out for the new size.
